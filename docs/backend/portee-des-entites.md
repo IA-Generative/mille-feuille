@@ -30,17 +30,19 @@ toute personne connectée : l'analyse, la liste des exemples et leurs fichiers. 
 autres (pas de bouton de modification, de suppression ni de restauration). Le reste de la configuration d'une analyse
 (prompts, agents, statuts…) reste ouvert à tout utilisateur connecté en attendant #576.
 
-## Pour le worker d'extraction
+## À l'extraction
 
-Le backend expose déjà ce qu'il faudra lire, **le worker ne s'en sert pas encore** :
+Le worker `extraction` applique la portée (`worker/extraction/app/scope.py`) :
 
-- `GET /api/internal/analyses/{id}` : chaque entité porte `label_ids` et `zones`.
-- `GET /api/internal/dossiers/{id}/page-labels` : labels de chaque page selon la **valeur retenue** de l'analyse
-  courante (la correction d'un instructeur prime, un label rejeté ne compte pas ; à défaut d'élément, les prédictions du
-  worker).
+1. Une entité avec des labels attend la fin de la classification du dossier (nouvelle tentative toutes les 5 s, une heure au plus) ; une classification en échec n'est pas attendue.
+2. `GET /api/internal/dossiers/{id}/page-labels` donne les labels de chaque page selon la **valeur retenue** de l'analyse courante : la correction d'un instructeur prime, un label rejeté ne compte pas. Une page est lue si elle est classée dans **l'un** des labels de l'entité.
+3. Les définitions de **même portée** (mêmes labels, mêmes zones) sont extraites ensemble. Avec des zones, le texte de la page est **masqué hors des zones**, sans changer sa longueur : GLiNER et le LLM ne lisent que la zone, passages et bbox restent exacts.
+4. Aucune page dans les labels : rien n'est extrait, et l'étape le dit. Page sans texte positionné (OCR) : écartée quand une zone est demandée, et l'étape le dit.
+5. Sans redressement de la page, la zone s'applique telle quelle : elle suppose des documents de même gabarit.
+
+Les empreintes de la relance incrémentale suivent les pages et le texte lus : changer un label ou une zone recalcule les unités de ce groupe, pas celles des autres.
 
 ## Pas encore fait
 
-- Le **worker d'extraction** ne limite pas encore la lecture aux labels ni aux zones.
 - Les **exemples ne sont pas versionnés** (ajout et retrait ne passent pas par l'historique des labels).
 - L'API éphémère et le MCP ne permettent pas de définir la portée d'une entité.
