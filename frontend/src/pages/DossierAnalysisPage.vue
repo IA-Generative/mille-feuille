@@ -408,7 +408,7 @@ const statusLabel: Record<string, string> = { brouillon: "Brouillon", validée: 
               :element-id="element.id"
               :version-id="element.retainedVersion.id"
               :label="element.definitionName ?? ELEMENT_KIND_LABELS[element.kind]"
-              :disabled="!canEdit || !can('dossier.validate')"
+              :disabled="!canEdit"
             />
 
             <form v-if="editingId === element.id" class="element__form" @submit.prevent="submitEdit(element)">

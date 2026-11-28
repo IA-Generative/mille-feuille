@@ -13,7 +13,7 @@ export const VERDICT_REASONS: Record<VerdictReason, string> = {
   other: "Autre",
 };
 
-/** Le retour sur un résultat, attaché à la version jugée. Le suivant le remplace ; l'ancien reste dans l'historique. */
+/** Un jugement sur un résultat, attaché à la version jugée. Il s'ajoute aux autres : rien n'est remplacé ni effacé. */
 export interface ElementVerdict {
   id: string;
   elementId: string;

@@ -1,15 +1,16 @@
 <script setup lang="ts">
-/** Juger un résultat : juste, ou faux avec une raison. Discret tant qu'on ne s'en sert pas. */
+/** Juger un résultat : juste, ou faux avec une raison. Chaque avis s'ajoute, rien n'est effacé. */
 import { computed, ref } from "vue";
 
 import { useElementVerdicts } from "@/composables/useElementVerdicts";
-import { VERDICT_REASONS, type VerdictReason } from "@/types/quality";
+import { VERDICT_REASONS, type ElementVerdict, type VerdictReason } from "@/types/quality";
 
 const props = defineProps<{ elementId: string; versionId: string; label: string; disabled?: boolean }>();
 
-const { current, history, give, restore } = useElementVerdicts();
-const verdict = computed(() => current(props.elementId));
-const past = computed(() => history(props.elementId).slice(1));
+const { history, opinions, mine, give } = useElementVerdicts();
+const own = computed(() => mine(props.elementId));
+const others = computed(() => opinions(props.elementId).filter((v) => v !== own.value));
+const all = computed(() => history(props.elementId));
 const isTelling = ref(false);
 const showHistory = ref(false);
 const reason = ref<VerdictReason>("wrong_value");
@@ -30,20 +31,26 @@ function submitIncorrect() {
   announce.value = `${props.label} : jugé faux.`;
 }
 
-const summary = (v: NonNullable<typeof verdict.value>) =>
-  v.verdict === "correct" ? "Juste" : `Faux · ${VERDICT_REASONS[v.reason ?? "other"]}`;
+const summary = (v: ElementVerdict) => (v.verdict === "correct" ? "Juste" : `Faux · ${VERDICT_REASONS[v.reason ?? "other"]}`);
 const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+const othersText = computed(() => {
+  const right = others.value.filter((v) => v.verdict === "correct").length;
+  const wrong = others.value.length - right;
+  return [right && `${right} juste${right > 1 ? "s" : ""}`, wrong && `${wrong} faux`].filter(Boolean).join(", ");
+});
 </script>
 
 <template>
   <div class="verdict">
     <div class="verdict__row">
-      <span v-if="verdict" class="verdict__state">
-        <VIcon :name="verdict.verdict === 'correct' ? 'ri-check-line' : 'ri-close-line'" scale="0.85" aria-hidden="true" />
-        {{ summary(verdict) }}<template v-if="verdict.comment"> — « {{ verdict.comment }} »</template>
-        <span class="verdict__meta">{{ verdict.authorName }}, {{ when(verdict.createdAt) }}</span>
+      <span class="verdict__state">
+        <template v-if="own">
+          <VIcon :name="own.verdict === 'correct' ? 'ri-check-line' : 'ri-close-line'" scale="0.85" aria-hidden="true" />
+          Votre avis : {{ summary(own) }}
+        </template>
+        <span v-else class="verdict__meta">Ce résultat est-il juste ?</span>
+        <span v-if="others.length" class="verdict__meta">· autres avis : {{ othersText }}</span>
       </span>
-      <span v-else class="verdict__meta">Ce résultat est-il juste ?</span>
       <span class="verdict__actions">
         <button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline" :disabled="disabled" :aria-label="`Juste : ${label}`" @click="markCorrect">
           Juste
@@ -59,8 +66,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle:
         >
           Faux
         </button>
-        <button v-if="past.length" type="button" class="fr-link fr-text--sm" :aria-expanded="showHistory" @click="showHistory = !showHistory">
-          Historique ({{ past.length }})
+        <button v-if="all.length" type="button" class="fr-link fr-text--sm" :aria-expanded="showHistory" @click="showHistory = !showHistory">
+          Avis ({{ all.length }})
         </button>
       </span>
     </div>
@@ -75,7 +82,6 @@ const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle:
       </fieldset>
       <label class="fr-label" :for="`${formId}-comment`">Commentaire (facultatif)</label>
       <input :id="`${formId}-comment`" v-model="comment" class="fr-input" type="text" maxlength="500" />
-      <p class="verdict__meta fr-mb-0">Pour corriger la valeur, utilisez « Modifier » : la valeur du modèle reste visible.</p>
       <div class="verdict__actions">
         <button type="submit" class="fr-btn fr-btn--sm">Enregistrer</button>
         <button type="button" class="fr-btn fr-btn--sm fr-btn--secondary" @click="isTelling = false">Annuler</button>
@@ -83,9 +89,9 @@ const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle:
     </form>
 
     <ul v-if="showHistory" class="verdict__history">
-      <li v-for="old in past" :key="old.id">
-        {{ summary(old) }} <span class="verdict__meta">{{ old.authorName }}, {{ when(old.createdAt) }}</span>
-        <button type="button" class="fr-link fr-text--sm" @click="restore(elementId, old.id)">Restaurer</button>
+      <li v-for="old in all" :key="old.id">
+        {{ summary(old) }}<template v-if="old.comment"> — « {{ old.comment }} »</template>
+        <span class="verdict__meta">{{ old.authorName }}, {{ when(old.createdAt) }}</span>
       </li>
     </ul>
     <p class="fr-sr-only" role="status">{{ announce }}</p>

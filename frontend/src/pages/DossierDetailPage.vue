@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ChatReviewCard from "@/components/quality/ChatReviewCard.vue";
+import { useReviewCards } from "@/composables/useReviewCards";
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
@@ -315,6 +317,7 @@ onMounted(async () => {
 
 // Arrivée depuis la recherche dans les conversations (`?message=<id>`) : on remonte jusqu'au message et on le montre.
 // Le paramètre est ensuite retiré, pour qu'un nouveau clic sur le même résultat y ramène.
+const { cards: reviewCards } = useReviewCards();
 const chatRef = ref<InstanceType<typeof ChatWindow> | null>(null);
 watch(
   [() => route.query.message, chatRef],
@@ -713,8 +716,9 @@ async function onDeleteConversation() {
         />
       </template>
 
-      <template v-if="showPresentation && shownPresentation" #presentation>
+      <template v-if="(showPresentation && shownPresentation) || reviewCards.length" #presentation>
         <DossierPresentation
+          v-if="showPresentation && shownPresentation"
           :presentation="shownPresentation"
           detailable
           regenerable
@@ -722,6 +726,9 @@ async function onDeleteConversation() {
           @regenerate-summary="onRegenerateSummary"
           @detail="detailKind = $event"
         />
+        <!-- Maquette (#100) : les cartes de relecture, une par étape terminée. -->
+        <p v-if="reviewCards.length" class="fr-text--xs fr-mt-2w fr-mb-0">Maquette : résultats fictifs.</p>
+        <ChatReviewCard v-for="card in reviewCards" :key="card.id" :card="card" :dossier-id="dossierId" />
       </template>
 
       <template #composer-actions>

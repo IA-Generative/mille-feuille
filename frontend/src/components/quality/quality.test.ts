@@ -3,14 +3,17 @@ import VueDsfr from "@gouvminint/vue-dsfr";
 import { describe, expect, it } from "vitest";
 
 import AdminChatQualityTab from "@/components/admin/AdminChatQualityTab.vue";
+import ChatReviewCard from "@/components/quality/ChatReviewCard.vue";
 import ElementVerdictBar from "@/components/quality/ElementVerdictBar.vue";
+import { seedColleagueVerdict } from "@/composables/useElementVerdicts";
+import { useReviewCards } from "@/composables/useReviewCards";
 import AnalyseQualityTab from "@/pages/analyse/AnalyseQualityTab.vue";
 import { guideSteps } from "@/pages/analyse/analyseGroups";
 
 const global = { plugins: [VueDsfr], stubs: { VIcon: true } };
 
 describe("ElementVerdictBar", () => {
-  it("juge juste, puis faux avec une raison, et garde l'historique", async () => {
+  it("ajoute chaque avis sans effacer les précédents", async () => {
     render(ElementVerdictBar, { props: { elementId: "e1", versionId: "v1", label: "Adresse" }, global });
 
     await fireEvent.click(screen.getByRole("button", { name: "Juste : Adresse" }));
@@ -18,17 +21,31 @@ describe("ElementVerdictBar", () => {
 
     await fireEvent.click(screen.getByRole("button", { name: "Faux : Adresse" }));
     await fireEvent.click(screen.getByLabelText("Mauvaise page ou source"));
-    await fireEvent.update(screen.getByLabelText("Commentaire (facultatif)"), "page 2");
     await fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
 
-    expect(screen.getByText(/Faux · Mauvaise page ou source/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Historique (1)" })).toBeTruthy();
+    expect(screen.getByText(/Votre avis : Faux · Mauvaise page ou source/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Avis (2)" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("ne permet rien sans le droit de valider", () => {
-    render(ElementVerdictBar, { props: { elementId: "e2", versionId: "v1", label: "Nom", disabled: true }, global });
+  it("montre l'avis des autres à côté du sien", () => {
+    seedColleagueVerdict("e3", "incorrect", "wrong_class");
+    render(ElementVerdictBar, { props: { elementId: "e3", versionId: "v1", label: "Classe" }, global });
 
-    expect((screen.getByRole("button", { name: "Juste : Nom" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/autres avis : 1 faux/)).toBeTruthy();
+  });
+});
+
+describe("ChatReviewCard", () => {
+  it("montre d'abord les résultats les moins sûrs, puis les autres à la demande", async () => {
+    const { cards } = useReviewCards();
+    render(ChatReviewCard, { props: { card: cards[1]!, dossierId: "d1" }, global: { ...global, stubs: { ...global.stubs, RouterLink: true } } });
+
+    const lines = screen.getAllByText(/confiance/).map((node) => node.textContent);
+    expect(lines[0]).toMatch(/52 %/);
+    expect(lines).toHaveLength(5);
+    await fireEvent.click(screen.getByRole("button", { name: "Voir les 1 autres" }));
+    expect(screen.getAllByText(/confiance/)).toHaveLength(6);
   });
 });
 

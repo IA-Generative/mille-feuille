@@ -1,38 +1,55 @@
-/** Maquette (#100) : retours sur les résultats d'une analyse, gardés en mémoire. L'API les rattachera à la version. */
+/**
+ * Maquette (#100) : les jugements sur les résultats d'une analyse, gardés en mémoire.
+ *
+ * Rien n'est effacé : la prédiction du modèle reste, et chaque jugement **s'ajoute** aux précédents, de chaque
+ * personne. L'avis d'une personne est son dernier jugement.
+ */
 import { ref } from "vue";
 
 import type { ElementVerdict, Verdict, VerdictReason } from "@/types/quality";
 
+const ME = "Vous";
 const verdicts = ref<ElementVerdict[]>([]);
+let counter = 0;
+
+function add(elementId: string, versionId: string, verdict: Verdict, reason: VerdictReason | null, comment: string, authorName: string) {
+  counter += 1;
+  verdicts.value = [
+    ...verdicts.value,
+    {
+      id: `verdict-${counter}`,
+      elementId,
+      versionId,
+      verdict,
+      reason: verdict === "correct" ? null : reason,
+      comment: comment.trim(),
+      authorName,
+      createdAt: new Date(Date.now() + counter).toISOString(),
+    },
+  ];
+}
+
+/** Maquette : l'avis d'un collègue, pour voir l'affichage à plusieurs. */
+export function seedColleagueVerdict(elementId: string, verdict: Verdict, reason: VerdictReason | null = null) {
+  if (!verdicts.value.some((v) => v.elementId === elementId)) add(elementId, "v", verdict, reason, "", "Instructeur B");
+}
 
 export function useElementVerdicts() {
-  const current = (elementId: string) =>
-    verdicts.value.filter((v) => v.elementId === elementId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
-
+  /** Tous les jugements, le plus récent d'abord. */
   const history = (elementId: string) =>
     verdicts.value.filter((v) => v.elementId === elementId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  function give(elementId: string, versionId: string, verdict: Verdict, reason: VerdictReason | null, comment: string) {
-    verdicts.value = [
-      ...verdicts.value,
-      {
-        id: `v-${verdicts.value.length + 1}`,
-        elementId,
-        versionId,
-        verdict,
-        reason: verdict === "correct" ? null : reason,
-        comment: comment.trim(),
-        authorName: "Vous",
-        createdAt: new Date(Date.now() + verdicts.value.length).toISOString(),
-      },
-    ];
-  }
+  /** Le dernier jugement de chaque personne. */
+  const opinions = (elementId: string) => {
+    const latest = new Map<string, ElementVerdict>();
+    for (const v of history(elementId)) if (!latest.has(v.authorName)) latest.set(v.authorName, v);
+    return [...latest.values()];
+  };
 
-  /** Restaurer remet un ancien retour en tête, comme une nouvelle décision. */
-  function restore(elementId: string, verdictId: string) {
-    const old = verdicts.value.find((v) => v.id === verdictId);
-    if (old) give(elementId, old.versionId, old.verdict, old.reason, old.comment);
-  }
+  const mine = (elementId: string) => opinions(elementId).find((v) => v.authorName === ME) ?? null;
 
-  return { current, history, give, restore };
+  const give = (elementId: string, versionId: string, verdict: Verdict, reason: VerdictReason | null, comment: string) =>
+    add(elementId, versionId, verdict, reason, comment, ME);
+
+  return { history, opinions, mine, give };
 }
