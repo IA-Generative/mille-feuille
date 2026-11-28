@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.83.0](https://github.com/IA-Generative/mille-feuille/compare/v0.82.1...v0.83.0) (2026-11-28)
+
+
+### Features
+
+* maquetter les retours sur les résultats et les métriques de qualité ([aff9f64](https://github.com/IA-Generative/mille-feuille/commit/aff9f647dfe0cf0bf95309ef39fbafb5909b3da3))
+* relire les résultats dans la conversation, avis ajoutés sans rien effacer ([cdb422d](https://github.com/IA-Generative/mille-feuille/commit/cdb422d11695b8d1b85ebc175f0380b836e6ae47)), closes [#100](https://github.com/IA-Generative/mille-feuille/issues/100)
+
 ## [0.82.1](https://github.com/IA-Generative/mille-feuille/compare/v0.82.0...v0.82.1) (2026-11-28)
 
 
