@@ -30,17 +30,7 @@ defineExpose({ fetchTasks });
     <div v-if="tasksLoading && !hasLoaded" class="fr-text--sm">Chargement des tâches…</div>
 
     <template v-else-if="adminTasks">
-      <p v-if="adminTasks.workers.length === 0" class="fr-text--sm">
-        Aucun worker Celery actuellement en ligne.
-      </p>
-      <div v-else class="admin-tasks__workers">
-        <DsfrBadge
-          v-for="worker in adminTasks.workers"
-          :key="worker"
-          :label="worker"
-          type="success"
-        />
-      </div>
+      <p class="fr-text--sm fr-mb-0">Les workers en ligne sont dans l'onglet « Workers ».</p>
 
       <div class="admin-tasks__grid">
         <div class="admin-tasks__panel">
@@ -100,12 +90,6 @@ defineExpose({ fetchTasks });
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.admin-tasks__workers {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
 }
 
 .admin-tasks__grid {

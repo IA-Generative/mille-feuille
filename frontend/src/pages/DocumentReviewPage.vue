@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CapabilityNotice from "@/components/CapabilityNotice.vue";
 /**
  * Revue d'un brouillon de document (backend issue #142, parent #107) : tous les champs du modèle, chacun avec sa
  * valeur, son statut et ses sources, que l'instructeur valide, modifie, rejette ou fait régénérer ; à droite,
@@ -167,6 +168,7 @@ async function generateDocument(confirm = false) {
 
       <DsfrAlert v-if="error" alert type="error" :description="error" small />
       <DsfrAlert v-if="info" type="success" :description="info" small />
+      <CapabilityNotice :capabilities="['document_render']" />
 
       <!-- Le document qui vient d'être généré, avec ses téléchargements -->
       <DsfrAlert v-if="generated" type="success" small>

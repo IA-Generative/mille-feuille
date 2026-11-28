@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CapabilityNotice from "@/components/CapabilityNotice.vue";
 /**
  * Ajout de fichiers à un dossier déjà créé, avec leur source. Jamais refusé selon l'état du dossier : si l'analyse a
  * déjà tourné, la page propose ensuite de la relancer pour prendre les nouveaux fichiers en compte.
@@ -83,6 +84,7 @@ async function submit() {
     ]"
     @close="opened = false"
   >
+    <CapabilityNotice :capabilities="['text_extraction']" />
     <DsfrFileUpload
       id="add-documents"
       label="Fichiers à ajouter au dossier"

@@ -87,7 +87,7 @@ watch(selectedTab, (idx) => {
       </DsfrTabContent>
 
       <DsfrTabContent :panel-id="tabs[7].panelId" :tab-id="tabs[7].tabId">
-        <AdminWorkersTab />
+        <AdminWorkersTab :active="selectedTab === 7" />
       </DsfrTabContent>
     </DsfrTabs>
   </div>

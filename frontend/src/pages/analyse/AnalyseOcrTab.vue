@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CapabilityNotice from "@/components/CapabilityNotice.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 
@@ -32,6 +33,7 @@ const formatVersion = (content: { captionModel: string }) => content.captionMode
 
 <template>
   <div v-if="data" class="analyse-ocr">
+    <CapabilityNotice :capabilities="['ocr_layout', 'ocr_text', 'ocr_table', 'image_description']" />
     <p class="fr-text--sm">
       Les images et les tableaux des documents scannés de cette analyse sont décrits par un modèle du hub, et la description
       est ajoutée au texte de la page. Le changement vaut pour les documents importés ensuite.

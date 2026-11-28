@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CapabilityNotice from "@/components/CapabilityNotice.vue";
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
 
 import AppModal from "@/components/AppModal.vue";
@@ -204,6 +205,7 @@ async function submit() {
     <div role="group" :aria-labelledby="docsTitleId">
       <h2 :id="docsTitleId" class="fr-h5 fr-mb-2w">Documents (facultatif)</h2>
 
+      <CapabilityNotice :capabilities="['text_extraction']" />
       <DsfrFileUpload
         :id="fileUploadId"
         label="Documents et images du dossier"
