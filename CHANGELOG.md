@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.82.0](https://github.com/IA-Generative/mille-feuille/compare/v0.81.0...v0.82.0) (2026-11-28)
+
+
+### Features
+
+* brancher la page des workers et prévenir quand un traitement est indisponible ([0ac9afe](https://github.com/IA-Generative/mille-feuille/commit/0ac9afe7113e1dd9a5e05121062af5954a1fa729))
+* lire la présence des workers et exposer l'état des capacités ([760241f](https://github.com/IA-Generative/mille-feuille/commit/760241f55790ea42b1272968b80af3ae653b4387))
+* maquetter la page d'administration des workers ([6b0492d](https://github.com/IA-Generative/mille-feuille/commit/6b0492dc690df654196ab3ee898333ccfcd3a573))
+* publier la présence et les résultats des workers dans redis ([1115604](https://github.com/IA-Generative/mille-feuille/commit/1115604c6b65f79271d3ee829f0735262bad0a9d))
+
 ## [0.81.0](https://github.com/IA-Generative/mille-feuille/compare/v0.80.0...v0.81.0) (2026-11-28)
 
 
