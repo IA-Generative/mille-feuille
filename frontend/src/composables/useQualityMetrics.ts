@@ -1,42 +1,10 @@
 /**
- * Maquette (#101, #102) : métriques FICTIVES au format prévu pour l'API. Aucun nom de personne ni contenu réel.
+ * Métriques de qualité : celles d'une analyse (#102, branchées), et celles du chat (#101, encore FICTIVES).
  */
-import { computed, ref } from "vue";
+import { ref, watch } from "vue";
 
 import type { AnalyseMetrics, AuditedAnswer, ChatMetrics } from "@/types/quality";
-
-const ANALYSE_VERSIONS: AnalyseMetrics[] = [
-  {
-    version: "v4",
-    model: "llama-3.3-70b-instruct",
-    definitions: [
-      { kind: "classification", name: "Pièce d'identité", results: 120, judged: 64, correct: 58, corrected: 5, rejected: 1, added: 0 },
-      { kind: "classification", name: "Justificatif de domicile", results: 98, judged: 40, correct: 29, corrected: 9, rejected: 2, added: 0 },
-      { kind: "classification", name: "Avis d'imposition", results: 45, judged: 12, correct: 12, corrected: 0, rejected: 0, added: 0 },
-      { kind: "entity", name: "Nom du demandeur", results: 118, judged: 70, correct: 61, corrected: 8, rejected: 0, added: 1 },
-      { kind: "entity", name: "Adresse", results: 102, judged: 51, correct: 33, corrected: 14, rejected: 1, added: 3 },
-      { kind: "entity", name: "Date de naissance", results: 110, judged: 20, correct: 19, corrected: 1, rejected: 0, added: 0 },
-    ],
-    examples: [
-      { name: "Adresse", modelValue: "12 rue des Lilas", retainedValue: "12 rue des Lilas, 75000 Exempleville", documentName: "justificatif.pdf", page: 1, dossierId: "d1" },
-      { name: "Justificatif de domicile", modelValue: "Facture", retainedValue: "Justificatif de domicile", documentName: "edf.pdf", page: 1, dossierId: "d2" },
-      { name: "Nom du demandeur", modelValue: "SARL Exemple", retainedValue: "Camille Exemple", documentName: "demande.pdf", page: 2, dossierId: "d3" },
-    ],
-    technical: { dossiers: 124, failedSteps: 3, documentsWithoutText: 7, medianSeconds: 84, tokensPerDossier: 18400 },
-  },
-  {
-    version: "v3",
-    model: "llama-3.3-70b-instruct",
-    definitions: [
-      { kind: "classification", name: "Pièce d'identité", results: 80, judged: 50, correct: 41, corrected: 8, rejected: 1, added: 0 },
-      { kind: "classification", name: "Justificatif de domicile", results: 60, judged: 35, correct: 20, corrected: 13, rejected: 2, added: 0 },
-      { kind: "entity", name: "Nom du demandeur", results: 78, judged: 45, correct: 36, corrected: 9, rejected: 0, added: 2 },
-      { kind: "entity", name: "Adresse", results: 70, judged: 40, correct: 21, corrected: 17, rejected: 2, added: 4 },
-    ],
-    examples: [],
-    technical: { dossiers: 82, failedSteps: 6, documentsWithoutText: 5, medianSeconds: 97, tokensPerDossier: 21300 },
-  },
-];
+import { apiFetch, userMessage } from "@/utils/api";
 
 const CHAT: ChatMetrics = {
   answers: 1840,
@@ -85,13 +53,64 @@ const AUDIT: AuditedAnswer[] = [
   },
 ];
 
-export function useAnalyseMetrics() {
-  const versions = ANALYSE_VERSIONS.map((m) => m.version);
-  const selected = ref(versions[0]!);
+const mapAnalyseMetrics = (api: any): AnalyseMetrics => ({
+  version: api.version ?? "",
+  model: api.model ?? "",
+  versions: api.versions,
+  models: api.models,
+  definitions: api.definitions,
+  examples: api.examples.map((e: any) => ({
+    name: e.name,
+    modelValue: e.model_value,
+    retainedValue: e.retained_value,
+    documentName: e.document_name ?? "",
+    page: e.page,
+    dossierId: e.dossier_id,
+  })),
+  technical: {
+    dossiers: api.technical.dossiers,
+    failedSteps: api.technical.failed_steps,
+    documentsWithoutText: api.technical.documents_without_text,
+    medianSeconds: api.technical.median_seconds,
+    tokensPerDossier: api.technical.tokens_per_dossier,
+  },
+});
+
+/** Les métriques d'une analyse (#102), et celles d'une autre version pour comparer. */
+export function useAnalyseMetrics(analyseId: () => string) {
+  const metrics = ref<AnalyseMetrics | null>(null);
+  const comparison = ref<AnalyseMetrics | null>(null);
+  const selected = ref("");
   const compared = ref("");
-  const metrics = computed(() => ANALYSE_VERSIONS.find((m) => m.version === selected.value)!);
-  const comparison = computed(() => ANALYSE_VERSIONS.find((m) => m.version === compared.value) ?? null);
-  return { versions, selected, compared, metrics, comparison };
+  const error = ref("");
+
+  const fetchVersion = async (version: string) => {
+    const query = version ? `?version=${encodeURIComponent(version)}` : "";
+    return mapAnalyseMetrics(await apiFetch<any>(`/api/analyses/${analyseId()}/quality${query}`));
+  };
+
+  async function load() {
+    error.value = "";
+    try {
+      metrics.value = await fetchVersion(selected.value);
+      selected.value = metrics.value.version;
+    } catch (failure) {
+      error.value = userMessage(failure, "Les métriques n'ont pas pu être calculées.");
+    }
+  }
+
+  watch(selected, (version, previous) => previous !== undefined && previous !== "" && load());
+  watch(compared, async (version) => {
+    comparison.value = null;
+    if (!version) return;
+    try {
+      comparison.value = await fetchVersion(version);
+    } catch {
+      comparison.value = null;
+    }
+  });
+
+  return { metrics, comparison, selected, compared, error, load };
 }
 
 export function useChatMetrics() {

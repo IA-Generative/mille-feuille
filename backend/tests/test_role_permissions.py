@@ -157,3 +157,11 @@ def test_a_reader_can_judge_a_result_but_not_correct_it(client: TestClient, worl
         assert _denied(correction) == "dossier.edit"
     with signed_in(str(uuid.uuid4())):
         assert client.post(f"{base}/verdicts", json={"verdict": "correct"}).status_code == 404
+
+
+def test_quality_metrics_need_the_configure_permission(client: TestClient, world: dict) -> None:
+    url = f"/api/analyses/{world['analyse']}/quality"
+    with signed_in(world["instructor"], world["group"]):
+        assert _denied(client.get(url)) == "analyse.configure"
+    with signed_in(world["boss"], world["group"]):
+        assert client.get(url).status_code == 200

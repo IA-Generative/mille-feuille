@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/vue";
 import VueDsfr from "@gouvminint/vue-dsfr";
 import { describe, expect, it } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 import AdminChatQualityTab from "@/components/admin/AdminChatQualityTab.vue";
 import ChatReviewCard from "@/components/quality/ChatReviewCard.vue";
@@ -93,13 +94,43 @@ describe("ChatReviewCard", () => {
   });
 });
 
-describe("AnalyseQualityTab", () => {
-  it("ne compte juste que ce qui est jugé, et compare deux versions", async () => {
-    render(AnalyseQualityTab, { global });
+const quality = (version: string, correct: number) => ({
+  version,
+  model: null,
+  versions: ["v4", "v3"],
+  models: ["m1"],
+  definitions: [{ kind: "entity", name: "Adresse", results: 10, judged: 4, correct, corrected: 2, rejected: 0, added: 1 }],
+  examples: [{ name: "Adresse", model_value: "12 rue", retained_value: "12 rue des Lilas", document_name: "a.pdf", page: 1, dossier_id: "d1" }],
+  technical: { dossiers: 3, failed_steps: 0, documents_without_text: 1, median_seconds: 42, tokens_per_dossier: 1200 },
+  computed_at: "2026-11-28T10:00:00Z",
+});
 
-    expect(screen.getByText("Un résultat non jugé n'est pas compté juste")).toBeTruthy();
+describe("AnalyseQualityTab", () => {
+  const renderTab = async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/analyses/:id/qualite", component: AnalyseQualityTab }, { path: "/:p(.*)*", component: { template: "<div />" } }],
+    });
+    await router.push("/analyses/an1/qualite");
+    render(AnalyseQualityTab, { global: { ...global, plugins: [VueDsfr, router] } });
+  };
+
+  it("ne compte juste que ce qui est jugé, et compare deux versions", async () => {
+    mockApi.get("/api/analyses/an1/quality", quality("v4", 3));
+    mockApi.get("/api/analyses/an1/quality?version=v3", quality("v3", 1));
+    await renderTab();
+
+    expect(await screen.findByText("Un résultat non jugé n'est pas compté juste")).toBeTruthy();
+    expect(screen.getAllByText("75 %").length).toBeGreaterThan(0);
     await fireEvent.update(screen.getByLabelText("Comparer avec"), "v3");
-    expect(screen.getByRole("columnheader", { name: "Écart" })).toBeTruthy();
+    expect(await screen.findByText("+50 pts")).toBeTruthy();
+  });
+
+  it("dit quand le rôle ne permet pas de voir les métriques", async () => {
+    mockApi.fail("GET", "/api/analyses/an1/quality", 403, "Votre rôle ne permet pas cette action.");
+    await renderTab();
+
+    expect(await screen.findByText("Votre rôle ne permet pas cette action.")).toBeTruthy();
   });
 
   it("reste hors de l'assistant pas à pas", () => {
