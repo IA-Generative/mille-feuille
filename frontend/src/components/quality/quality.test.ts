@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/vue";
 import VueDsfr from "@gouvminint/vue-dsfr";
 import { describe, expect, it } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
+import { mount } from "@vue/test-utils";
 
 import AdminChatQualityTab from "@/components/admin/AdminChatQualityTab.vue";
 import ChatReviewCard from "@/components/quality/ChatReviewCard.vue";
@@ -140,9 +141,20 @@ describe("AnalyseQualityTab", () => {
 
 describe("AdminChatQualityTab", () => {
   it("montre les chiffres et ouvre une réponse à auditer", async () => {
-    render(AdminChatQualityTab, { global });
+    mockApi.get("/api/admin/chat-quality?days=30", {
+      days: 30, answers: 10, up: 3, down: 1, reasons: { incorrect_answer: 1, not_useful: 0, questionable_sources: 0, inappropriate_tone: 0, other: 0 },
+      median_seconds: 6.2, slow_seconds: 20, error_rate: 0, tool_calls_per_answer: 1.5, tokens_by_model: [],
+    });
+    const entry = { message_id: "m1", dossier_id: "d1", dossier_name: "D", analyse_name: "Titre de séjour", rated_at: "2026-11-28T10:00:00Z", reasons: ["incorrect_answer"], comment: "" };
+    mockApi.get("/api/admin/chat-quality/audit?page_size=20", { items: [entry], total: 1, page: 1, page_size: 20 });
+    mockApi.get("/api/admin/chat-quality/audit/m1", { ...entry, question: "Quand ?", answer: "Le 3 mars.", sources: [], steps: [], model: "m" });
+    // L'onglet est chargé par la page d'administration quand on l'ouvre : on l'appelle ici comme elle.
+    const wrapper = mount(AdminChatQualityTab, { global, attachTo: document.body });
+    await (wrapper.vm as unknown as { reload: () => Promise<void> }).reload();
+    await fireEvent.click(await screen.findByRole("button", { name: /Titre de séjour · Réponse incorrecte/ }));
 
-    await fireEvent.click(screen.getByRole("button", { name: /Titre de séjour · Réponse incorrecte/ }));
-    expect(screen.getByText(/Cette lecture est enregistrée/)).toBeTruthy();
+    expect(await screen.findByText("Le 3 mars.")).toBeTruthy();
+    expect(screen.getByText("6,2 s")).toBeTruthy();
+    wrapper.unmount();
   });
 });

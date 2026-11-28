@@ -26,7 +26,8 @@ const emit = defineEmits<{ close: [] }>();
       </ul>
       <h3 class="fr-text--md fr-mb-1v">Étapes</h3>
       <ul>
-        <li v-for="(step, index) in answer.steps" :key="index">{{ step.tool }} ({{ step.durationMs }} ms)</li>
+        <li v-for="(step, index) in answer.steps" :key="index">{{ step.tool }}<template v-if="step.durationMs !== null"> ({{ step.durationMs }} ms)</template></li>
+        <li v-if="!answer.steps.length">Aucune.</li>
       </ul>
     </template>
   </AppModal>

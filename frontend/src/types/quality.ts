@@ -81,16 +81,17 @@ export interface ChatMetrics {
   up: number;
   down: number;
   reasons: Record<ChatReason, number>;
-  medianSeconds: number;
-  slowSeconds: number;
-  errorRate: number;
-  toolCallsPerAnswer: number;
+  medianSeconds: number | null;
+  slowSeconds: number | null;
+  errorRate: number | null;
+  toolCallsPerAnswer: number | null;
   tokensByModel: { model: string; tokens: number }[];
 }
 
 /** Une réponse mal notée, pour l'audit (super admins). */
 export interface AuditedAnswer {
   messageId: string;
+  dossierId: string;
   dossierName: string;
   analyseName: string;
   ratedAt: string;
@@ -99,6 +100,6 @@ export interface AuditedAnswer {
   question: string;
   answer: string;
   sources: string[];
-  steps: { tool: string; durationMs: number }[];
+  steps: { tool: string; durationMs: number | null }[];
   model: string;
 }

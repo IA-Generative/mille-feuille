@@ -126,6 +126,8 @@ export function describeEvent(event: DossierEvent, lookups: Lookups): EventDescr
       return { icon: "ri-archive-line", title: "Document généré archivé", detail: p.version_number ? `Version ${p.version_number}` : undefined };
     case "document_unarchived":
       return { icon: "ri-inbox-unarchive-line", title: "Document généré rétabli", detail: p.version_number ? `Version ${p.version_number}` : undefined };
+    case "conversation_audited":
+      return { icon: "ri-eye-line", title: "Réponse de l'assistant relue pour audit", detail: "Par un super admin" };
     case "document_downloaded":
       return { icon: "ri-download-2-line", title: "Document téléchargé", detail: p.format ? String(p.format).toUpperCase() : undefined };
     default:
