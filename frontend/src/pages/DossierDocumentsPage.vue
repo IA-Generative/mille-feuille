@@ -4,17 +4,20 @@
  * dossier, reprendre un brouillon, télécharger les documents générés (ODT et PDF). Interne : jamais montré aux usagers.
  */
 import BackLink from "@/components/BackLink.vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { draftErrorMessage, useDocumentDrafts } from "@/composables/useDocumentDrafts";
 import { useDossiers } from "@/composables/useDossiers";
+import { usePermissions } from "@/composables/usePermissions";
 import type { DossierTemplate, DraftSummary, GeneratedDocument } from "@/types/documentDraft";
 
 const route = useRoute();
 const router = useRouter();
 const dossierId = String(route.params.id);
 const api = useDocumentDrafts(dossierId);
+const { can } = usePermissions("dossiers", () => dossierId);
+const showArchived = ref(false);
 const { list: dossiers, fetchDossier } = useDossiers();
 const dossier = computed(() => dossiers.value.find((d) => d.id === dossierId));
 
@@ -36,7 +39,7 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    [templates.value, drafts.value, documents.value] = await Promise.all([api.fetchTemplates(), api.fetchDrafts(), api.fetchDocuments()]);
+    [templates.value, drafts.value, documents.value] = await Promise.all([api.fetchTemplates(), api.fetchDrafts(), api.fetchDocuments(undefined, showArchived.value)]);
   } catch (e) {
     error.value = draftErrorMessage(e, "Impossible de charger les documents du dossier.");
   } finally {
@@ -48,6 +51,25 @@ onMounted(() => {
   void fetchDossier(dossierId).catch(() => undefined);
   void load();
 });
+
+async function reloadDocuments() {
+  try {
+    documents.value = await api.fetchDocuments(undefined, showArchived.value);
+  } catch (e) {
+    error.value = draftErrorMessage(e, "Impossible de charger les documents du dossier.");
+  }
+}
+watch(showArchived, reloadDocuments);
+
+async function setArchived(doc: GeneratedDocument, archived: boolean) {
+  error.value = "";
+  try {
+    await api.setDocumentArchived(doc.id, archived);
+    await reloadDocuments();
+  } catch (e) {
+    error.value = draftErrorMessage(e, archived ? "Impossible d'archiver le document." : "Impossible de rétablir le document.");
+  }
+}
 
 async function createDraft() {
   if (!selectedTemplate.value) return;
@@ -116,6 +138,10 @@ const draftOf = (id: string) => drafts.value.find((d) => d.id === id);
 
       <section class="documents__block">
         <h2 class="fr-h5">Documents générés ({{ documents.length }})</h2>
+        <div class="fr-checkbox-group fr-checkbox-group--sm">
+          <input id="show-archived-documents" v-model="showArchived" type="checkbox" />
+          <label class="fr-label" for="show-archived-documents">Voir aussi les documents archivés</label>
+        </div>
         <p v-if="!documents.length" class="fr-text--sm">Aucun document généré pour l'instant.</p>
         <ul v-else class="documents__list">
           <li v-for="doc in documents" :key="doc.id" class="documents__item">
@@ -125,6 +151,7 @@ const draftOf = (id: string) => drafts.value.find((d) => d.id === id);
               <DsfrBadge :label="`Analyse : révision ${doc.revisionNumber}`" type="info" small class="documents__badge" />
               <DsfrBadge v-if="doc.incompleteFields.length" label="Incomplet" type="warning" small class="documents__badge" />
               <DsfrBadge :label="doc.visibility" type="new" small class="documents__badge" />
+              <DsfrBadge v-if="doc.archivedAt" label="Archivé" type="warning" small class="documents__badge" />
               <p class="fr-text--sm documents__meta">
                 Généré le {{ formatDate(doc.createdAt) }} · modèle v{{ doc.templateVersionNumber }}
                 <template v-if="draftOf(doc.draftId)">
@@ -139,6 +166,14 @@ const draftOf = (id: string) => drafts.value.find((d) => d.id === id);
               <a v-if="doc.hasPdf" :href="api.documentUrl(doc.id, 'pdf')" class="fr-btn fr-btn--tertiary fr-btn--sm" download>
                 PDF {{ formatSize(doc.pdfSize) }}
               </a>
+              <DsfrButton
+                v-if="can('dossier.generate')"
+                :label="doc.archivedAt ? 'Rétablir' : 'Archiver'"
+                :aria-label="`${doc.archivedAt ? 'Rétablir' : 'Archiver'} ${doc.templateName}, version ${doc.versionNumber}`"
+                tertiary
+                size="sm"
+                @click="setArchived(doc, !doc.archivedAt)"
+              />
             </div>
           </li>
         </ul>

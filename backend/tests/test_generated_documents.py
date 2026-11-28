@@ -12,13 +12,16 @@ from typing import Any
 import pytest
 from document_helpers import add_entity, create_draft, entity, field, make_dossier, make_template, run, url
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 
 from app.celery_client import RenderFailedError, RenderWorkerUnavailableError
 from app.connectors import s3_connector
-from app.models.document_draft import DocumentDraft
-from app.models.dossier import DossierStatus
+from app.models.document_draft import DocumentDraft, DocumentFieldEvent, DocumentFieldVersion
+from app.models.dossier import Dossier, DossierStatus
+from app.models.dossier_access import DossierGroupAccess
 from app.models.generated_document import GeneratedDocument
 from app.repositories.dossier_repository import DossierRepository
+from tests.access_support import As
 
 ODT = "application/vnd.oasis.opendocument.text"
 
@@ -408,3 +411,79 @@ def test_generation_and_download_are_recorded_in_the_dossier_journal(client: Tes
     client.get(f"{setup['docs']}/{document['id']}/file", params={"format": "pdf"})
     (downloaded,) = _events_of(client, setup["dossier_id"], "document_downloaded")
     assert downloaded["payload"] == {"document_id": document["id"], "format": "pdf"}
+
+
+# --- Archivage, droits et conservation (#144) ---
+
+
+def test_a_document_is_archived_and_restored_never_deleted(client: TestClient, setup: dict) -> None:
+    validate_all(client, setup)
+    document = generate(client, setup).json()
+    base = f"{setup['docs']}/{document['id']}"
+
+    assert client.delete(base).status_code == 405
+    assert client.post(base + "/archive").json()["archived_at"] is not None
+    assert client.get(setup["docs"]).json() == []
+    assert [d["id"] for d in client.get(setup["docs"], params={"include_archived": True}).json()] == [document["id"]]
+    assert client.get(base + "/file").status_code == 200
+    assert client.post(base + "/unarchive").json()["archived_at"] is None
+    assert [d["id"] for d in client.get(setup["docs"]).json()] == [document["id"]]
+    events = client.get(f"/api/dossiers/{setup['dossier_id']}/events", params={"page_size": 100}).json()["items"]
+    types = [event["type"] for event in events]
+    assert {"document_archived", "document_unarchived", "document_downloaded", "document_generated"} <= set(types)
+
+
+def test_deleting_the_dossier_deletes_drafts_values_and_journal(client: TestClient, setup: dict) -> None:
+    validate_all(client, setup)
+    generate(client, setup)
+    draft_id = uuid.UUID(setup["draft"]["id"])
+
+    async def counts(session: Any) -> list[int]:
+        found = []
+        for model, column in (
+            (DocumentDraft, DocumentDraft.id),
+            (DocumentFieldVersion, DocumentFieldVersion.draft_id),
+            (DocumentFieldEvent, DocumentFieldEvent.draft_id),
+            (GeneratedDocument, GeneratedDocument.draft_id),
+        ):
+            found.append(await session.scalar(select(func.count()).select_from(model).where(column == draft_id)))
+        return found
+
+    assert all(run(client, counts))
+
+    async def delete(session: Any) -> None:
+        repository = DossierRepository(session)
+        dossier = await repository.get(uuid.UUID(setup["dossier_id"]))
+        dossier.status = DossierStatus.TERMINE
+        await repository.delete_dossier(dossier)
+
+    run(client, delete)
+
+    assert run(client, counts) == [0, 0, 0, 0]
+
+
+def test_a_person_outside_the_dossier_reaches_neither_documents_nor_drafts(
+    client: TestClient, world: dict, setup: dict
+) -> None:
+    validate_all(client, setup)
+    document = generate(client, setup).json()
+
+    async def restrict(session: Any) -> None:
+        dossier = await session.get(Dossier, uuid.UUID(setup["dossier_id"]))
+        dossier.visibility = "restricted"
+        session.add(DossierGroupAccess(dossier_id=dossier.id, group_id=world["a"], granted_by="test"))
+        await session.commit()
+
+    run(client, restrict)
+    with As(world["alice"]):
+        assert client.get(setup["docs"]).status_code == 200
+    with As(world["bob"]):
+        for path in (
+            setup["docs"],
+            f"{setup['docs']}/{document['id']}",
+            f"{setup['docs']}/{document['id']}/file",
+            setup["base"],
+            setup["base"] + "/events",
+        ):
+            assert client.get(path).status_code == 404, path
+        assert client.post(f"{setup['docs']}/{document['id']}/archive").status_code == 404

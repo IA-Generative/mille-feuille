@@ -90,7 +90,10 @@ async def generate_document_fields(
                         logger.info("Proposal for field %s of draft %s skipped: validated", name, draft_id)
                     except (DraftError, FieldValueError, UnknownFieldError) as error:
                         # Valeur du mauvais type : le champ reste à renseigner.
-                        logger.info("Proposal for field %s of draft %s skipped: %s", name, draft_id, error)
+                        # Le message reprend la valeur proposée, donc des données du dossier : type seul (#144).
+                        logger.info(
+                            "Proposal for field %s of draft %s skipped: %s", name, draft_id, type(error).__name__
+                        )
                         await db.rollback()
                         missing.append(name)
 
@@ -107,7 +110,8 @@ async def generate_document_fields(
                 "Draft %s generated: %d proposal(s), %d missing, truncated=%s", draft_id, count, len(missing), truncated
             )
         except Exception as error:
-            logger.exception("Generation failed for draft %s", draft_id)
+            # Une trace d'exception peut reprendre la réponse du modèle ou des valeurs du dossier (#144).
+            logger.error("Generation failed for draft %s: %s", draft_id, type(error).__name__)
             await db.rollback()
             await repository.finish_generation(
                 draft,

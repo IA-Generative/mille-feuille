@@ -122,6 +122,10 @@ export function describeEvent(event: DossierEvent, lookups: Lookups): EventDescr
         title: p.template_name ? `Document généré : ${p.template_name}` : "Document généré",
         detail: [p.version_number ? `Version ${p.version_number}` : undefined, p.incomplete ? "incomplet" : undefined].filter(Boolean).join(" · "),
       };
+    case "document_archived":
+      return { icon: "ri-archive-line", title: "Document généré archivé", detail: p.version_number ? `Version ${p.version_number}` : undefined };
+    case "document_unarchived":
+      return { icon: "ri-inbox-unarchive-line", title: "Document généré rétabli", detail: p.version_number ? `Version ${p.version_number}` : undefined };
     case "document_downloaded":
       return { icon: "ri-download-2-line", title: "Document téléchargé", detail: p.format ? String(p.format).toUpperCase() : undefined };
     default:

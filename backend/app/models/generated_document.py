@@ -7,9 +7,10 @@ et reste **interne** : ni route usager ni diffusion (#96, #97, #105).
 """
 
 import uuid
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -58,4 +59,8 @@ class GeneratedDocument(UUIDMixin, TimestampMixin, Base):
     # Champs obligatoires pas encore validés au moment de la génération (confirmée explicitement).
     incomplete_fields: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     visibility: Mapped[str] = mapped_column(String, nullable=False, default=VISIBILITY_INTERNAL)
+    # Un document n'est jamais supprimé seul : il est archivé, et on peut le rétablir (#144). Qui et quand sont aussi
+    # dans le journal du dossier.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    archived_by: Mapped[str | None] = mapped_column(String, nullable=True)
     author_id: Mapped[str] = mapped_column(String, nullable=False)

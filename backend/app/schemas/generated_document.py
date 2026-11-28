@@ -34,3 +34,4 @@ class GeneratedDocumentOut(BaseModel):
     author_id: str
     created_at: datetime
     values: dict[str, Any]
+    archived_at: datetime | None = None

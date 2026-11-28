@@ -35,6 +35,7 @@ def document_out(document: GeneratedDocument) -> GeneratedDocumentOut:
         author_id=document.author_id,
         created_at=document.created_at,
         values=document.values,
+        archived_at=document.archived_at,
     )
 
 
@@ -43,9 +44,11 @@ class GeneratedDocumentRepository:
         self.db = db
 
     async def list_for_dossier(
-        self, dossier_id: uuid.UUID, draft_id: uuid.UUID | None = None
+        self, dossier_id: uuid.UUID, draft_id: uuid.UUID | None = None, *, include_archived: bool = False
     ) -> list[GeneratedDocument]:
         query = select(GeneratedDocument).where(GeneratedDocument.dossier_id == dossier_id)
+        if not include_archived:
+            query = query.where(GeneratedDocument.archived_at.is_(None))
         if draft_id is not None:
             query = query.where(GeneratedDocument.draft_id == draft_id)
         rows = await self.db.execute(query.order_by(GeneratedDocument.created_at.desc(), GeneratedDocument.id))

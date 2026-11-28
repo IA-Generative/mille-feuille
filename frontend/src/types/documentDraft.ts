@@ -119,6 +119,8 @@ export interface GeneratedDocument {
   visibility: string;
   authorId: string;
   createdAt: string;
+  /** Retiré de la liste, sans être supprimé. */
+  archivedAt?: string | null;
 }
 
 /** Texte d'une valeur, pour l'afficher ou l'éditer (une liste : un élément par ligne). */
