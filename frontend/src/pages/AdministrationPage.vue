@@ -9,6 +9,7 @@ import AdminDocumentGenerationTab from "@/components/admin/AdminDocumentGenerati
 import AdminModelsTab from "@/components/admin/AdminModelsTab.vue";
 import AdminUsageTab from "@/components/admin/AdminUsageTab.vue";
 import AdminWorkersTab from "@/components/admin/AdminWorkersTab.vue";
+import AdminChatQualityTab from "@/components/admin/AdminChatQualityTab.vue";
 
 // ── Onglets ─────────────────────────────────────────────────────────────
 // Les données sont chargées paresseusement à la première ouverture de chaque
@@ -23,6 +24,7 @@ const tabs = [
   { title: "Consommation", icon: "ri-drop-line", tabId: "tab-usage", panelId: "panel-usage" },
   { title: "Modèles", icon: "ri-cpu-line", tabId: "tab-models", panelId: "panel-models" },
   { title: "Workers", icon: "ri-server-line", tabId: "tab-workers", panelId: "panel-workers" },
+  { title: "Qualité du chat", icon: "ri-chat-check-line", tabId: "tab-chat-quality", panelId: "panel-chat-quality" },
 ] as const;
 
 const loadedTabs = ref(new Set<number>());
@@ -88,6 +90,10 @@ watch(selectedTab, (idx) => {
 
       <DsfrTabContent :panel-id="tabs[7].panelId" :tab-id="tabs[7].tabId">
         <AdminWorkersTab :active="selectedTab === 7" />
+      </DsfrTabContent>
+
+      <DsfrTabContent :panel-id="tabs[8].panelId" :tab-id="tabs[8].tabId">
+        <AdminChatQualityTab />
       </DsfrTabContent>
     </DsfrTabs>
   </div>

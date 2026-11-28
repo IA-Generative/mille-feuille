@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ElementVerdictBar from "@/components/quality/ElementVerdictBar.vue";
 /**
  * Analyse de dossier (issue #116, parent #106) : le document de travail d'un
  * dossier, une analyse par exécution. L'instructeur y voit chaque élément
@@ -401,6 +402,14 @@ const statusLabel: Record<string, string> = { brouillon: "Brouillon", validée: 
             >
               Valeur du modèle : {{ valueToText(element.kind, element.latestModelVersion.value, resolveElement) }}
             </p>
+
+            <ElementVerdictBar
+              v-if="element.retainedVersion"
+              :element-id="element.id"
+              :version-id="element.retainedVersion.id"
+              :label="element.definitionName ?? ELEMENT_KIND_LABELS[element.kind]"
+              :disabled="!canEdit || !can('dossier.validate')"
+            />
 
             <form v-if="editingId === element.id" class="element__form" @submit.prevent="submitEdit(element)">
               <label class="element__label" :for="`edit-${element.id}`">Nouvelle valeur</label>
