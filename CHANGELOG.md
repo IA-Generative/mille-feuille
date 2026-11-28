@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.85.2](https://github.com/IA-Generative/mille-feuille/compare/v0.85.1...v0.85.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* replier les entrées secondaires de la barre latérale sous « Plus » ([9fc9c5a](https://github.com/IA-Generative/mille-feuille/commit/9fc9c5a1db4aeaad1d55e0c34ad32d0e353cfb4a))
+
 ## [0.85.2-rc](https://github.com/IA-Generative/mille-feuille/compare/v0.85.1...v0.85.2-rc) (2026-11-28)
 
 
