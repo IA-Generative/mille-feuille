@@ -1,68 +1,74 @@
-/**
- * Maquette (#630) : données FICTIVES au format du contrat de l'épique #629. L'API (#632) remplacera ce fichier et
- * calculera les états.
- */
-import { computed, ref } from "vue";
+/** La présence des workers (épique #629) : le détail pour l'administration, les seuls problèmes pour les utilisateurs. */
+import { onMounted, onScopeDispose, ref, shallowRef, watch, type Ref } from "vue";
 
-import { CAPABILITY_LABELS, type Capability, type CapabilityStatus, type WorkerInstance } from "@/types/workers";
+import type { Capability, CapabilityStatus, WorkerInstance, WorkerState } from "@/types/workers";
+import { apiFetch, userMessage } from "@/utils/api";
 
-const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
+export const REFRESH_MS = 20_000;
 
-function instance(
-  worker: string,
-  pod: string,
-  capabilities: Capability[],
-  extra: Partial<WorkerInstance> = {},
-): WorkerInstance {
-  return {
-    instanceId: `celery@millefeuille-worker-${pod}`,
-    worker,
-    version: "0.80.0",
-    description: "",
-    capabilities,
-    queues: [worker],
-    models: [],
-    concurrency: 2,
-    activeTasks: 0,
-    startedAt: ago(7200),
-    lastBeatAt: ago(8),
-    state: "available",
-    ...extra,
-  };
+const mapInstance = (api: any): WorkerInstance => ({
+  instanceId: api.instance_id,
+  worker: api.worker,
+  version: api.version,
+  description: api.description,
+  capabilities: api.capabilities,
+  queues: api.queues,
+  models: api.models,
+  concurrency: api.concurrency,
+  activeTasks: api.active_tasks,
+  startedAt: api.started_at,
+  lastBeatAt: api.last_beat_at,
+  state: api.state,
+});
+
+/** Rafraîchi toutes les 20 s tant que la page est affichée (`active`). */
+export function useWorkers(active: Ref<boolean>) {
+  const capabilities = shallowRef<CapabilityStatus[] | null>(null);
+  const error = ref("");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Numéro de la dernière demande : une réponse dépassée est ignorée.
+  let latest = 0;
+
+  async function load() {
+    clearTimeout(timer);
+    const request = ++latest;
+    try {
+      const data = await apiFetch<any[]>("/api/admin/workers");
+      if (request !== latest) return;
+      capabilities.value = data.map((c) => ({
+        capability: c.capability,
+        state: c.state,
+        instances: c.instances.map(mapInstance),
+      }));
+      error.value = "";
+    } catch (failure) {
+      if (request !== latest) return;
+      error.value = userMessage(failure, "L'état des workers n'a pas pu être lu.");
+    }
+    if (active.value) timer = setTimeout(load, REFRESH_MS);
+  }
+
+  function stop() {
+    latest++;
+    clearTimeout(timer);
+  }
+
+  watch(active, (shown) => (shown ? load() : stop()), { immediate: true });
+  onScopeDispose(stop);
+
+  return { capabilities, error, reload: load };
 }
 
-const INSTANCES: WorkerInstance[] = [
-  instance("document_process", "document-7d9f", ["text_extraction"], { activeTasks: 1 }),
-  instance("document_process", "document-b41c", ["text_extraction"], { version: "0.79.0" }),
-  instance("classification", "classification-5e2a", ["classification"], {
-    activeTasks: 2,
-    state: "busy",
-    models: ["clip-ViT-B-32"],
-  }),
-  instance("extraction", "extraction-9a07", ["entity_extraction"], { state: "degraded", models: ["gliner2.5"] }),
-  instance("document_render", "render-3c88", ["document_render", "template_inspection"]),
-  instance("ocr", "ocr-1f5b", ["ocr_text"], { models: ["PP-OCRv6 tiny"] }),
-  instance("ocr_layout", "ocr-layout-8d10", ["ocr_layout"], { activeTasks: 1 }),
-  instance("ocr_vision", "ocr-vision-2b6e", ["image_description"]),
-  // Aucune instance de « ocr_table » : la capacité doit apparaître absente.
-];
-
-/** Une capacité est disponible dès qu'une instance l'est ; dégradée seulement si toutes le sont. */
-export function capabilityState(instances: WorkerInstance[]): CapabilityStatus["state"] {
-  if (!instances.length) return "absent";
-  if (instances.some((i) => i.state === "available")) return "available";
-  return instances.some((i) => i.state === "busy") ? "busy" : "degraded";
-}
-
-export function useWorkers() {
-  /** Maquette : pour voir l'écran quand Redis est illisible. */
-  const unreadable = ref(false);
-  const capabilities = computed<CapabilityStatus[]>(() =>
-    (Object.keys(CAPABILITY_LABELS) as Capability[]).map((capability) => {
-      if (unreadable.value) return { capability, state: "unknown", instances: [] };
-      const instances = INSTANCES.filter((i) => i.capabilities.includes(capability));
-      return { capability, state: capabilityState(instances), instances };
-    }),
-  );
-  return { capabilities, unreadable };
+/** Les capacités à signaler parmi celles données. Un échec ne dit rien : le message n'est qu'une aide. */
+export function useCapabilityNotices(wanted: Capability[]) {
+  const problems = ref<{ capability: Capability; state: WorkerState }[]>([]);
+  onMounted(async () => {
+    try {
+      const data = await apiFetch<{ capability: Capability; state: WorkerState }[]>("/api/workers/capabilities");
+      problems.value = data.filter((c) => wanted.includes(c.capability) && (c.state === "absent" || c.state === "degraded"));
+    } catch {
+      problems.value = [];
+    }
+  });
+  return { problems };
 }

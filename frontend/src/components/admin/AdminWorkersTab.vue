@@ -1,28 +1,31 @@
 <script setup lang="ts">
-/** Administration > Workers (maquette, #630) : ce que la plateforme sait traiter en ce moment. */
+/** Administration > Workers : ce que la plateforme sait traiter en ce moment (épique #629). */
+import { toRef } from "vue";
+
 import WorkerCapabilityCard from "@/components/admin/workers/WorkerCapabilityCard.vue";
 import { useWorkers } from "@/composables/useWorkers";
 
-const { capabilities, unreadable } = useWorkers();
+const props = defineProps<{ active: boolean }>();
+const { capabilities, error, reload } = useWorkers(toRef(props, "active"));
 </script>
 
 <template>
   <section class="workers">
-    <h2 class="fr-h4 fr-mb-0">
-      <VIcon name="ri-server-line" class="fr-mr-1w" />
-      Workers
-    </h2>
-    <div class="fr-alert fr-alert--info fr-alert--sm" role="note">
-      <p>Maquette : les instances affichées sont <strong>fictives</strong>.</p>
-    </div>
-    <div class="fr-checkbox-group fr-checkbox-group--sm">
-      <input id="workers-unreadable" v-model="unreadable" type="checkbox" />
-      <label class="fr-label" for="workers-unreadable">Maquette : simuler un état illisible</label>
+    <div class="workers__header">
+      <h2 class="fr-h4 fr-mb-0">
+        <VIcon name="ri-server-line" class="fr-mr-1w" />
+        Workers
+      </h2>
+      <DsfrButton label="Rafraîchir" tertiary size="sm" @click="reload" />
     </div>
     <p class="fr-text--sm fr-mb-0">
-      État indicatif : aucune demande n'est refusée parce qu'un worker paraît absent.
+      État indicatif, relu toutes les 20 secondes : aucune demande n'est refusée parce qu'un worker paraît absent.
     </p>
-    <div class="workers__grid">
+    <div v-if="error" class="fr-alert fr-alert--error fr-alert--sm" role="alert">
+      <p>{{ error }}</p>
+    </div>
+    <p v-if="!capabilities && !error" class="fr-text--sm" role="status">Lecture de l'état des workers…</p>
+    <div v-if="capabilities" class="workers__grid">
       <WorkerCapabilityCard v-for="status in capabilities" :key="status.capability" :status="status" />
     </div>
   </section>
@@ -33,6 +36,13 @@ const { capabilities, unreadable } = useWorkers();
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.workers__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .workers__grid {
