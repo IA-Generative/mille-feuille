@@ -30,6 +30,7 @@ from app.routers.analysis_collaboration import router as analysis_collaboration_
 from app.routers.analysis_knowledge import router as analysis_knowledge_router
 from app.routers.analysis_ocr import router as analysis_ocr_router
 from app.routers.analysis_proposals import router as analysis_proposals_router
+from app.routers.analysis_quality import router as analysis_quality_router
 from app.routers.analysis_questions import router as analysis_questions_router
 from app.routers.analysis_search import router as analysis_search_router
 from app.routers.app_tokens import router as app_tokens_router
@@ -203,6 +204,7 @@ app.include_router(generated_documents_router, prefix="/api")
 app.include_router(analysis_proposals_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(search_router, prefix="/api")
+app.include_router(analysis_quality_router, prefix="/api")
 app.include_router(admin_workers_router, prefix="/api")
 app.include_router(workers_router, prefix="/api")
 app.include_router(admin_document_metrics_router, prefix="/api")

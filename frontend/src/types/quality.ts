@@ -52,13 +52,15 @@ export interface TechnicalMetrics {
   dossiers: number;
   failedSteps: number;
   documentsWithoutText: number;
-  medianSeconds: number;
-  tokensPerDossier: number;
+  medianSeconds: number | null;
+  tokensPerDossier: number | null;
 }
 
 export interface AnalyseMetrics {
   version: string;
   model: string;
+  versions: string[];
+  models: string[];
   definitions: DefinitionMetrics[];
   examples: ErrorExample[];
   technical: TechnicalMetrics;

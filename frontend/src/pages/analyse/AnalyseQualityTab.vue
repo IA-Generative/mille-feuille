@@ -1,44 +1,50 @@
 <script setup lang="ts">
-/** Qualité d'une analyse (#102, maquette) : où elle se trompe, et l'effet d'un changement de prompt ou de modèle. */
-import { computed } from "vue";
+/** Qualité d'une analyse (#102) : où elle se trompe, et l'effet d'un changement de prompt ou de modèle. */
+import { computed, onMounted } from "vue";
+import { RouterLink, useRoute } from "vue-router";
 
 import DefinitionMetricsTable from "@/components/quality/DefinitionMetricsTable.vue";
 import QualityStat from "@/components/quality/QualityStat.vue";
 import { useAnalyseMetrics } from "@/composables/useQualityMetrics";
 
-const { versions, selected, compared, metrics, comparison } = useAnalyseMetrics();
+const route = useRoute();
+const { metrics, comparison, selected, compared, error, load } = useAnalyseMetrics(() => String(route.params.id));
+onMounted(load);
 
 const totals = computed(() => {
-  const rows = metrics.value.definitions;
+  const rows = metrics.value?.definitions ?? [];
   const sum = (key: "results" | "judged" | "correct") => rows.reduce((total, row) => total + row[key], 0);
   return { results: sum("results"), judged: sum("judged"), correct: sum("correct") };
 });
 const percent = (part: number, total: number) => (total ? `${Math.round((part / total) * 100)} %` : "—");
-const tokens = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
+const number = (value: number | null, unit = "") =>
+  value === null ? "—" : `${new Intl.NumberFormat("fr-FR").format(value)}${unit}`;
 </script>
 
 <template>
   <section class="quality">
-    <div class="fr-alert fr-alert--info fr-alert--sm" role="note">
-      <p>Maquette : les chiffres affichés sont <strong>fictifs</strong>.</p>
+    <div v-if="error" class="fr-alert fr-alert--error fr-alert--sm" role="alert">
+      <p>{{ error }}</p>
     </div>
-
+    <p v-else-if="!metrics" class="fr-text--sm" role="status">Calcul des métriques…</p>
+    <template v-if="metrics">
+    <p v-if="!metrics.versions.length" class="fr-text--sm">Aucun dossier de cette analyse n'a encore été analysé.</p>
     <div class="quality__filters">
       <div>
         <label class="fr-label" for="quality-version">Version de l'analyse</label>
         <select id="quality-version" v-model="selected" class="fr-select">
-          <option v-for="version in versions" :key="version" :value="version">{{ version }}</option>
+          <option v-for="version in metrics.versions" :key="version" :value="version">{{ version }}</option>
         </select>
       </div>
       <div>
         <label class="fr-label" for="quality-compare">Comparer avec</label>
         <select id="quality-compare" v-model="compared" class="fr-select">
           <option value="">Aucune</option>
-          <option v-for="version in versions.filter((v) => v !== selected)" :key="version" :value="version">{{ version }}</option>
+          <option v-for="version in metrics.versions.filter((v) => v !== selected)" :key="version" :value="version">{{ version }}</option>
         </select>
       </div>
     </div>
-    <p class="fr-text--xs fr-mb-0">Modèle : {{ metrics.model }}</p>
+    <p v-if="metrics.models.length" class="fr-text--xs fr-mb-0">Modèles rencontrés : {{ metrics.models.join(", ") }}</p>
 
     <div class="quality__stats">
       <QualityStat label="Résultats jugés" :value="percent(totals.judged, totals.results)" :hint="`${totals.judged} sur ${totals.results}`" />
@@ -56,7 +62,10 @@ const tokens = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
         <strong>{{ example.name }}</strong>
         <span>Modèle : « {{ example.modelValue }} »</span>
         <span>Retenu : « {{ example.retainedValue }} »</span>
-        <span class="quality__hint">{{ example.documentName }}<template v-if="example.page">, page {{ example.page }}</template></span>
+        <span class="quality__hint">
+          {{ example.documentName }}<template v-if="example.page">, page {{ example.page }}</template> ·
+          <RouterLink :to="`/dossiers/${example.dossierId}/analyse`" class="fr-link fr-text--sm">ouvrir le dossier</RouterLink>
+        </span>
       </li>
     </ul>
 
@@ -65,10 +74,11 @@ const tokens = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
       <div class="quality__stats fr-mt-1w">
         <QualityStat label="Étapes en échec" :value="String(metrics.technical.failedSteps)" />
         <QualityStat label="Documents sans texte exploitable" :value="String(metrics.technical.documentsWithoutText)" />
-        <QualityStat label="Durée médiane d'un dossier" :value="`${metrics.technical.medianSeconds} s`" />
-        <QualityStat label="Jetons par dossier" :value="tokens(metrics.technical.tokensPerDossier)" />
+        <QualityStat label="Durée médiane d'un dossier" :value="number(metrics.technical.medianSeconds, ' s')" />
+        <QualityStat label="Jetons par dossier" :value="number(metrics.technical.tokensPerDossier)" />
       </div>
     </details>
+    </template>
   </section>
 </template>
 
