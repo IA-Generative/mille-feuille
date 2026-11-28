@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.81.0](https://github.com/IA-Generative/mille-feuille/compare/v0.80.0...v0.81.0) (2026-11-28)
+
+
+### Features
+
+* archiver les documents générés et encadrer leur conservation ([d3a65d9](https://github.com/IA-Generative/mille-feuille/commit/d3a65d9720876e8ec74fd94652564550f2b6215f))
+* exposer les métriques de qualité de la génération de documents ([ac75d82](https://github.com/IA-Generative/mille-feuille/commit/ac75d82f4a879adae14e083f6a386225ecb2160c))
+
 ## [0.80.0](https://github.com/IA-Generative/mille-feuille/compare/v0.79.0...v0.80.0) (2026-11-28)
 
 
