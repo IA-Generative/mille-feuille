@@ -1,6 +1,7 @@
 from celery import Celery
 from kombu import Exchange, Queue
 
+from app import presence
 from app.config import settings
 
 celery_app = Celery("mille_feuille_ocr", broker=settings.celery_broker_url, backend=settings.celery_result_backend)
@@ -18,6 +19,17 @@ celery_app.conf.update(
     # Must match the extraction worker's, for one lifetime of a task's history.
     result_expires=60 * 60 * 24 * 7,
     task_track_started=True,
+)
+
+# Présence, version et capacités publiées dans Redis (épique #629).
+presence.register(
+    celery_app,
+    worker="ocr",
+    package="mille-feuille-worker-ocr",
+    description="Lit le texte des zones d'une page scannée",
+    capabilities=["ocr_text"],
+    models=[settings.OCR_DET_MODEL_NAME, settings.OCR_REC_MODEL_NAME],
+    redis_url=settings.REDIS_URL or settings.celery_broker_url,
 )
 
 from app import tasks  # noqa: E402,F401

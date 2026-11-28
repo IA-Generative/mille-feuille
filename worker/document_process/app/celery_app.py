@@ -1,5 +1,6 @@
 from celery import Celery
 
+from app import presence
 from app.config import settings
 from app.ocr.routing import ocr_task_queues
 
@@ -16,6 +17,17 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     task_track_started=True,
+)
+
+# Présence, version et capacités publiées dans Redis (épique #629).
+presence.register(
+    celery_app,
+    worker="document_process",
+    package="mille-feuille-worker-document-process",
+    description="Extrait le texte des documents déposés",
+    capabilities=["text_extraction"],
+    models=[],
+    redis_url=settings.REDIS_URL or settings.celery_broker_url,
 )
 
 from app import tasks  # noqa: E402,F401
