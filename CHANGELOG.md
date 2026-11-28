@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.85.1](https://github.com/IA-Generative/mille-feuille/compare/v0.85.0...v0.85.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* confier un dossier à la personne qui le crée ([9d89975](https://github.com/IA-Generative/mille-feuille/commit/9d89975a7f56b6bad3e30781c415a8f6bfcc30f0)), closes [#566](https://github.com/IA-Generative/mille-feuille/issues/566)
+
 ## [0.85.0](https://github.com/IA-Generative/mille-feuille/compare/v0.84.1...v0.85.0) (2026-11-28)
 
 
