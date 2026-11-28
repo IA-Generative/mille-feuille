@@ -6,6 +6,7 @@ import UserMenu from "@/components/UserMenu.vue";
 import ConversationSearchField from "@/components/conversationSearch/ConversationSearchField.vue";
 import ConversationSearchResults from "@/components/conversationSearch/ConversationSearchResults.vue";
 import CguGate from "@/components/CguGate.vue";
+import SidebarNav from "@/components/sidebar/SidebarNav.vue";
 import TutorialPanel from "@/components/TutorialPanel.vue";
 import { useAuth } from "@/composables/useAuth";
 import { useConversationSearch } from "@/composables/useConversationSearch";
@@ -93,9 +94,9 @@ const navItems = computed(() => [
   { to: "/dashboard", label: "Tableau de bord", icon: "ri-dashboard-line", badge: true },
   { to: "/analyses", label: "Analyses", icon: "ri-file-list-3-line" },
   { to: "/dossiers", label: "Dossiers", icon: "ri-folder-line" },
-  { to: "/suivi", label: "Suivi", icon: "ri-table-line" },
-  { to: "/recherche", label: "Recherche", icon: "ri-search-line" },
-  ...(isAdmin.value || profile.value?.groups.length ? [{ to: "/groupes", label: "Groupes", icon: "ri-group-line" }] : []),
+  { to: "/suivi", label: "Suivi", icon: "ri-table-line", secondary: true },
+  { to: "/recherche", label: "Recherche", icon: "ri-search-line", secondary: true },
+  ...(isAdmin.value || profile.value?.groups.length ? [{ to: "/groupes", label: "Groupes", icon: "ri-group-line", secondary: true }] : []),
 ]);
 </script>
 
@@ -138,30 +139,12 @@ const navItems = computed(() => [
         </button>
       </div>
 
-      <!-- Navigation principale -->
-      <nav class="app-sidebar__nav" aria-label="Navigation principale">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="app-sidebar__nav-item"
-          :class="{ 'app-sidebar__nav-item--active': route.path.startsWith(item.to) }"
-          :aria-current="route.path.startsWith(item.to) ? 'page' : undefined"
-          :title="isSidebarCollapsed ? item.label : undefined"
-        >
-          <VIcon :name="item.icon" />
-          <span :class="{ 'fr-sr-only': isSidebarCollapsed }">{{ item.label }}</span>
-          <!-- Pastille : le nombre est annoncé (sr-only), pas seulement affiché -->
-          <span
-            v-if="item.badge && unreadCount > 0"
-            class="app-sidebar__badge"
-            :class="{ 'app-sidebar__badge--collapsed': isSidebarCollapsed }"
-          >
-            <span aria-hidden="true">{{ badgeLabel }}</span>
-            <span class="fr-sr-only">{{ unreadCount }} notification{{ unreadCount > 1 ? "s" : "" }} non lue{{ unreadCount > 1 ? "s" : "" }}</span>
-          </span>
-        </RouterLink>
-      </nav>
+      <SidebarNav
+        :items="navItems"
+        :collapsed="isSidebarCollapsed"
+        :unread-count="unreadCount"
+        :badge-label="badgeLabel"
+      />
 
       <!-- Conversations (une par dossier ouvert), façon ChatGPT -->
       <div v-if="!isSidebarCollapsed" class="app-sidebar__conversations">
@@ -306,13 +289,11 @@ const navItems = computed(() => [
   color: var(--text-default-grey);
 }
 
-/* Navigation */
+/* Liste des conversations */
 .app-sidebar__nav {
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border-default-grey);
 }
 
 .app-sidebar__nav-item {
@@ -341,31 +322,6 @@ const navItems = computed(() => [
   background: var(--background-action-low-blue-france);
   color: var(--text-active-blue-france);
   font-weight: 600;
-}
-
-.app-sidebar--collapsed .app-sidebar__nav-item {
-  justify-content: center;
-  position: relative;
-}
-
-.app-sidebar__badge {
-  margin-left: auto;
-  min-width: 1.25rem;
-  padding: 0 0.375rem;
-  border-radius: 0.625rem;
-  background: var(--background-flat-error);
-  color: var(--text-inverted-grey);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1.25rem;
-  text-align: center;
-}
-
-.app-sidebar__badge--collapsed {
-  position: absolute;
-  top: 0.125rem;
-  right: 0.375rem;
-  margin-left: 0;
 }
 
 /* Espace flexible au milieu (sidebar réduite : pas de liste affichée) */
@@ -405,8 +361,6 @@ const navItems = computed(() => [
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  border-bottom: none;
-  padding-bottom: 0;
 }
 
 .app-sidebar__conversation-item {
