@@ -21,7 +21,9 @@ export interface ElementVerdict {
   verdict: Verdict;
   reason: VerdictReason | null;
   comment: string;
+  authorId: string;
   authorName: string;
+  mine: boolean;
   createdAt: string;
 }
 

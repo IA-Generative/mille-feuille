@@ -86,6 +86,7 @@ from .dossier_analysis import (
 from .dossier_ephemere import DossierEphemere
 from .dossier_event import DossierEvent, DossierEventType
 from .dossier_note import DossierNote, DossierNoteVersion
+from .element_verdict import ElementVerdict, VerdictReason, VerdictValue
 from .ephemeral_feedback import EphemeralFeedback, EphemeralVerdict
 from .ephemeral_result import EphemeralResult
 from .ephemeral_run_metrics import EphemeralRunMetrics
@@ -203,6 +204,9 @@ __all__ = [
     "EphemeralVerdict",
     "DossierStatus",
     "DossierSummary",
+    "ElementVerdict",
+    "VerdictReason",
+    "VerdictValue",
     "ResemblanceDismissal",
     "ResemblanceMember",
     "ResemblanceTheme",

@@ -14,6 +14,10 @@ const sorted = computed(() => [...props.card.items].sort((a, b) => (a.confidence
 const shown = computed(() => (expanded.value ? sorted.value : sorted.value.slice(0, SHOWN)));
 const hidden = computed(() => sorted.value.length - shown.value.length);
 const title = computed(() => (props.card.step === "classification" ? "Classification terminée" : "Extraction terminée"));
+const place = (entry: ReviewCard["items"][number]) =>
+  [entry.documentName, entry.page ? `page ${entry.page}` : null, entry.confidence !== null ? percent(entry.confidence) : null]
+    .filter(Boolean)
+    .join(" · ");
 const percent = (value: number | null) => (value === null ? "" : `confiance ${Math.round(value * 100)} %`);
 </script>
 
@@ -27,9 +31,9 @@ const percent = (value: number | null) => (value === null ? "" : `confiance ${Ma
       <li v-for="entry in shown" :key="entry.elementId" class="review__item">
         <div class="review__line">
           <span><strong>{{ entry.name }}</strong> : {{ entry.value }}</span>
-          <span class="review__meta">{{ entry.documentName }}<template v-if="entry.page">, page {{ entry.page }}</template> · {{ percent(entry.confidence) }}</span>
+          <span class="review__meta">{{ place(entry) }}</span>
         </div>
-        <ElementVerdictBar :element-id="entry.elementId" :version-id="entry.versionId" :label="`${entry.name}, ${entry.value}`" :disabled="disabled" />
+        <ElementVerdictBar :dossier-id="dossierId" :analysis-id="card.analysisId" :element-id="entry.elementId" :version-id="entry.versionId" :label="`${entry.name}, ${entry.value}`" :disabled="disabled" />
       </li>
     </ul>
     <div class="review__footer">

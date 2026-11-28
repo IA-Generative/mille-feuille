@@ -4,8 +4,16 @@ import { computed, ref } from "vue";
 
 import { useElementVerdicts } from "@/composables/useElementVerdicts";
 import { VERDICT_REASONS, type ElementVerdict, type VerdictReason } from "@/types/quality";
+import { userMessage } from "@/utils/api";
 
-const props = defineProps<{ elementId: string; versionId: string; label: string; disabled?: boolean }>();
+const props = defineProps<{
+  dossierId: string;
+  analysisId: string;
+  elementId: string;
+  versionId: string;
+  label: string;
+  disabled?: boolean;
+}>();
 
 const { history, opinions, mine, give } = useElementVerdicts();
 const own = computed(() => mine(props.elementId));
@@ -18,18 +26,27 @@ const comment = ref("");
 const announce = ref("");
 const formId = computed(() => `verdict-${props.elementId}`);
 
-function markCorrect() {
-  give(props.elementId, props.versionId, "correct", null, "");
-  isTelling.value = false;
-  announce.value = `${props.label} : jugé juste.`;
+const busy = ref(false);
+const error = ref("");
+const target = () => ({ dossierId: props.dossierId, analysisId: props.analysisId, elementId: props.elementId });
+
+async function send(verdict: "correct" | "incorrect", done: string) {
+  busy.value = true;
+  error.value = "";
+  try {
+    await give(target(), verdict, verdict === "correct" ? null : reason.value, verdict === "correct" ? "" : comment.value);
+    isTelling.value = false;
+    comment.value = "";
+    announce.value = done;
+  } catch (failure) {
+    error.value = userMessage(failure, "Votre avis n'a pas pu être enregistré.");
+  } finally {
+    busy.value = false;
+  }
 }
 
-function submitIncorrect() {
-  give(props.elementId, props.versionId, "incorrect", reason.value, comment.value);
-  isTelling.value = false;
-  comment.value = "";
-  announce.value = `${props.label} : jugé faux.`;
-}
+const markCorrect = () => send("correct", `${props.label} : jugé juste.`);
+const submitIncorrect = () => send("incorrect", `${props.label} : jugé faux.`);
 
 const summary = (v: ElementVerdict) => (v.verdict === "correct" ? "Juste" : `Faux · ${VERDICT_REASONS[v.reason ?? "other"]}`);
 const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -52,13 +69,13 @@ const othersText = computed(() => {
         <span v-if="others.length" class="verdict__meta">· autres avis : {{ othersText }}</span>
       </span>
       <span class="verdict__actions">
-        <button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline" :disabled="disabled" :aria-label="`Juste : ${label}`" @click="markCorrect">
+        <button type="button" class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline" :disabled="disabled || busy" :aria-label="`Juste : ${label}`" @click="markCorrect">
           Juste
         </button>
         <button
           type="button"
           class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline"
-          :disabled="disabled"
+          :disabled="disabled || busy"
           :aria-expanded="isTelling"
           :aria-controls="formId"
           :aria-label="`Faux : ${label}`"
@@ -83,7 +100,7 @@ const othersText = computed(() => {
       <label class="fr-label" :for="`${formId}-comment`">Commentaire (facultatif)</label>
       <input :id="`${formId}-comment`" v-model="comment" class="fr-input" type="text" maxlength="500" />
       <div class="verdict__actions">
-        <button type="submit" class="fr-btn fr-btn--sm">Enregistrer</button>
+        <button type="submit" class="fr-btn fr-btn--sm" :disabled="busy">Enregistrer</button>
         <button type="button" class="fr-btn fr-btn--sm fr-btn--secondary" @click="isTelling = false">Annuler</button>
       </div>
     </form>
@@ -94,6 +111,7 @@ const othersText = computed(() => {
         <span class="verdict__meta">{{ old.authorName }}, {{ when(old.createdAt) }}</span>
       </li>
     </ul>
+    <p v-if="error" class="fr-error-text fr-mt-1v" role="alert">{{ error }}</p>
     <p class="fr-sr-only" role="status">{{ announce }}</p>
   </div>
 </template>
