@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.82.1](https://github.com/IA-Generative/mille-feuille/compare/v0.82.0...v0.82.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* séparer les milliers des nombres au choix dans les documents ([706a65d](https://github.com/IA-Generative/mille-feuille/commit/706a65d0105f77d5d488df31d35516e0dccd2e4d)), closes [#691](https://github.com/IA-Generative/mille-feuille/issues/691)
+
 ## [0.82.0](https://github.com/IA-Generative/mille-feuille/compare/v0.81.0...v0.82.0) (2026-11-28)
 
 
