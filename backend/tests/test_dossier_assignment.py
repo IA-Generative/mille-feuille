@@ -79,10 +79,32 @@ def test_directory_does_not_expose_emails(client: TestClient, people) -> None:
 # --- Affectation unitaire ---
 
 
-def test_new_dossier_is_unassigned(client: TestClient) -> None:
-    dossier = _dossier(client)
+def test_a_new_dossier_is_assigned_to_its_creator_and_it_is_traced(client: TestClient, people) -> None:
+    camille = people["camille"]
+    app.dependency_overrides[get_current_user] = lambda: camille
+    try:
+        dossier = _dossier(client)
+        events = _events(client, dossier["id"])
+        created = client.get(f"/api/dossiers/{dossier['id']}/events", params={"type": "created"}).json()["items"]
+    finally:
+        del app.dependency_overrides[get_current_user]
 
-    assert dossier["assignee"] is None and dossier["assigned_at"] is None
+    assert dossier["assignee"] == {"id": camille.user_id, "name": f"Camille {camille.last_name}"}
+    assert dossier["assigned_at"] is not None
+    # Pas d'événement à part : la création le dit.
+    assert events == []
+    assert created[0]["payload"]["assigned_to_creator"] is True
+
+
+def test_a_creator_unknown_to_the_directory_leaves_the_dossier_unassigned(client: TestClient) -> None:
+    stranger = _person(f"inconnu-{uuid.uuid4().hex[:8]}", "Pas", "Connecte")
+    app.dependency_overrides[get_current_user] = lambda: stranger
+    try:
+        dossier = _dossier(client)
+    finally:
+        del app.dependency_overrides[get_current_user]
+
+    assert dossier["assignee"] is None
 
 
 def test_assign_reassign_and_unassign(client: TestClient, people) -> None:
@@ -107,7 +129,8 @@ def test_unknown_person_cannot_receive_a_dossier(client: TestClient) -> None:
 
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "unknown_user"
-    assert client.get(f"/api/dossiers/{dossier['id']}").json()["assignee"] is None
+    # Toujours confié à la personne qui l'a créé.
+    assert client.get(f"/api/dossiers/{dossier['id']}").json()["assignee"]["id"] == "dev-user"
 
 
 def test_assign_unknown_dossier_is_404(client: TestClient, people) -> None:
@@ -123,7 +146,9 @@ def test_assignment_is_traced_in_the_journal(client: TestClient, people) -> None
     _assign(client, dossier["id"], None)
 
     payloads = [e["payload"] for e in reversed(_events(client, dossier["id"]))]
-    assert payloads[0] == {"from": None, "to": {"id": camille.user_id, "name": f"Camille {camille.last_name}"}}
+    # Le dossier était confié à la personne qui l'a créé (#566).
+    assert payloads[0]["from"]["id"] == "dev-user"
+    assert payloads[0]["to"] == {"id": camille.user_id, "name": f"Camille {camille.last_name}"}
     assert payloads[1]["from"]["id"] == camille.user_id and payloads[1]["to"]["id"] == samir.user_id
     assert payloads[2]["from"]["id"] == samir.user_id and payloads[2]["to"] is None
     assert _events(client, dossier["id"])[0]["actor_id"] == "dev-user"
@@ -184,7 +209,7 @@ def test_bulk_assignment_is_all_or_nothing(client: TestClient, people) -> None:
 
     assert response.status_code == 404
     assert response.json()["detail"]["dossier_ids"] == [ghost]
-    assert client.get(f"/api/dossiers/{dossier['id']}").json()["assignee"] is None
+    assert client.get(f"/api/dossiers/{dossier['id']}").json()["assignee"]["id"] == "dev-user"
     assert _events(client, dossier["id"]) == []
 
 
@@ -213,6 +238,7 @@ def test_list_filters_by_assignee(client: TestClient, people) -> None:
     mine, theirs, nobody = _dossier(client, "Filtre 1"), _dossier(client, "Filtre 2"), _dossier(client, "Filtre 3")
     _assign(client, mine["id"], camille.user_id)
     _assign(client, theirs["id"], samir.user_id)
+    _assign(client, nobody["id"], None)
 
     assert _listed_ids(client, assignee=camille.user_id) == {mine["id"]}
     assert nobody["id"] in _listed_ids(client, assignee="none")

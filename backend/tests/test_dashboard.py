@@ -81,7 +81,8 @@ def test_empty_dashboard_for_a_new_person(client: TestClient, me) -> None:
 
 def test_only_my_dossiers_count(client: TestClient, analyse: dict, me) -> None:
     _assigned_dossier(client, analyse, me, "À moi")
-    client.post("/api/dossiers", json={"name": "À personne", "analyse_id": analyse["id"]})
+    nobody = client.post("/api/dossiers", json={"name": "À personne", "analyse_id": analyse["id"]}).json()
+    client.put(f"/api/dossiers/{nobody['id']}/assignee", json={"assignee_id": None})
 
     assert _dashboard(client)["stats"]["total_dossiers"] == 1
 

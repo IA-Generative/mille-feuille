@@ -63,7 +63,8 @@ def test_row_carries_what_the_table_needs(client: TestClient, analyse: dict) -> 
     assert row["id"] == dossier["id"] and row["name"] == "Ligne complète"
     assert row["analyse"] == {"id": analyse["id"], "name": analyse["name"]}
     assert row["status"]["is_initial"] is True
-    assert row["assignee"] is None and row["due_at"] is None and row["due"] is None
+    # Confié à la personne qui l'a créé (#566).
+    assert row["assignee"]["id"] == "dev-user" and row["due_at"] is None and row["due"] is None
     assert row["last_activity_at"] and row["created_at"]
 
 
@@ -126,6 +127,7 @@ def test_filters_by_assignee(client: TestClient, analyse: dict) -> None:
     camille = _person(client, uuid.uuid4().hex[:6])
     mine, free = _dossier(client, analyse, "Affecté"), _dossier(client, analyse, "Libre")
     client.put(f"/api/dossiers/{mine['id']}/assignee", json={"assignee_id": camille.user_id})
+    client.put(f"/api/dossiers/{free['id']}/assignee", json={"assignee_id": None})
 
     assert _names(client, analyse, assignee=camille.user_id) == ["Affecté"]
     assert _names(client, analyse, assignee="none") == ["Libre"]
@@ -180,7 +182,8 @@ def test_sort_by_assignee_puts_unassigned_last(client: TestClient, analyse: dict
     client.put(
         f"/api/dossiers/{_dossier(client, analyse, 'Pris')['id']}/assignee", json={"assignee_id": person.user_id}
     )
-    _dossier(client, analyse, "Libre")
+    free = _dossier(client, analyse, "Libre")
+    client.put(f"/api/dossiers/{free['id']}/assignee", json={"assignee_id": None})
 
     assert _names(client, analyse, sort="assignee", direction="asc") == ["Pris", "Libre"]
     assert _names(client, analyse, sort="assignee", direction="desc") == ["Pris", "Libre"]

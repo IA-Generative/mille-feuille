@@ -38,7 +38,11 @@ export function describeEvent(event: DossierEvent, lookups: Lookups): EventDescr
       return {
         icon: "ri-add-circle-line",
         title: "Dossier créé",
-        detail: p.imported ? "Créé avant la mise en place de l'historique" : undefined,
+        detail: p.imported
+          ? "Créé avant la mise en place de l'historique"
+          : p.assigned_to_creator
+            ? "Confié à la personne qui l'a créé"
+            : undefined,
       };
     case "consulted":
       return { icon: "ri-eye-line", title: "Dossier consulté" };
