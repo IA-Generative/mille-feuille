@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.84.1](https://github.com/IA-Generative/mille-feuille/compare/v0.84.0...v0.84.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* appliquer les correctifs debian dans les images python ([1adc500](https://github.com/IA-Generative/mille-feuille/commit/1adc500f4e5667dd8818b07eb3faa7f8c1328d11)), closes [#249](https://github.com/IA-Generative/mille-feuille/issues/249)
+
 ## [0.84.0](https://github.com/IA-Generative/mille-feuille/compare/v0.83.0...v0.84.0) (2026-11-28)
 
 
