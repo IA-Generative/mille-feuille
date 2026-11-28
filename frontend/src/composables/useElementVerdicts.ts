@@ -1,5 +1,5 @@
 /**
- * Maquette (#100) : les jugements sur les résultats d'une analyse, gardés en mémoire.
+ * Les jugements sur les résultats d'une analyse (#100), partagés par la conversation et la page d'analyse.
  *
  * Rien n'est effacé : la prédiction du modèle reste, et chaque jugement **s'ajoute** aux précédents, de chaque
  * personne. L'avis d'une personne est son dernier jugement.
@@ -7,31 +7,31 @@
 import { ref } from "vue";
 
 import type { ElementVerdict, Verdict, VerdictReason } from "@/types/quality";
+import { apiFetch } from "@/utils/api";
 
-const ME = "Vous";
 const verdicts = ref<ElementVerdict[]>([]);
-let counter = 0;
+let loadedFor = "";
 
-function add(elementId: string, versionId: string, verdict: Verdict, reason: VerdictReason | null, comment: string, authorName: string) {
-  counter += 1;
-  verdicts.value = [
-    ...verdicts.value,
-    {
-      id: `verdict-${counter}`,
-      elementId,
-      versionId,
-      verdict,
-      reason: verdict === "correct" ? null : reason,
-      comment: comment.trim(),
-      authorName,
-      createdAt: new Date(Date.now() + counter).toISOString(),
-    },
-  ];
-}
+const mapVerdict = (api: any): ElementVerdict => ({
+  id: api.id,
+  elementId: api.element_id,
+  versionId: api.version_id,
+  verdict: api.verdict,
+  reason: api.reason,
+  comment: api.comment,
+  authorId: api.author_id,
+  authorName: api.mine ? "Vous" : (api.author_name ?? "Une autre personne"),
+  mine: api.mine,
+  createdAt: api.created_at,
+});
 
-/** Maquette : l'avis d'un collègue, pour voir l'affichage à plusieurs. */
-export function seedColleagueVerdict(elementId: string, verdict: Verdict, reason: VerdictReason | null = null) {
-  if (!verdicts.value.some((v) => v.elementId === elementId)) add(elementId, "v", verdict, reason, "", "Instructeur B");
+const base = (dossierId: string, analysisId: string) => `/api/dossiers/${dossierId}/analyses-dossier/${analysisId}`;
+
+/** Charge les jugements d'une analyse (une seule fois par analyse, sauf `force`). */
+export async function loadVerdicts(dossierId: string, analysisId: string, force = false) {
+  if (!force && loadedFor === analysisId) return;
+  loadedFor = analysisId;
+  verdicts.value = (await apiFetch<any[]>(`${base(dossierId, analysisId)}/verdicts`)).map(mapVerdict);
 }
 
 export function useElementVerdicts() {
@@ -42,14 +42,24 @@ export function useElementVerdicts() {
   /** Le dernier jugement de chaque personne. */
   const opinions = (elementId: string) => {
     const latest = new Map<string, ElementVerdict>();
-    for (const v of history(elementId)) if (!latest.has(v.authorName)) latest.set(v.authorName, v);
+    for (const v of history(elementId)) if (!latest.has(v.authorId)) latest.set(v.authorId, v);
     return [...latest.values()];
   };
 
-  const mine = (elementId: string) => opinions(elementId).find((v) => v.authorName === ME) ?? null;
+  const mine = (elementId: string) => opinions(elementId).find((v) => v.mine) ?? null;
 
-  const give = (elementId: string, versionId: string, verdict: Verdict, reason: VerdictReason | null, comment: string) =>
-    add(elementId, versionId, verdict, reason, comment, ME);
+  async function give(
+    target: { dossierId: string; analysisId: string; elementId: string },
+    verdict: Verdict,
+    reason: VerdictReason | null,
+    comment: string,
+  ) {
+    const created = await apiFetch<any>(`${base(target.dossierId, target.analysisId)}/elements/${target.elementId}/verdicts`, {
+      method: "POST",
+      body: JSON.stringify({ verdict, reason: verdict === "correct" ? null : reason, comment }),
+    });
+    verdicts.value = [mapVerdict(created), ...verdicts.value];
+  }
 
   return { history, opinions, mine, give };
 }

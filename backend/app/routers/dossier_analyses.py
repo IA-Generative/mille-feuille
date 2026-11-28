@@ -22,6 +22,7 @@ from app.repositories.analysis_collaboration_repository import (
 )
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
 from app.repositories.dossier_repository import DossierRepository
+from app.repositories.element_verdict_repository import ElementVerdictRepository
 from app.schemas.dossier_analysis import (
     AnalysisElementOut,
     AnalysisRevisionOut,
@@ -37,6 +38,7 @@ from app.schemas.dossier_analysis import (
     RevisionIn,
     RevisionItemOut,
 )
+from app.schemas.element_verdict import ReviewCardOut, VerdictIn, VerdictOut
 
 router = APIRouter(
     prefix="/dossiers",
@@ -285,3 +287,58 @@ async def get_revision(
         **AnalysisRevisionSummaryOut.model_validate(revision).model_dump(),
         items=[RevisionItemOut(element_id=i.element_id, version_id=i.version_id) for i in items],
     )
+
+
+# --- Jugements sur les résultats (#100) ---
+
+
+@router.get("/{dossier_id}/analyses-dossier/{analysis_id}/verdicts", response_model=list[VerdictOut])
+async def list_verdicts(
+    dossier_id: uuid.UUID,
+    analysis_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[RequestContext, Depends(get_current_user)],
+):
+    """Tous les jugements, de chacun, le plus récent d'abord : rien n'est effacé."""
+    repository = DossierAnalysisRepository(db)
+    await _analysis_or_404(repository, dossier_id, analysis_id)
+    return await ElementVerdictRepository(db).list_for_analysis(analysis_id, user)
+
+
+@router.post(
+    "/{dossier_id}/analyses-dossier/{analysis_id}/elements/{element_id}/verdicts",
+    response_model=VerdictOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_verdict(
+    dossier_id: uuid.UUID,
+    analysis_id: uuid.UUID,
+    element_id: uuid.UUID,
+    body: VerdictIn,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[RequestContext, Depends(get_current_user)],
+):
+    """Juge la valeur retenue d'un élément. Ouvert à toute personne qui voit le dossier ; le jugement s'ajoute aux
+    précédents. Seule l'analyse courante, non figée, se juge."""
+    repository = DossierAnalysisRepository(db)
+    analysis = await _analysis_or_404(repository, dossier_id, analysis_id)
+    _ensure_editable(analysis)
+    current = await repository.get_current(dossier_id)
+    if current is None or current.id != analysis.id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Seule l'analyse la plus récente se juge")
+    element = await repository.get_element(analysis_id, element_id)
+    if element is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Élément introuvable")
+    if element.retained_version_id is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cet élément n'a pas de valeur à juger")
+    return await ElementVerdictRepository(db).add(element, body, user)
+
+
+@router.get("/{dossier_id}/analyse-dossier/review", response_model=list[ReviewCardOut])
+async def list_review_cards(dossier_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]):
+    """Les cartes de relecture de la conversation : une par étape terminée, sur l'analyse courante."""
+    await _dossier_or_404(db, dossier_id)
+    analysis = await DossierAnalysisRepository(db).get_current(dossier_id)
+    if analysis is None:
+        return []
+    return await ElementVerdictRepository(db).review_cards(analysis)

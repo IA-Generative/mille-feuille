@@ -10,6 +10,8 @@ from app.services.permissions import Permission
 _DOSSIER_RULES: list[tuple[set[str] | None, str, Permission | None]] = [
     ({"DELETE"}, r"^$", Permission.DOSSIER_DELETE),
     (None, r"^/(conversations(/.*)?|slot|analyses-dossier/[^/]+/presence)$", None),
+    # Juger un résultat (#100) : ouvert à toute personne qui voit le dossier.
+    (None, r"^/analyses-dossier/[^/]+/elements/[^/]+/verdicts$", None),
     (None, r"/(validations|validate|reject|accept|modify|revisions)$", Permission.DOSSIER_VALIDATE),
     (None, r"^/(launch|stop|summary|suggest-analysis|question-answers/regenerate)$", Permission.DOSSIER_RUN),
     (None, r"^/documents/[^/]+/summary$", Permission.DOSSIER_RUN),

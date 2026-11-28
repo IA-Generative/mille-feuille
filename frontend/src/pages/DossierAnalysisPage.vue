@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ElementVerdictBar from "@/components/quality/ElementVerdictBar.vue";
+import { loadVerdicts } from "@/composables/useElementVerdicts";
 /**
  * Analyse de dossier (issue #116, parent #106) : le document de travail d'un
  * dossier, une analyse par exécution. L'instructeur y voit chaque élément
@@ -67,6 +68,12 @@ onMounted(async () => {
 
 // Travail à plusieurs (#118) : présence des autres instructeurs et verrou court par
 // élément, seulement sur l'analyse courante et modifiable.
+// Les avis sur les résultats de l'analyse affichée (#100).
+watch(
+  () => analysis.value?.id,
+  (id) => id && loadVerdicts(dossierId, id, true).catch(() => undefined),
+  { immediate: true },
+);
 const liveAnalysisId = computed(() => (analysis.value && canEdit.value ? analysis.value.id : undefined));
 const {
   others: otherInstructors,
@@ -404,7 +411,9 @@ const statusLabel: Record<string, string> = { brouillon: "Brouillon", validée: 
             </p>
 
             <ElementVerdictBar
-              v-if="element.retainedVersion"
+              v-if="element.retainedVersion && analysis"
+              :dossier-id="dossierId"
+              :analysis-id="analysis.id"
               :element-id="element.id"
               :version-id="element.retainedVersion.id"
               :label="element.definitionName ?? ELEMENT_KIND_LABELS[element.kind]"

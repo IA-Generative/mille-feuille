@@ -128,3 +128,32 @@ def test_the_list_says_what_can_be_done_on_each_dossier(client: TestClient, worl
             item = next(d for d in listed if d["id"] == world["dossier"])
             single = client.get(f"/api/dossiers/{world['dossier']}/permissions").json()["permissions"]
             assert item["permissions"] == single
+
+
+def test_a_reader_can_judge_a_result_but_not_correct_it(client: TestClient, world: dict) -> None:
+    """Juger est ouvert à qui voit le dossier (#100) ; corriger demande toujours « modifier »."""
+    from app.db import async_session_factory
+    from app.models.dossier_analysis import AnalysisElementKind, ElementVersionOrigin
+    from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
+
+    async def build() -> tuple[str, str]:
+        async with async_session_factory() as db:
+            repository = DossierAnalysisRepository(db)
+            analysis = await repository.create_analysis(uuid.UUID(world["dossier"]))
+            element = await repository.create_element(
+                analysis,
+                kind=AnalysisElementKind.ENTITY,
+                value={"value": "x"},
+                definition_name="Nom",
+                origin=ElementVersionOrigin.MODEL,
+            )
+            return str(analysis.id), str(element.id)
+
+    analysis_id, element_id = client.portal.call(build)
+    base = f"/api/dossiers/{world['dossier']}/analyses-dossier/{analysis_id}/elements/{element_id}"
+    with signed_in(world["reader"], world["group"]):
+        assert client.post(f"{base}/verdicts", json={"verdict": "correct"}).status_code == 201
+        correction = client.post(f"{base}/versions", json={"value": {"value": "y"}, "reason": "faux"})
+        assert _denied(correction) == "dossier.edit"
+    with signed_in(str(uuid.uuid4())):
+        assert client.post(f"{base}/verdicts", json={"verdict": "correct"}).status_code == 404

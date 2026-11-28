@@ -257,6 +257,12 @@ const analyse = computed(() =>
 const showPresentation = computed(() => !!presentation.value && presentation.value.status !== "idle");
 watch(() => conversation.value?.id, (id) => id && loadPresentation(), { immediate: true });
 watch(() => dossier.value?.status, () => conversation.value && loadPresentation());
+// Une étape qui se termine ajoute sa carte de relecture (#100).
+watch(
+  () => [dossier.value?.status, dossier.value?.executionSteps?.filter((s) => s.status === "terminé").length],
+  () => loadReviewCards(),
+  { immediate: true },
+);
 let presentationTimer: ReturnType<typeof setInterval> | undefined;
 let presentationPolls = 0;
 watch(
@@ -317,7 +323,7 @@ onMounted(async () => {
 
 // Arrivée depuis la recherche dans les conversations (`?message=<id>`) : on remonte jusqu'au message et on le montre.
 // Le paramètre est ensuite retiré, pour qu'un nouveau clic sur le même résultat y ramène.
-const { cards: reviewCards } = useReviewCards();
+const { cards: reviewCards, load: loadReviewCards } = useReviewCards(dossierId);
 const chatRef = ref<InstanceType<typeof ChatWindow> | null>(null);
 watch(
   [() => route.query.message, chatRef],
@@ -726,8 +732,7 @@ async function onDeleteConversation() {
           @regenerate-summary="onRegenerateSummary"
           @detail="detailKind = $event"
         />
-        <!-- Maquette (#100) : les cartes de relecture, une par étape terminée. -->
-        <p v-if="reviewCards.length" class="fr-text--xs fr-mt-2w fr-mb-0">Maquette : résultats fictifs.</p>
+        <!-- Les résultats à relire, une carte par étape terminée (#100). -->
         <ChatReviewCard v-for="card in reviewCards" :key="card.id" :card="card" :dossier-id="dossierId" />
       </template>
 
