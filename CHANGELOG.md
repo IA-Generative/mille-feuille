@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.84.0](https://github.com/IA-Generative/mille-feuille/compare/v0.83.0...v0.84.0) (2026-11-28)
+
+
+### Features
+
+* calculer les métriques d'une analyse et brancher l'onglet qualité ([f2c315c](https://github.com/IA-Generative/mille-feuille/commit/f2c315c2083ae2f9bd9537740689e4601f7cf1fb)), closes [#102](https://github.com/IA-Generative/mille-feuille/issues/102)
+* juger les résultats d'une analyse depuis la conversation ([6adf853](https://github.com/IA-Generative/mille-feuille/commit/6adf85393cceba19573184f2c7a5fb6cfb85b6d6)), closes [#100](https://github.com/IA-Generative/mille-feuille/issues/100)
+* mesurer la qualité du chat et auditer les réponses mal notées ([7b861a4](https://github.com/IA-Generative/mille-feuille/commit/7b861a4b5eeb9daf978ef51fd988e1d25c496a93)), closes [#101](https://github.com/IA-Generative/mille-feuille/issues/101)
+
 ## [0.83.0](https://github.com/IA-Generative/mille-feuille/compare/v0.82.1...v0.83.0) (2026-11-28)
 
 
