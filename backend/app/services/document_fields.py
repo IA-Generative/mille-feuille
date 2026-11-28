@@ -45,7 +45,8 @@ def coerce_value(field_type: str, raw: Any) -> Any:
             return raw
         if isinstance(raw, str):
             try:
-                number = float(raw.strip().replace(",", ".").replace(" ", ""))
+                # Toutes les espaces, y compris insécables : un montant collé depuis un document en contient.
+                number = float("".join(raw.split()).replace(",", "."))
             except ValueError:
                 raise FieldValueError("Un nombre est attendu") from None
             return int(number) if number.is_integer() else number

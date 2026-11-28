@@ -66,6 +66,9 @@ class FieldDefinition(BaseModel):
     label: str = Field(min_length=1, max_length=200)
     type: FieldType = "text"
     required: bool = True
+    # Nombre écrit avec ses milliers séparés (« 1 250,5 »). Choisi champ par champ : une année ou un numéro ne se
+    # découpe pas. Faux pour les modèles d'avant ce réglage, qui gardent leur rendu.
+    group_thousands: bool = False
     # Consigne propre au champ pour l'agent de génération (format de date, longueur, ton).
     instruction: str = Field(default="", max_length=2000)
     source: FieldSource

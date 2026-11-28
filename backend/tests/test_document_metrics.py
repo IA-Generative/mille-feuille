@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from document_helpers import create_draft, field, make_dossier, make_template, run
+from document_helpers import create_draft, field, make_dossier, make_template, meta, run
 from fastapi.testclient import TestClient
 
 from app.models.document_draft import (
@@ -55,7 +55,8 @@ def _journal(client: TestClient, draft_id: str, name: str, steps: list[tuple]) -
 
 def _setup(client: TestClient) -> tuple[str, str]:
     dossier_id, _ = make_dossier(client)
-    template_id = make_template(client, [field("decision"), field("motif")], dossier_id=dossier_id)
+    fields = [field("decision"), field("motif"), field("date", meta("generated_at"), type="date")]
+    template_id = make_template(client, fields, dossier_id=dossier_id)
     draft = create_draft(client, dossier_id, template_id)
     return template_id, draft["id"]
 
@@ -105,6 +106,8 @@ def test_each_proposal_has_one_outcome_attributed_to_its_prompt_and_model(client
     assert _metrics(client, template_id, group_by="model", prompt_version="p2").keys() == {"m2"}
     # « motif » n'a jamais eu de valeur.
     assert _metrics(client, template_id)["motif"]["not_filled"] == 1
+    # Un champ posé à la génération n'est pas « non renseigné ».
+    assert "date" not in _metrics(client, template_id)
 
 
 def test_proposals_from_the_analysis_are_counted_apart(client) -> None:

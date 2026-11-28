@@ -6,6 +6,7 @@ document. Un champ obligatoire non validé n'est écrit qu'après confirmation e
 
 import re
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from app.models.document_draft import DocumentFieldVersion, FieldStatus
@@ -21,6 +22,19 @@ def format_date(value: str) -> str:
     return f"{match.group(3)}/{match.group(2)}/{match.group(1)}" if match else value
 
 
+def format_number(value: Any, *, group_thousands: bool) -> str:
+    """Virgule décimale ; avec `group_thousands`, une espace insécable tous les trois chiffres de la partie entière.
+    Une valeur restée en texte (proposée par l'analyse, non reconnue comme nombre) n'est pas découpée."""
+    if not group_thousands or isinstance(value, str):
+        return str(value).replace(".", ",")
+    try:
+        number = Decimal(str(value))
+        text = format(number, ",f")
+    except InvalidOperation:
+        return str(value).replace(".", ",")
+    return text.replace(",", "\u00a0").replace(".", ",")
+
+
 def format_value(definition: FieldDefinition, value: Any) -> Any:
     """Valeur d'un champ validé, mise en forme pour le document : texte, ou liste de textes."""
     match definition.type:
@@ -29,7 +43,7 @@ def format_value(definition: FieldDefinition, value: Any) -> Any:
         case "boolean":
             return "oui" if value else "non"
         case "number":
-            return str(value).replace(".", ",")
+            return format_number(value, group_thousands=definition.group_thousands)
         case "date":
             return format_date(str(value))
         case _:

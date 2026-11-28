@@ -54,6 +54,8 @@ export interface FieldDefinition {
   label: string;
   type: FieldType;
   required: boolean;
+  /** Nombre écrit « 1 250,5 » : à décocher pour une année ou un numéro. */
+  groupThousands?: boolean;
   /** Consigne de génération propre au champ (format de date, longueur, ton). */
   instruction: string;
   source: FieldSource;
