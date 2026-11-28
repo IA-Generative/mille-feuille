@@ -31,6 +31,9 @@ FROM python:3.12-slim AS runtime
 # pip is a build tool: the runtime image never installs anything, and the pip bundled with the base
 # image carries known CVEs. Removed rather than upgraded, so there is nothing left to keep patched.
 RUN python -m pip uninstall -y pip
+# Correctifs de sécurité Debian publiés après l'image de base (Trivy, #249) : pas d'attente de la prochaine
+# image python:3.12-slim.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # OpenCV (a dependency of PaddleOCR) loads these two at import.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \

@@ -12,6 +12,9 @@ FROM python:3.12-slim AS runtime
 # pip est un outil de build : l'image d'exécution n'installe rien, et le pip livré avec l'image de base porte des CVE
 # connues. Retiré plutôt que mis à jour, il n'y a rien à maintenir.
 RUN python -m pip uninstall -y pip
+# Correctifs de sécurité Debian publiés après l'image de base (Trivy, #249) : pas d'attente de la prochaine
+# image python:3.12-slim.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 worker
 WORKDIR /app
 COPY --from=builder --chown=worker:worker /app/.venv /app/.venv
