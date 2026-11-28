@@ -178,10 +178,14 @@ async def list_generated_documents(
     dossier_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     draft_id: Annotated[uuid.UUID | None, Query()] = None,
+    include_archived: bool = False,
 ):
     """Documents générés du dossier, le plus récent d'abord ; ``draft_id`` filtre sur un brouillon."""
     await _dossier_or_404(db, dossier_id)
-    return [document_out(d) for d in await GeneratedDocumentRepository(db).list_for_dossier(dossier_id, draft_id)]
+    documents = await GeneratedDocumentRepository(db).list_for_dossier(
+        dossier_id, draft_id, include_archived=include_archived
+    )
+    return [document_out(d) for d in documents]
 
 
 async def _document_or_404(db: AsyncSession, dossier_id: uuid.UUID, document_id: uuid.UUID):
@@ -197,6 +201,44 @@ async def get_generated_document(
     dossier_id: uuid.UUID, document_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]
 ):
     return document_out(await _document_or_404(db, dossier_id, document_id))
+
+
+async def _set_archived(
+    db: AsyncSession, dossier_id: uuid.UUID, document_id: uuid.UUID, user: RequestContext, *, archived: bool
+):
+    document = await _document_or_404(db, dossier_id, document_id)
+    if (document.archived_at is not None) != archived:
+        document.archived_at = datetime.now(UTC) if archived else None
+        document.archived_by = user.user_id if archived else None
+        DossierEventRepository(db).add(
+            dossier_id,
+            DossierEventType.DOCUMENT_ARCHIVED if archived else DossierEventType.DOCUMENT_UNARCHIVED,
+            user,
+            {"document_id": str(document.id), "version_number": document.version_number},
+        )
+        await db.commit()
+    return document_out(document)
+
+
+@router.post("/{dossier_id}/generated-documents/{document_id}/archive", response_model=GeneratedDocumentOut)
+async def archive_generated_document(
+    dossier_id: uuid.UUID,
+    document_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[RequestContext, Depends(get_current_user)],
+):
+    """Retire un document de la liste, sans le supprimer : il ne se supprime qu'avec son dossier."""
+    return await _set_archived(db, dossier_id, document_id, user, archived=True)
+
+
+@router.post("/{dossier_id}/generated-documents/{document_id}/unarchive", response_model=GeneratedDocumentOut)
+async def unarchive_generated_document(
+    dossier_id: uuid.UUID,
+    document_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[RequestContext, Depends(get_current_user)],
+):
+    return await _set_archived(db, dossier_id, document_id, user, archived=False)
 
 
 @router.get("/{dossier_id}/generated-documents/{document_id}/file")

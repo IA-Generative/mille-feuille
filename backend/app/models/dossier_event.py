@@ -39,6 +39,8 @@ class DossierEventType(enum.StrEnum):
     ANALYSIS_FAILED = "analysis_failed"
     DOCUMENT_GENERATED = "document_generated"
     DOCUMENT_DOWNLOADED = "document_downloaded"
+    DOCUMENT_ARCHIVED = "document_archived"
+    DOCUMENT_UNARCHIVED = "document_unarchived"
 
 
 class DossierEvent(UUIDMixin, Base):

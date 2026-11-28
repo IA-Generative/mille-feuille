@@ -15,6 +15,7 @@ _DOSSIER_RULES: list[tuple[set[str] | None, str, Permission | None]] = [
     (None, r"^/documents/[^/]+/summary$", Permission.DOSSIER_RUN),
     (None, r"^/search-index/", Permission.DOSSIER_RUN),
     (None, r"^/document-drafts(/.*)?$", Permission.DOSSIER_GENERATE),
+    (None, r"^/generated-documents/", Permission.DOSSIER_GENERATE),
 ]
 
 

@@ -83,6 +83,7 @@ function mapDocument(api: any): GeneratedDocument {
     visibility: api.visibility,
     authorId: api.author_id,
     createdAt: api.created_at,
+    archivedAt: api.archived_at ?? null,
   };
 }
 
@@ -167,10 +168,16 @@ export function useDocumentDrafts(dossierId: string) {
     return mapDocument(await post(`${draftBase(draftId)}/documents`, { confirm_incomplete: confirmIncomplete }));
   }
 
-  async function fetchDocuments(draftId?: string): Promise<GeneratedDocument[]> {
-    const query = draftId ? `?draft_id=${draftId}` : "";
+  async function fetchDocuments(draftId?: string, includeArchived = false): Promise<GeneratedDocument[]> {
+    const params = new URLSearchParams();
+    if (draftId) params.set("draft_id", draftId);
+    if (includeArchived) params.set("include_archived", "true");
+    const query = params.size ? `?${params}` : "";
     return (await apiFetch<any[]>(`${base}/generated-documents${query}`)).map(mapDocument);
   }
+
+  const setDocumentArchived = (documentId: string, archived: boolean) =>
+    apiFetch(`${base}/generated-documents/${documentId}/${archived ? "archive" : "unarchive"}`, { method: "POST" });
 
   function documentUrl(documentId: string, format: "odt" | "pdf", inline = false): string {
     return `${API_BASE_URL}${base}/generated-documents/${documentId}/file?format=${format}${inline ? "&inline=true" : ""}`;
@@ -206,6 +213,7 @@ export function useDocumentDrafts(dossierId: string) {
     regenerateField,
     generateDocument,
     fetchDocuments,
+    setDocumentArchived,
     documentUrl,
     fetchPreview,
     archiveDraft,
