@@ -20,7 +20,7 @@ entités multi-pages.
 import logging
 from functools import partial
 
-from app import api_client, gliner, llm, usage
+from app import api_client, gliner, llm, scope, usage
 from app.celery_app import celery_app
 from app.config import settings
 from app.extraction_planner import group_definitions, new_entities, normalize_value, plan_lots, text_budget
@@ -468,6 +468,52 @@ def _text_extraction_pending(dossier: dict) -> bool:
     return any(document.get("text_extraction_status") in _EXTRACTION_PENDING for document in dossier["documents"])
 
 
+# Une entité limitée à des labels attend que la classification ait fini : les pages du label ne sont connues qu'alors.
+# Les deux étapes tournent sur des files différentes, l'attente ne bloque donc pas la classification. Une classification
+# en échec n'est pas attendue : les pages non classées n'appartiennent à aucun label.
+_CLASSIFICATION_PENDING = {"en_attente", "en_cours"}
+_CLASSIFICATION_MAX_RETRIES = 720  # une heure, à 5 s d'écart
+
+
+def _classification_pending(dossier: dict) -> bool:
+    return any(
+        step["kind"] == "classification" and step.get("status") in _CLASSIFICATION_PENDING
+        for step in dossier.get("execution_steps", [])
+    )
+
+
+def _extract_scoped(
+    client, dossier_id: str, dossier: dict, entity_defs: list[dict], extraction_prompt: str
+) -> tuple[int, int, int, list[str]]:
+    """Extrait chaque groupe de définitions de même portée (label, zones) dans le dossier tel que ce groupe le voit.
+    Renvoie (entités du LLM, entités de GLiNER, pages lues, remarques pour le journal)."""
+    page_labels = api_client.get_page_labels(client, dossier_id) if scope.has_label_scope(entity_defs) else {}
+    llm_total = gliner_total = pages_read = 0
+    notes: list[str] = []
+    for key, defs in scope.partition(entity_defs):
+        names = ", ".join(d["name"] for d in defs)
+        if key == scope.UNSCOPED:
+            view = dossier
+        else:
+            view, kept, unreadable = scope.scoped_dossier(client, dossier, key, page_labels)
+            if unreadable:
+                notes.append(f"{names} : {unreadable} page(s) sans texte positionné, zone non appliquée")
+            if kept == 0:
+                notes.append(f"{names} : aucune page à lire dans ces labels")
+                continue
+        all_pages, page_id_by_number = _collect_pages(view)
+        if not all_pages:
+            continue
+        pages_read = max(pages_read, len(all_pages))
+        llm_total += _extract_semantic(client, dossier_id, view, all_pages, page_id_by_number, defs, extraction_prompt)
+        if settings.GLINER_ENABLED:
+            found, failed = _extract_with_gliner(client, dossier_id, view, defs)
+            gliner_total += found
+            if failed:
+                notes.append(f"{names} : GLiNER en échec sur {failed} document(s)")
+    return llm_total, gliner_total, pages_read, notes
+
+
 @celery_app.task(name="app.tasks.extract_dossier_entities", bind=True)
 def extract_dossier_entities(self, dossier_id: str) -> None:
     usage.bind("extract_dossier_entities", dossier_id=dossier_id)
@@ -476,6 +522,10 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
         if _text_extraction_pending(dossier):
             raise self.retry(countdown=_PAGES_RETRY_DELAY_SECONDS, max_retries=_PAGES_MAX_RETRIES)
         analyse_id = dossier["analyse_id"]
+        if _classification_pending(dossier) and scope.has_label_scope(
+            api_client.get_analyse_definitions(client, analyse_id)["extraction"]["entities"]
+        ):
+            raise self.retry(countdown=_PAGES_RETRY_DELAY_SECONDS, max_retries=_CLASSIFICATION_MAX_RETRIES)
 
         step_id = _find_step_id(dossier, "extraction")
         if step_id:
@@ -500,7 +550,7 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
                     )
                 return
 
-            all_pages, page_id_by_number = _collect_pages(dossier)
+            all_pages, _ = _collect_pages(dossier)
 
             if not all_pages:
                 if step_id:
@@ -512,17 +562,17 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
                     )
                 return
 
-            # Deux extractions de même niveau : les entités nommées vont à GLiNER, le reste (sémantique) au LLM.
-            total_entities = _extract_semantic(
-                client, dossier_id, dossier, all_pages, page_id_by_number, entity_defs, extraction_prompt
+            # Deux extractions de même niveau : les entités nommées vont à GLiNER, le reste (sémantique) au LLM. Les
+            # définitions sont groupées par portée : tout le dossier, ou les pages d'un label (et leurs zones).
+            llm_entities, gliner_entities, pages_read, notes = _extract_scoped(
+                client, dossier_id, dossier, entity_defs, extraction_prompt
             )
 
-            output = f"{total_entities} entité(s) extraite(s) par le LLM sur {len(all_pages)} page(s)"
+            output = f"{llm_entities} entité(s) extraite(s) par le LLM sur {pages_read} page(s)"
             if settings.GLINER_ENABLED:
-                gliner_entities, gliner_failed = _extract_with_gliner(client, dossier_id, dossier, entity_defs)
                 output += f", {gliner_entities} par GLiNER"
-                if gliner_failed:
-                    output += f" ({gliner_failed} document(s) en échec)"
+            if notes:
+                output += " — " + " ; ".join(notes)
             if step_id:
                 api_client.complete_execution_step(client, step_id, status=_STATUS_TERMINE, output=output)
             logger.info("Extraction complete for dossier %s: %s", dossier_id, output)

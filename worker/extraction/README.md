@@ -17,6 +17,14 @@ Worker Celery **dédié à l'extraction des entités** d'un dossier. Code, image
     `GLINER_THRESHOLD`. Une même valeur trouvée sur plusieurs pages est une seule entité qui couvre ces pages. Les
     entités de type booléen sont ignorées (ce ne sont pas des empans de texte). Voir `app/gliner.py`. Un échec
     GLiNER n'interrompt pas l'extraction LLM. `GLINER_ENABLED=false` le désactive.
+- **Où chercher** : une définition peut être limitée aux pages classées dans **un ou plusieurs labels** et,
+  facultatif, à des **zones** de la page (`label_ids`, `zones`). Les définitions de même portée sont extraites ensemble, dans le dossier
+  tel qu'elles le voient (`app/scope.py`) : seulement les pages de ces labels (valeur retenue de la classification, lue par
+  `GET /api/internal/dossiers/{id}/page-labels`) et, avec des zones, le texte de la page **masqué hors des zones**
+  (même longueur, les intervalles de caractères restent exacts). Une entité limitée à des labels attend la fin de la
+  classification (nouvelle tentative toutes les 5 s, une heure au plus) ; une classification en échec n'est pas
+  attendue. Aucune page dans ces labels : rien n'est extrait, et l'étape le dit. Une page sans texte positionné (OCR)
+  est écartée quand une zone est demandée.
 - Le modèle (`GLINER_MODEL`, `fastino/gliner2.5-multi-v1` par défaut, multilingue) est embarqué dans l'image au
   build : le worker ne télécharge rien au démarrage. Prévoir ~1,5 Go de mémoire.
 - Pas de S3 : seul le texte des pages est lu, via l'API interne du backend (`/api/internal/*`).
