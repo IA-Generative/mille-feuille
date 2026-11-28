@@ -19,6 +19,8 @@ export interface AnalyseGroup {
   icon: string;
   sections: AnalyseSection[];
   adminOnly?: boolean;
+  /** Hors de l'assistant pas à pas (rien à configurer). */
+  outsideGuide?: boolean;
 }
 
 export const ANALYSE_GROUPS: AnalyseGroup[] = [
@@ -61,6 +63,13 @@ export const ANALYSE_GROUPS: AnalyseGroup[] = [
     sections: [{ title: "Documents", hint: "Quels modèles de document produire ?", routeName: "analyse-documents" }],
   },
   {
+    id: "qualite",
+    title: "Qualité",
+    icon: "ri-line-chart-line",
+    outsideGuide: true,
+    sections: [{ title: "Qualité", hint: "Où l'analyse se trompe-t-elle ?", routeName: "analyse-quality" }],
+  },
+  {
     id: "plus",
     title: "Plus",
     icon: "ri-more-2-line",
@@ -82,7 +91,9 @@ export const GUIDE_QUERY = { guide: "all" } as const;
 
 /** Les étapes du pas à pas : toutes les sections des onglets visibles, dans l'ordre des onglets (9, ou 10 pour un administrateur). */
 export function guideSteps(isAdmin: boolean): AnalyseSection[] {
-  return visibleGroups(isAdmin).flatMap((group) => group.sections);
+  return visibleGroups(isAdmin)
+    .filter((group) => !group.outsideGuide)
+    .flatMap((group) => group.sections);
 }
 
 /** Où envoyer la personne pour démarrer le pas à pas : la même route pour la création et pour le bouton. */
