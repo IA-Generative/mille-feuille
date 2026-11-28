@@ -332,7 +332,8 @@ def test_bulk_assignment_is_all_or_nothing_on_access(client: TestClient, analyse
     assert response.status_code == 422
     assert response.json()["detail"]["dossier_ids"] == [only_a["id"]]
     with As(world["root"]):
-        assert client.get(f"/api/dossiers/{open_to_all['id']}").json()["assignee"] is None
+        # Rien n'a changé : toujours confié à alice, qui l'a créé (#566).
+        assert client.get(f"/api/dossiers/{open_to_all['id']}").json()["assignee"]["id"] == world["alice"].user_id
 
 
 def test_bulk_assignment_does_not_reveal_invisible_dossiers(client: TestClient, analyse: dict, world: dict) -> None:

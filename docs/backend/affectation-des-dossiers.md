@@ -19,7 +19,7 @@ L'identité vit dans Keycloak : l'application n'a pas de table d'utilisateurs ma
 
 ## Modèle
 
-`dossiers` gagne `assignee_id` (clé étrangère vers `app_users.user_id`, `SET NULL`, indexée) et `assigned_at`. `DossierOut` expose `assignee` (`{id, name}` ou `null`) et `assigned_at`. Un dossier est créé **non affecté**.
+`dossiers` gagne `assignee_id` (clé étrangère vers `app_users.user_id`, `SET NULL`, indexée) et `assigned_at`. `DossierOut` expose `assignee` (`{id, name}` ou `null`) et `assigned_at`. Un dossier est **confié à la personne qui le crée** (#566), si l'annuaire la connaît : elle le retrouve dans « Mes dossiers » et le tableau de bord, et peut le réaffecter. Ce n'est pas un événement à part : l'événement de création porte `assigned_to_creator`. Un dossier créé sans personne (jeton d'application, connecteur, API éphémère) reste non affecté.
 
 ## API
 

@@ -196,9 +196,11 @@ class DossierRepository:
         actor=None,
         visibility: Visibility = Visibility.ANALYSE,
         group_paths: Collection[str] = (),
+        assignee: AppUser | None = None,
     ) -> Dossier:
         """Crée le dossier. ``visibility`` « analyse » par défaut (appels programmatiques : MCP, runs éphémères) ;
-        la route des utilisateurs crée des dossiers restreints, avec leurs groupes (issue #177)."""
+        la route des utilisateurs crée des dossiers restreints, avec leurs groupes (issue #177). ``assignee`` : la
+        personne qui crée le dossier en devient responsable (#566), noté dans l'événement de création."""
         dossier = Dossier(
             name=name,
             visibility=visibility.value,
@@ -210,6 +212,8 @@ class DossierRepository:
             due_at=self._default_due_at(analyse),
             # Valeur par défaut de chaque colonne personnalisée de l'analyse (#173).
             custom_values=default_values(analyse.custom_fields) if analyse else {},
+            assignee_id=assignee.user_id if assignee else None,
+            assigned_at=datetime.now(UTC) if assignee else None,
         )
         self.db.add(dossier)
         await self.db.flush()  # donne son identifiant au dossier, que l'événement référence
@@ -226,6 +230,8 @@ class DossierRepository:
                 "visibility": visibility.value,
                 **({"groups": sorted(await group_labels(self.db, set(group_paths)))} if group_paths else {}),
                 **({"due_at": dossier.due_at.isoformat()} if dossier.due_at else {}),
+                # Un simple drapeau : l'auteur de l'événement est la personne affectée, son nom n'est pas recopié.
+                **({"assigned_to_creator": True} if assignee else {}),
             },
         )
         await self.db.commit()

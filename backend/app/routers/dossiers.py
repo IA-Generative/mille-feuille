@@ -216,8 +216,17 @@ async def create_dossier_for(
     if isinstance(actor, RequestContext):
         await _require_may_create(db, actor, analyse, group_paths or ())
     dossier_repository = DossierRepository(db)
+    # La personne qui crée un dossier en devient responsable (#566) : elle le retrouve dans « Mes dossiers » et peut
+    # le réaffecter. Personne pour une création par jeton ou connecteur, ni pour quelqu'un que l'annuaire ne connaît
+    # pas. Le créateur voit toujours le dossier : ses propres groupes, ou une analyse qu'il voit.
+    creator = await db.get(AppUser, actor.user_id) if isinstance(actor, RequestContext) else None
     dossier = await dossier_repository.create(
-        name=body.name, analyse=analyse, actor=actor, visibility=visibility, group_paths=group_paths or ()
+        name=body.name,
+        analyse=analyse,
+        actor=actor,
+        visibility=visibility,
+        group_paths=group_paths or (),
+        assignee=creator,
     )
     return await _get_or_404(dossier_repository, dossier.id)
 

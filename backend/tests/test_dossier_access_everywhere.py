@@ -203,8 +203,9 @@ def test_the_dashboard_forgets_dossiers_i_can_no_longer_see(client: TestClient, 
 def test_notifications_are_masked_after_an_access_loss(client: TestClient, analyse: dict, world: dict) -> None:
     with As(world["alice"]):
         client.get("/api/notifications")  # curseur posé
-        dossier = _create(client, analyse)
+    # Créé par carol (qui en devient responsable), puis confié à alice : alice est notifiée.
     with As(world["carol"]):
+        dossier = _create(client, analyse)
         _assign(client, dossier["id"], world["alice"])
     with As(world["alice"]):
         (before,) = client.get("/api/notifications").json()

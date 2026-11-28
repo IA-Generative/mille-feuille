@@ -372,8 +372,9 @@ def test_filters_combine_and_work_with_the_other_filters(client: TestClient, fil
 
     assert _filter(client, analyse, {ids["Service"]: "Sport", ids["Nombre"]: {"min": "10", "max": ""}}) == ["Beta"]
     assert _filter(client, analyse, {ids["Service"]: "Sport", ids["Nombre"]: {"min": "", "max": "10"}}) == []
-    assert _filter(client, analyse, {ids["Service"]: "Sport"}, assignee="none") == ["Beta"]
-    assert _filter(client, analyse, {ids["Service"]: "Sport"}, assignee="me") == []
+    # Un dossier créé est affecté à la personne qui l'a créé (#566).
+    assert _filter(client, analyse, {ids["Service"]: "Sport"}, assignee="me") == ["Beta"]
+    assert _filter(client, analyse, {ids["Service"]: "Sport"}, assignee="none") == []
 
 
 def test_search_also_looks_in_the_values(client: TestClient, filled: dict) -> None:
