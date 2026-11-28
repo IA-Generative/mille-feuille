@@ -72,6 +72,8 @@ from app.routers.usage import router as usage_router
 from app.routers.user_tasks import router as user_tasks_router
 from app.routers.users import router as users_router
 from app.routers.work_slots import router as work_slots_router
+from app.routers.workers import admin_router as admin_workers_router
+from app.routers.workers import router as workers_router
 from app.services.resemblance import compute as resemblance_compute
 
 # Uvicorn configure son logging avant d'importer l'app : on le remplace ici par du JSON (access log inclus).
@@ -201,6 +203,8 @@ app.include_router(generated_documents_router, prefix="/api")
 app.include_router(analysis_proposals_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(search_router, prefix="/api")
+app.include_router(admin_workers_router, prefix="/api")
+app.include_router(workers_router, prefix="/api")
 app.include_router(admin_document_metrics_router, prefix="/api")
 app.include_router(resemblances_router, prefix="/api")
 app.include_router(conversation_tools_router, prefix="/api")

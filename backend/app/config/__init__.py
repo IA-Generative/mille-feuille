@@ -14,6 +14,7 @@ from .sharing import SharingSettings
 from .storage import StorageSettings
 from .tls import TlsSettings
 from .tools import ToolSettings
+from .workers import WorkerNoticeSettings
 
 __all__ = [
     "AgentSettings",
@@ -32,4 +33,5 @@ __all__ = [
     "StorageSettings",
     "TlsSettings",
     "ToolSettings",
+    "WorkerNoticeSettings",
 ]
