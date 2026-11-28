@@ -37,6 +37,7 @@ const cguTabRef = ref<InstanceType<typeof AdminCguTab>>();
 const generationTabRef = ref<InstanceType<typeof AdminDocumentGenerationTab>>();
 const usageTabRef = ref<InstanceType<typeof AdminUsageTab>>();
 const modelsTabRef = ref<InstanceType<typeof AdminModelsTab>>();
+const chatQualityTabRef = ref<InstanceType<typeof AdminChatQualityTab>>();
 
 watch(selectedTab, (idx) => {
   if (loadedTabs.value.has(idx)) return;
@@ -48,6 +49,7 @@ watch(selectedTab, (idx) => {
   if (idx === 4) generationTabRef.value?.reload();
   if (idx === 5) usageTabRef.value?.reload();
   if (idx === 6) modelsTabRef.value?.reload();
+  if (idx === 8) chatQualityTabRef.value?.reload();
 }, { immediate: true });
 </script>
 
@@ -93,7 +95,7 @@ watch(selectedTab, (idx) => {
       </DsfrTabContent>
 
       <DsfrTabContent :panel-id="tabs[8].panelId" :tab-id="tabs[8].tabId">
-        <AdminChatQualityTab />
+        <AdminChatQualityTab ref="chatQualityTabRef" />
       </DsfrTabContent>
     </DsfrTabs>
   </div>

@@ -28,6 +28,8 @@ class DossierEventType(enum.StrEnum):
     # Un administrateur est entré dans un dossier restreint dont il n'est pas membre d'un groupe (issue #182). Réservé
     # à la lecture des administrateurs ; ``method`` : verbe HTTP, ``write`` : vrai pour une modification.
     ADMIN_ACCESS = "admin_access"
+    # Un super admin a lu une réponse mal notée de la conversation de quelqu'un (#101).
+    CONVERSATION_AUDITED = "conversation_audited"
     # Le dossier entre dans un statut final (date de clôture posée) / en sort (réouverture).
     CLOSED = "closed"
     REOPENED = "reopened"

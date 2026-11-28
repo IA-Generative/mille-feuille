@@ -6,53 +6,6 @@ import { ref, watch } from "vue";
 import type { AnalyseMetrics, AuditedAnswer, ChatMetrics } from "@/types/quality";
 import { apiFetch, userMessage } from "@/utils/api";
 
-const CHAT: ChatMetrics = {
-  answers: 1840,
-  up: 412,
-  down: 96,
-  reasons: { incorrect_answer: 41, not_useful: 28, questionable_sources: 15, inappropriate_tone: 2, other: 10 },
-  medianSeconds: 6.2,
-  slowSeconds: 21.5,
-  errorRate: 0.018,
-  toolCallsPerAnswer: 1.7,
-  tokensByModel: [
-    { model: "llama-3.3-70b-instruct", tokens: 3_120_000 },
-    { model: "mistral-small", tokens: 640_000 },
-  ],
-};
-
-const AUDIT: AuditedAnswer[] = [
-  {
-    messageId: "m1",
-    dossierName: "Titre de séjour — Dossier exemple 12",
-    analyseName: "Titre de séjour",
-    ratedAt: "2026-11-27T10:12:00Z",
-    reasons: ["incorrect_answer"],
-    comment: "La date limite est fausse.",
-    question: "Quelle est la date limite pour compléter le dossier ?",
-    answer: "Le dossier doit être complété avant le 3 mars.",
-    sources: ["courrier.pdf, page 1"],
-    steps: [{ tool: "recherche_dossier", durationMs: 820 }],
-    model: "llama-3.3-70b-instruct",
-  },
-  {
-    messageId: "m2",
-    dossierName: "Licence de transport — Dossier exemple 7",
-    analyseName: "Licence de transport",
-    ratedAt: "2026-11-26T15:40:00Z",
-    reasons: ["questionable_sources", "not_useful"],
-    comment: "",
-    question: "Le gérant a-t-il déjà eu une licence ?",
-    answer: "Je n'ai pas trouvé cette information dans le dossier.",
-    sources: [],
-    steps: [
-      { tool: "recherche_dossier", durationMs: 640 },
-      { tool: "recherche_web", durationMs: 2300 },
-    ],
-    model: "mistral-small",
-  },
-];
-
 const mapAnalyseMetrics = (api: any): AnalyseMetrics => ({
   version: api.version ?? "",
   model: api.model ?? "",
@@ -113,6 +66,58 @@ export function useAnalyseMetrics(analyseId: () => string) {
   return { metrics, comparison, selected, compared, error, load };
 }
 
+const mapEntry = (api: any) => ({
+  messageId: api.message_id,
+  dossierId: api.dossier_id,
+  dossierName: api.dossier_name,
+  analyseName: api.analyse_name ?? "Sans analyse",
+  ratedAt: api.rated_at,
+  reasons: api.reasons,
+  comment: api.comment,
+});
+
+/** Qualité du chat (#101), super admins : les chiffres, la liste à auditer, et une réponse ouverte à la demande. */
 export function useChatMetrics() {
-  return { metrics: ref(CHAT), audit: ref(AUDIT) };
+  const metrics = ref<ChatMetrics | null>(null);
+  const audit = ref<AuditedAnswer[]>([]);
+  const error = ref("");
+
+  async function load(days = 30) {
+    error.value = "";
+    try {
+      const [data, page] = await Promise.all([
+        apiFetch<any>(`/api/admin/chat-quality?days=${days}`),
+        apiFetch<any>("/api/admin/chat-quality/audit?page_size=20"),
+      ]);
+      metrics.value = {
+        answers: data.answers,
+        up: data.up,
+        down: data.down,
+        reasons: data.reasons,
+        medianSeconds: data.median_seconds,
+        slowSeconds: data.slow_seconds,
+        errorRate: data.error_rate,
+        toolCallsPerAnswer: data.tool_calls_per_answer,
+        tokensByModel: data.tokens_by_model,
+      };
+      audit.value = page.items.map((item: any) => ({ ...mapEntry(item), question: "", answer: "", sources: [], steps: [], model: "" }));
+    } catch (failure) {
+      error.value = userMessage(failure, "Les chiffres du chat n'ont pas pu être lus.");
+    }
+  }
+
+  /** Ouvre une réponse : la lecture est inscrite au journal du dossier. */
+  async function open(messageId: string): Promise<AuditedAnswer> {
+    const api = await apiFetch<any>(`/api/admin/chat-quality/audit/${messageId}`);
+    return {
+      ...mapEntry(api),
+      question: api.question,
+      answer: api.answer,
+      sources: api.sources,
+      steps: api.steps.map((s: any) => ({ tool: s.tool, durationMs: s.duration_ms })),
+      model: api.model ?? "",
+    };
+  }
+
+  return { metrics, audit, error, load, open };
 }

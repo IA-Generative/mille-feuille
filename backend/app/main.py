@@ -38,6 +38,7 @@ from app.routers.assist import router as assist_router
 from app.routers.auth import router as auth_router
 from app.routers.cgu import admin_router as cgu_admin_router
 from app.routers.cgu import public_router as cgu_public_router
+from app.routers.chat_quality import router as chat_quality_router
 from app.routers.chat_tool_calls import router as chat_tool_calls_router
 from app.routers.conversation_tools import router as conversation_tools_router
 from app.routers.conversations import router as conversations_router
@@ -204,6 +205,7 @@ app.include_router(generated_documents_router, prefix="/api")
 app.include_router(analysis_proposals_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(search_router, prefix="/api")
+app.include_router(chat_quality_router, prefix="/api")
 app.include_router(analysis_quality_router, prefix="/api")
 app.include_router(admin_workers_router, prefix="/api")
 app.include_router(workers_router, prefix="/api")
