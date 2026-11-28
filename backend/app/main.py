@@ -14,6 +14,7 @@ from app.mcp.auth import BearerTokenAuthMiddleware
 from app.mcp.helper_server import mcp_server as helper_mcp_server
 from app.mcp.server import mcp_server
 from app.routers.access_groups import groups_router, roles_router
+from app.routers.admin_document_metrics import router as admin_document_metrics_router
 from app.routers.admin_document_templates import router as admin_document_templates_router
 from app.routers.admin_generation_prompt import router as admin_generation_prompt_router
 from app.routers.admin_llm_models import router as admin_llm_models_router
@@ -200,6 +201,7 @@ app.include_router(generated_documents_router, prefix="/api")
 app.include_router(analysis_proposals_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(search_router, prefix="/api")
+app.include_router(admin_document_metrics_router, prefix="/api")
 app.include_router(resemblances_router, prefix="/api")
 app.include_router(conversation_tools_router, prefix="/api")
 app.include_router(dossier_agents_router, prefix="/api")
