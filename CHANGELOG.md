@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.85.0](https://github.com/IA-Generative/mille-feuille/compare/v0.84.1...v0.85.0) (2026-11-28)
+
+
+### Features
+
+* limiter l'extraction d'une entité aux pages de ses labels et à ses zones ([26ad3ab](https://github.com/IA-Generative/mille-feuille/commit/26ad3aba97a59a96c3526cfef154f97546c05278)), closes [#575](https://github.com/IA-Generative/mille-feuille/issues/575)
+
 ## [0.84.1](https://github.com/IA-Generative/mille-feuille/compare/v0.84.0...v0.84.1) (2026-11-28)
 
 
