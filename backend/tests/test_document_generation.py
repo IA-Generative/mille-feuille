@@ -13,6 +13,9 @@ from app.agent.document_generation import FieldProposal, GeneratedFields
 from app.core.security.factory import RequestContext, get_current_user
 from app.main import app
 from app.models.document_draft import DocumentDraft
+from app.schemas.document_template import FieldDefinition
+from app.services.document_assembly import format_value
+from app.services.document_fields import coerce_value
 
 PROMPT = "/api/admin/generation-prompt"
 
@@ -384,3 +387,26 @@ def test_a_failed_generation_keeps_its_reason(client: TestClient, setup: dict, d
 def test_an_unknown_draft_is_ignored(client: TestClient, setup: dict) -> None:
     messages = generate(client, setup, [], draft_id=str(uuid.uuid4()))
     assert messages == []
+
+
+@pytest.mark.parametrize(
+    ("value", "grouped", "expected"),
+    [
+        (1250.5, True, "1\u00a0250,5"),
+        (1234567, True, "1\u00a0234\u00a0567"),
+        (-9800.25, True, "-9\u00a0800,25"),
+        (999, True, "999"),
+        (1e16, True, "10\u00a0000\u00a0000\u00a0000\u00a0000\u00a0000"),
+        (2026, False, "2026"),
+        (1250.5, False, "1250,5"),
+        ("environ 1200", True, "environ 1200"),
+    ],
+)
+def test_a_number_is_written_with_or_without_grouped_thousands(value, grouped, expected) -> None:
+    definition = FieldDefinition.model_validate({**field("montant", type="number"), "group_thousands": grouped})
+
+    assert format_value(definition, value) == expected
+
+
+def test_a_pasted_amount_with_non_breaking_spaces_is_read() -> None:
+    assert coerce_value("number", "1\u00a0250\u202f000,5") == 1250000.5

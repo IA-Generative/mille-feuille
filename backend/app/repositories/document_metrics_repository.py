@@ -24,6 +24,7 @@ from app.models.document_draft import (
     FieldStatus,
 )
 from app.models.document_template import DocumentTemplateVersion
+from app.repositories.document_draft_repository import is_assembly_time, template_definitions
 from app.schemas.document_metrics import CorrectionExampleOut, FieldMetricsOut
 
 GroupBy = Literal["field", "template", "prompt_version", "model"]
@@ -176,7 +177,7 @@ class DocumentMetricsRepository:
                 DocumentFieldVersion.draft_id,
                 DocumentFieldVersion.field_name,
                 DocumentFieldVersion.status,
-                DocumentTemplateVersion.name,
+                DocumentTemplateVersion,
             )
             .join(DocumentDraft, DocumentDraft.id == DocumentFieldVersion.draft_id)
             .join(DocumentTemplateVersion, DocumentTemplateVersion.id == DocumentDraft.template_version_id)
@@ -194,9 +195,13 @@ class DocumentMetricsRepository:
         if filters.until:
             statement = statement.where(DocumentDraft.created_at < filters.until)
         counts: dict[str, int] = defaultdict(int)
-        for _draft_id, field_name, status, template_name in await self.db.execute(statement):
-            if status == FieldStatus.NON_RENSEIGNE:
-                counts[f"{template_name} › {field_name}" if group_by == "field" else template_name] += 1
+        # Les champs posés à la génération (date, version) n'ont jamais de valeur dans un brouillon : non comptés.
+        automatic: dict[uuid.UUID, set[str]] = {}
+        for _draft_id, field_name, status, version in await self.db.execute(statement):
+            if version.id not in automatic:
+                automatic[version.id] = {d.name for d in template_definitions(version) if is_assembly_time(d)}
+            if status == FieldStatus.NON_RENSEIGNE and field_name not in automatic[version.id]:
+                counts[f"{version.name} › {field_name}" if group_by == "field" else version.name] += 1
         return counts
 
     async def examples(self, filters: Filters, field_name: str | None, limit: int) -> list[CorrectionExampleOut]:

@@ -12,6 +12,7 @@ Tout ce qui s'édite (nom, description, consignes de génération, champs, fichi
 | --- | --- |
 | `name` | Nom stable = nom du placeholder (identifiant ; `loop`, `true`… réservés). |
 | `label`, `type` | Libellé affiché ; `text`, `date`, `number`, `list`, `boolean`. |
+| `group_thousands` | Pour un nombre : milliers séparés par une espace insécable (« 1 250,5 »). À laisser faux pour une année ou un numéro. Faux dans les modèles d'avant ce réglage ; coché par défaut quand on choisit le type « nombre » dans l'interface. |
 | `required` | Obligatoire ou non. |
 | `instruction` | Consigne propre au champ pour l'agent de génération (#141). |
 | `source` | D'où vient la valeur (ci-dessous). |

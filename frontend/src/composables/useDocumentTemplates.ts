@@ -33,6 +33,7 @@ function mapField(api: any): FieldDefinition {
     label: api.label,
     type: api.type,
     required: api.required,
+    groupThousands: api.group_thousands ?? false,
     instruction: api.instruction ?? "",
     source: mapSource(api.source),
   };
@@ -89,6 +90,7 @@ function fieldToApi(field: FieldDefinition) {
     label: field.label.trim(),
     type: field.type,
     required: field.required,
+    group_thousands: field.type === "number" && Boolean(field.groupThousands),
     instruction: field.instruction.trim(),
     source,
   };

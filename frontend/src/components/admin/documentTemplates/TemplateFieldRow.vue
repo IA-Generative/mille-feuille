@@ -131,7 +131,7 @@ const metadataSource = computed(() => (props.modelValue.source.kind === "dossier
           label="Type"
           label-visible
           :options="typeOptions"
-          @update:model-value="update({ type: $event as FieldType })"
+          @update:model-value="update({ type: $event as FieldType, groupThousands: $event === 'number' })"
         />
       </div>
       <div class="field-row__required">
@@ -140,6 +140,14 @@ const metadataSource = computed(() => (props.modelValue.source.kind === "dossier
           :name="`required-${modelValue.name}`"
           label="Champ obligatoire"
           @update:model-value="update({ required: Boolean($event) })"
+        />
+        <DsfrCheckbox
+          v-if="modelValue.type === 'number'"
+          :model-value="Boolean(modelValue.groupThousands)"
+          :name="`thousands-${modelValue.name}`"
+          label="Séparer les milliers (1 250,5)"
+          hint="À décocher pour une année ou un numéro."
+          @update:model-value="update({ groupThousands: Boolean($event) })"
         />
       </div>
     </div>
