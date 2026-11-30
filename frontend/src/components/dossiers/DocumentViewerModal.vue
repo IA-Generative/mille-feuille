@@ -103,7 +103,8 @@ const actions = computed(() => [
 
 .dv__image,
 .dv__text {
-  max-height: 60vh;
+  /* La fenêtre doit tenir avec son titre, la navigation et ses boutons : les colonnes défilent, pas elle. */
+  max-height: max(12rem, calc(100vh - 33rem));
   margin: 0;
   overflow: auto;
   border: 1px solid var(--border-default-grey);
