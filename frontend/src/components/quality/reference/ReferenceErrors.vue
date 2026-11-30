@@ -16,14 +16,14 @@ const shown = computed(() => props.errors.filter((e) => !type.value || e.type ==
 </script>
 
 <template>
-  <details class="re">
+  <details class="re rf-card">
     <summary>
       <template v-if="compared">Erreurs : {{ count("new") }} nouvelle(s), {{ count("solved") }} résolue(s), {{ count("still") }} toujours là</template>
       <template v-else>Erreurs ({{ errors.length }})</template>
     </summary>
     <div class="re__filter">
-      <label class="fr-label" for="reference-error-type">Type d'erreur</label>
-      <select id="reference-error-type" v-model="type" class="fr-select">
+      <label class="fr-sr-only" for="reference-error-type">Type d'erreur</label>
+      <select id="reference-error-type" v-model="type" class="rf-select">
         <option value="">Toutes</option>
         <option v-for="(label, key) in TYPES" :key="key" :value="key">{{ label }}</option>
       </select>
@@ -44,20 +44,13 @@ const shown = computed(() => props.errors.filter((e) => !type.value || e.type ==
 </template>
 
 <style scoped>
-.re summary {
-  font-size: 0.875rem;
-}
-
 .re__filter {
-  max-width: 14rem;
-  margin: 0.75rem 0;
+  margin-bottom: 0.75rem;
 }
 
 .re__list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -66,9 +59,8 @@ const shown = computed(() => props.errors.filter((e) => !type.value || e.type ==
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border-default-grey);
-  border-radius: 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rf-line);
   font-size: 0.875rem;
 }
 

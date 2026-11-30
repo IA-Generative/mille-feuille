@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <details class="cr">
+  <details class="cr rf-card">
     <summary>Comment on compare</summary>
     <ul>
       <li>Seules les pages vérifiées en entier comptent. Les valeurs rejetées ne sont pas attendues.</li>

@@ -2,7 +2,6 @@
 // Une version seule : les trois taux d'ensemble, puis le détail avec le nombre de cas derrière chaque chiffre.
 import { computed } from "vue";
 
-import QualityStat from "@/components/quality/QualityStat.vue";
 import { percent, scores, total } from "@/components/quality/reference/scores";
 import type { DefinitionScore } from "@/types/referenceSet";
 
@@ -14,6 +13,11 @@ const expected = computed(() => {
   const sum = total(covered.value);
   return sum.right + sum.missed;
 });
+const stats = computed(() => [
+  { label: "Précision", value: percent(overall.value.precision), hint: "Parmi ce que le modèle trouve, la part juste" },
+  { label: "Rappel", value: percent(overall.value.recall), hint: `Parmi les ${expected.value} attendus, la part trouvée` },
+  { label: "F1", value: percent(overall.value.f1), hint: "Les deux réunis" },
+]);
 // Les moins bons d'abord, les non couverts à la fin.
 const sorted = computed(() =>
   [...props.rows].sort((a, b) => Number(b.covered) - Number(a.covered) || (scores(a).f1 ?? 1) - (scores(b).f1 ?? 1)),
@@ -23,14 +27,16 @@ const kind = (row: DefinitionScore) => (row.kind === "classification" ? "classe"
 
 <template>
   <div class="rs">
-    <div class="rs__stats">
-      <QualityStat label="Précision" :value="percent(overall.precision)" hint="Parmi ce que le modèle trouve, la part juste" />
-      <QualityStat label="Rappel" :value="percent(overall.recall)" :hint="`Parmi les ${expected} attendus, la part trouvée`" />
-      <QualityStat label="F1" :value="percent(overall.f1)" hint="Les deux réunis" />
-    </div>
+    <dl class="rs__stats rf-card">
+      <div v-for="stat in stats" :key="stat.label" class="rs__stat">
+        <dt class="rf-label">{{ stat.label }}</dt>
+        <dd class="rs__value">{{ stat.value }}</dd>
+        <dd class="rf-hint">{{ stat.hint }}</dd>
+      </div>
+    </dl>
 
-    <div class="fr-table fr-table--sm fr-mb-0">
-      <table>
+    <div class="rf-card rf-scroll">
+      <table class="rf-table">
         <caption class="fr-sr-only">Mesures par classe et par entité</caption>
         <thead>
           <tr>
@@ -47,17 +53,17 @@ const kind = (row: DefinitionScore) => (row.kind === "classification" ? "classe"
           <tr v-for="row in sorted" :key="row.id">
             <th scope="row">
               {{ row.name }}
-              <span class="rs__kind">{{ kind(row) }}</span>
+              <span class="rf-kind">{{ kind(row) }}</span>
             </th>
             <template v-if="row.covered">
               <td>{{ percent(scores(row).precision) }}</td>
               <td>{{ percent(scores(row).recall) }}</td>
-              <td>{{ percent(scores(row).f1) }}</td>
+              <td><strong>{{ percent(scores(row).f1) }}</strong></td>
               <td>{{ row.right }}</td>
               <td>{{ row.extra }}</td>
               <td>{{ row.missed }}</td>
             </template>
-            <td v-else colspan="6" class="rs__kind">Non couverte : aucune page vérifiée depuis son ajout.</td>
+            <td v-else colspan="6" class="rf-hint">Non couverte : aucune page vérifiée depuis son ajout.</td>
           </tr>
         </tbody>
       </table>
@@ -74,14 +80,27 @@ const kind = (row: DefinitionScore) => (row.kind === "classification" ? "classe"
 
 .rs__stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin: 0;
 }
 
-.rs__kind {
-  display: block;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--text-mention-grey);
+.rs__stat {
+  padding: 1.25rem 1.5rem;
+}
+
+.rs__stat + .rs__stat {
+  border-left: 1px solid var(--rf-line);
+}
+
+.rs__stat dd {
+  margin: 0;
+  padding: 0;
+}
+
+.rs__value {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
 }
 </style>

@@ -8,14 +8,7 @@ import type { DefinitionScore } from "@/types/referenceSet";
 import { commonTotals, compareRows } from "./compare";
 import { scores, total } from "./scores";
 
-const open = () =>
-  mount(AnalyseReferenceTab, {
-    global: {
-      stubs: {
-        DsfrButton: { props: ["label", "disabled"], template: '<button :disabled="disabled">{{ label }}</button>' },
-      },
-    },
-  });
+const open = () => mount(AnalyseReferenceTab);
 
 describe("jeu de référence", () => {
   it("calcule précision, rappel et F1, sans confondre « aucun cas » et zéro", () => {
@@ -50,7 +43,7 @@ describe("jeu de référence", () => {
   it("met les différences en évidence quand on compare", async () => {
     const view = open();
     expect(view.text()).not.toContain("Seulement les différences");
-    await view.find("#reference-compare").setValue("v3");
+    await view.find('input[name="reference-compare"][value="v3"]').setValue();
     const text = view.text();
     expect(text).toContain("Retirée : ancienne référence");
     expect(text).toContain("Ajoutée : dépôt de garantie");
@@ -72,7 +65,7 @@ describe("jeu de référence", () => {
     const view = open();
     expect(view.find(".rx").text()).toContain("Sur 73 résultats attendus, la version v4 en trouve 61 et en manque 12.");
     expect(view.find(".rx").text()).toContain("type de bail : aucune page relue depuis son ajout.");
-    await view.find("#reference-compare").setValue("v3");
+    await view.find('input[name="reference-compare"][value="v3"]').setValue();
     const text = view.find(".rx").text();
     expect(text).toContain("v4 fait mieux que v3 dans l'ensemble, mais pas partout");
     expect(text).toContain("date de prise d'effet : 81 % → 77 % (1 manqué de plus).");
