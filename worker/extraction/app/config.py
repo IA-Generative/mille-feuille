@@ -22,6 +22,12 @@ class WorkerSettings(BaseSettings):
     # Extraction GLiNER2.5 (CPU) : en plus du LLM, chaque document est passé dans GLiNER, qui reçoit les définitions des
     # entités comme descriptions. `GLINER_MODEL` est un modèle Hugging Face embarqué dans l'image (voir Dockerfile) :
     # le worker ne télécharge rien au démarrage. `multi` pour du texte français ; `base` est anglais seulement.
+    # Report des zones d'une entité sur une page reconnue visuellement (worker `template_matching`, voir
+    # app/zone_location.py) : sa file, et combien de temps on attend sa réponse pour une page.
+    ZONE_LOCATION_ENABLED: bool = True
+    TEMPLATE_MATCHING_QUEUE: str = "template_matching"
+    ZONE_LOCATE_TIMEOUT_SECONDS: float = 60
+
     GLINER_ENABLED: bool = True
     GLINER_MODEL: str = "fastino/gliner2.5-multi-v1"
     GLINER_NUM_THREADS: int = 2

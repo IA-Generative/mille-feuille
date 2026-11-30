@@ -21,7 +21,12 @@ Worker Celery **dédié à l'extraction des entités** d'un dossier. Code, image
   facultatif, à des **zones** de la page (`label_ids`, `zones`). Les définitions de même portée sont extraites ensemble, dans le dossier
   tel qu'elles le voient (`app/scope.py`) : seulement les pages de ces labels (valeur retenue de la classification, lue par
   `GET /api/internal/dossiers/{id}/page-labels`) et, avec des zones, le texte de la page **masqué hors des zones**
-  (même longueur, les intervalles de caractères restent exacts). Une entité limitée à des labels attend la fin de la
+  (même longueur, les intervalles de caractères restent exacts). Une zone tracée sur une page d'exemple est
+  **reportée** sur chaque page du dossier où la classification visuelle a reconnu cette page d'exemple (worker
+  `worker/template_matching`, points clés et homographie : un scan décalé, tourné ou à une autre échelle garde ses
+  zones) ; sans reconnaissance, ou si le report échoue, la zone s'applique telle qu'elle a été tracée
+  (`app/zone_location.py`, `ZONE_LOCATION_ENABLED`). Une entité dont une zone est tracée sur un exemple attend donc
+  aussi la classification. Une entité limitée à des labels attend la fin de la
   classification (nouvelle tentative toutes les 5 s, une heure au plus) ; une classification en échec n'est pas
   attendue. Aucune page dans ces labels : rien n'est extrait, et l'étape le dit. Une page sans texte positionné (OCR)
   est écartée quand une zone est demandée.
@@ -31,6 +36,7 @@ Worker Celery **dédié à l'extraction des entités** d'un dossier. Code, image
 
 Variables : `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` (ou `REDIS_URL`), `BACKEND_INTERNAL_URL`,
 `INTERNAL_WORKER_TOKEN`, `OPENAI_API_KEY`, `OPENAI_API_BASE_URL`, `LLM_MODEL`, `EXTRACTION_*`, `GLINER_ENABLED`,
-`GLINER_MODEL`, `GLINER_NUM_THREADS`, `GLINER_THRESHOLD`.
+`GLINER_MODEL`, `GLINER_NUM_THREADS`, `GLINER_THRESHOLD`, `ZONE_LOCATION_ENABLED`, `TEMPLATE_MATCHING_QUEUE`,
+`ZONE_LOCATE_TIMEOUT_SECONDS`.
 
 Tests : `uv run pytest`.
