@@ -197,6 +197,12 @@ class DocumentPrediction(UUIDMixin, TimestampMixin, Base):
     entity_definition_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("entity_definitions.id", ondelete="SET NULL"), nullable=True
     )
+    # kind == LABEL, source == VISUAL : la page d'exemple du label à laquelle la page ressemble le plus. L'extraction
+    # y lit les zones tracées sur cette page d'exemple et les reporte sur la page du dossier.
+    example_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("label_examples.id", ondelete="SET NULL"), nullable=True
+    )
+    example_page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     label_definition: Mapped["LabelDefinition | None"] = relationship()
     entity_definition: Mapped["EntityDefinition | None"] = relationship()

@@ -1,6 +1,10 @@
+import logging
+
 from celery import Celery, chain, group
 
 from app.config import RedisSettings
+
+logger = logging.getLogger(__name__)
 
 _redis_settings = RedisSettings()
 
@@ -16,6 +20,31 @@ celery_client = Celery("mille-feuille-backend", broker=_redis_settings.REDIS_URL
 # Files des workers dédiés : la classification et l'extraction d'entités ont chacune leur file.
 CLASSIFICATION_QUEUE = "classification"
 ENTITY_EXTRACTION_QUEUE = "entity_extraction"
+
+
+TEMPLATE_MATCHING_QUEUE = "template_matching"
+
+
+def dispatch_index_labels(labels: list[dict]) -> None:
+    """Fait indexer par le worker `template_matching` les pages d'exemple de labels (classification visuelle) :
+    `[{label_id, name, examples: [{example_id, pages: [{page_number, key}]}]}]`. Accessoire : le worker indexe de
+    lui-même ce qui manque avant de classer, un broker injoignable n'empêche donc rien."""
+    try:
+        celery_client.send_task("template_matching.index_labels", args=[labels], queue=TEMPLATE_MATCHING_QUEUE)
+    except Exception:  # noqa: BLE001
+        logger.warning("Indexation des exemples non demandée", exc_info=True)
+
+
+def dispatch_remove_examples(example_ids: list[str]) -> None:
+    """Retire des exemples supprimés de l'index de la classification visuelle. Accessoire : un exemple resté dans
+    l'index n'est jamais rendu (la classification ne cherche que les exemples que le backend lui donne)."""
+    for example_id in example_ids:
+        try:
+            celery_client.send_task(
+                "template_matching.remove_example", args=[example_id], queue=TEMPLATE_MATCHING_QUEUE
+            )
+        except Exception:  # noqa: BLE001
+            logger.warning("Retrait de l'exemple %s de l'index non demandé", example_id, exc_info=True)
 
 
 def dispatch_text_extraction(document_id: str) -> str:

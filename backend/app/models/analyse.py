@@ -200,10 +200,21 @@ class LabelExample(UUIDMixin, TimestampMixin, Base):
     content_type: Mapped[str] = mapped_column(String, nullable=False)
     size: Mapped[int] = mapped_column(BigInteger, nullable=False)
     s3_key: Mapped[str] = mapped_column(String, nullable=False)
+    # Un PDF est découpé en captures, une par page (`page_key`) ; une image est sa seule page. NULL : PDF pas encore
+    # découpé (déposé avant le découpage), il l'est à la première lecture (voir services/label_example_pages.py).
+    page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     @property
     def kind(self) -> str:
         return "pdf" if self.content_type == "application/pdf" else "image"
+
+    def page_key(self, page_number: int) -> str:
+        """La clé S3 de la capture d'une page : l'image elle-même, ou la capture d'une page du PDF."""
+        return self.s3_key if self.kind == "image" else f"{self.s3_key}.pages/{page_number}.png"
+
+    @property
+    def page_keys(self) -> list[tuple[int, str]]:
+        return [(number, self.page_key(number)) for number in range(1, (self.page_count or 0) + 1)]
 
 
 class EntityDefinition(UUIDMixin, TimestampMixin, Base):

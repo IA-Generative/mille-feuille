@@ -12,8 +12,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.analyse import LabelDefinition
-from app.models.document_page import DocumentPage, DocumentPrediction, PredictionKind
+from app.models.analyse import LabelDefinition, LabelExample
+from app.models.document_page import (
+    DocumentPage,
+    DocumentPrediction,
+    PredictionKind,
+    PredictionSource,
+    prediction_pages,
+)
 from app.models.dossier import DossierDocument
 from app.models.dossier_analysis import AnalysisElement, AnalysisElementKind, AnalysisElementVersion
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
@@ -77,3 +83,30 @@ async def page_label_ids(
                 continue
             result.setdefault(page.id, set()).add(prediction.label_definition_id)
     return result
+
+
+async def visual_matches(db: AsyncSession, dossier_id: uuid.UUID) -> dict[uuid.UUID, dict]:
+    """Pour chaque page du dossier classée visuellement, la page d'exemple qu'elle rappelle le plus :
+    `{example_id, page_number, key}` (la clé S3 de la capture de cette page d'exemple). La plus récente des
+    classifications visuelles l'emporte (une relance remplace la précédente) ; un exemple supprimé depuis ne compte
+    plus."""
+    rows = await db.execute(
+        select(prediction_pages.c.document_page_id, DocumentPrediction, LabelExample)
+        .join(DocumentPrediction, DocumentPrediction.id == prediction_pages.c.prediction_id)
+        .join(LabelExample, LabelExample.id == DocumentPrediction.example_id)
+        .join(DocumentPage, DocumentPage.id == prediction_pages.c.document_page_id)
+        .join(DossierDocument, DossierDocument.id == DocumentPage.dossier_document_id)
+        .where(
+            DossierDocument.dossier_id == dossier_id,
+            DocumentPrediction.kind == PredictionKind.LABEL,
+            DocumentPrediction.source == PredictionSource.VISUAL,
+        )
+        .order_by(DocumentPrediction.created_at, DocumentPrediction.confidence.nulls_first())
+    )
+    matches: dict[uuid.UUID, dict] = {}
+    for page_id, prediction, example in rows.all():
+        number = prediction.example_page_number or 1
+        if number > (example.page_count or 0):
+            continue
+        matches[page_id] = {"example_id": str(example.id), "page_number": number, "key": example.page_key(number)}
+    return matches

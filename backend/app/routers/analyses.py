@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.celery_client import dispatch_index_labels, dispatch_remove_examples
 from app.config import KeycloakSettings, SharingSettings
 from app.connectors import s3_connector
 from app.core.analyse_guard import require_analyse_visible
@@ -58,6 +59,7 @@ from app.schemas.analyse_theme import AnalyseThemeAssignment
 from app.schemas.document_source import DocumentSourceIn, DocumentSourceOut
 from app.schemas.pagination import Page
 from app.services.analyse_creation import creation_groups, grant_groups
+from app.services.label_example_pages import UnreadablePdfError, delete_pages, internal_examples, store_pages
 from app.services.tools.agent_tools import ToolsRefusedError, validate_agent_tools
 
 router = APIRouter(
@@ -441,21 +443,42 @@ async def add_label_examples(
     for name, content_type, data in contents:
         example_id = uuid.uuid4()
         key = f"analyses/{analyse_id}/label-examples/{example_id}-{name}"
-        await run_in_threadpool(s3_connector.upload, key, data, content_type)
-        created.append(
-            LabelExample(
-                id=example_id, label_id=label.id, name=name, content_type=content_type, size=len(data), s3_key=key
-            )
+        example = LabelExample(
+            id=example_id, label_id=label.id, name=name, content_type=content_type, size=len(data), s3_key=key
         )
+        created.append(example)
+        try:
+            await run_in_threadpool(s3_connector.upload, key, data, content_type)
+            # Un PDF est découpé en captures, une par page : la classification visuelle les compare aux pages des
+            # dossiers, et on trace sur elles les zones des entités.
+            example.page_count = await run_in_threadpool(store_pages, example, data)
+        except UnreadablePdfError as error:
+            await _forget_files(created)
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"« {name} » : PDF illisible."
+            ) from error
+        except Exception:
+            await _forget_files(created)
+            raise
     try:
         db.add_all(created)
         await db.commit()
     except Exception:
         await db.rollback()
-        for example in created:
-            await run_in_threadpool(s3_connector.delete, example.s3_key)
+        await _forget_files(created)
         raise
+    await db.refresh(label, ["examples"])
+    dispatch_index_labels(
+        [{"label_id": str(label.id), "name": label.name, "examples": internal_examples(label.examples)}]
+    )
     return [LabelExampleOut.model_validate(example) for example in created]
+
+
+async def _forget_files(examples: list[LabelExample]) -> None:
+    """Supprime les fichiers d'exemples qui n'entrent pas (et leurs captures)."""
+    for example in examples:
+        await run_in_threadpool(s3_connector.delete, example.s3_key)
+        await run_in_threadpool(delete_pages, example)
 
 
 @router.get("/{analyse_id}/classification/labels/{label_id}/examples/{example_id}/file")
@@ -468,6 +491,23 @@ async def get_label_example_file(
     analyse = await _get_or_404(AnalyseRepository(db), analyse_id)
     example = _example_or_404(_label_or_404(analyse, label_id), example_id)
     data, content_type = await run_in_threadpool(s3_connector.download, example.s3_key)
+    return Response(content=data, media_type=content_type)
+
+
+@router.get("/{analyse_id}/classification/labels/{label_id}/examples/{example_id}/pages/{page_number}")
+async def get_label_example_page(
+    analyse_id: uuid.UUID,
+    label_id: uuid.UUID,
+    example_id: uuid.UUID,
+    page_number: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Response:
+    """La capture d'une page d'un exemple (PNG pour un PDF, l'image elle-même sinon) : on y trace les zones."""
+    analyse = await _get_or_404(AnalyseRepository(db), analyse_id)
+    example = _example_or_404(_label_or_404(analyse, label_id), example_id)
+    if not 1 <= page_number <= (example.page_count or 0):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page introuvable")
+    data, content_type = await run_in_threadpool(s3_connector.download, example.page_key(page_number))
     return Response(content=data, media_type=content_type)
 
 
@@ -486,10 +526,10 @@ async def delete_label_example(
     analyse = await _get_or_404(repository, analyse_id)
     example = _example_or_404(_label_or_404(analyse, label_id), example_id)
     repository.forget_examples_in_zones(analyse, {example.id})
-    key = example.s3_key
     await db.delete(example)
     await db.commit()
-    await run_in_threadpool(s3_connector.delete, key)
+    await _forget_files([example])
+    dispatch_remove_examples([str(example.id)])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

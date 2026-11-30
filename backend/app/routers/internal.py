@@ -45,7 +45,8 @@ from app.schemas.user_task import UserTaskOut, UserTaskUpdateIn
 from app.services import analysis_builder, analysis_carryover
 from app.services.execution_steps import complete_step
 from app.services.internal_analyse import build_internal_analyse
-from app.services.page_labels import page_label_ids
+from app.services.label_example_pages import ensure_pages
+from app.services.page_labels import page_label_ids, visual_matches
 from app.services.user_task_service import update_task
 
 # Routes appelées par les workers Celery (pas par le navigateur) : le worker
@@ -216,6 +217,8 @@ async def add_document_prediction(
         source=body.source,
         label_definition_id=body.label_definition_id,
         entity_definition_id=body.entity_definition_id,
+        example_id=body.example_id,
+        example_page_number=body.example_page_number,
         page_ids=body.page_ids,
         bounding_box_ids=body.bounding_box_ids,
         passages=[PredictionPassage(**passage.model_dump()) for passage in body.passages],
@@ -300,7 +303,10 @@ async def get_internal_page_labels(dossier_id: uuid.UUID, db: Annotated[AsyncSes
     if dossier.analyse_id is None:
         return InternalPageLabelsOut(pages={})
     pages = await page_label_ids(db, dossier_id, dossier.analyse_id)
-    return InternalPageLabelsOut(pages={page_id: sorted(ids) for page_id, ids in pages.items()})
+    return InternalPageLabelsOut(
+        pages={page_id: sorted(ids) for page_id, ids in pages.items()},
+        matches=await visual_matches(db, dossier_id),
+    )
 
 
 @router.get("/analyses/{analyse_id}", response_model=InternalAnalyseOut)
@@ -310,6 +316,8 @@ async def get_internal_analyse(analyse_id: uuid.UUID, db: Annotated[AsyncSession
     analyse = await AnalyseRepository(db).get(analyse_id)
     if analyse is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analyse introuvable")
+    # Les PDF d'exemple déposés avant le découpage en pages le sont maintenant : le worker en lit les captures.
+    await ensure_pages(db, analyse)
     return build_internal_analyse(analyse)
 
 

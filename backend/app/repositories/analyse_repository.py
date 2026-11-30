@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.celery_client import dispatch_remove_examples
 from app.connectors import s3_connector
 from app.core.security.share_token import generate_token, hash_token
 from app.models.analyse import (
@@ -29,6 +30,7 @@ from app.models.dossier_event import DossierEventType
 from app.repositories.dossier_event_repository import DossierEventRepository
 from app.services.analyse_access import visible_analyses
 from app.services.due_date import normalize_thresholds
+from app.services.label_example_pages import delete_pages
 from app.services.tools.ids import unique
 
 if TYPE_CHECKING:
@@ -202,11 +204,15 @@ class AnalyseRepository:
                 .where(DocumentTemplate.analyse_id == analyse.id)
             )
         ).scalars()
-        template_files = set(keys) | {example.s3_key for label in analyse.labels for example in label.examples}
+        examples = [example for label in analyse.labels for example in label.examples]
+        template_files = set(keys) | {example.s3_key for example in examples}
         await self.db.delete(analyse)
         await self.db.commit()
         for key in template_files:
             await asyncio.to_thread(s3_connector.delete, key)
+        for example in examples:
+            await asyncio.to_thread(delete_pages, example)
+        dispatch_remove_examples([str(example.id) for example in examples])
 
     # --- Versioning: a single mechanism reused for every editable field ---
 
@@ -325,6 +331,8 @@ class AnalyseRepository:
         await self.get(analyse.id)  # recharge tout (exemples et liens compris), même objet
         for example in gone_examples.values():
             s3_connector.delete(example.s3_key)
+            delete_pages(example)
+        dispatch_remove_examples([str(example_id) for example_id in gone_examples])
 
     @staticmethod
     def forget_examples_in_zones(analyse: Analyse, example_ids: set[uuid.UUID]) -> None:

@@ -8,6 +8,10 @@ from app.schemas.dossier import (
     InternalKnowledgeCollectionOut,
     InternalLabelDefinitionOut,
 )
+from app.services.label_example_pages import internal_examples
+
+# Ce que les agents ne lisent pas des définitions : les clés S3 des pages d'exemple ne servent qu'aux workers.
+AGENT_EXCLUDED = {"classification": {"labels": {"__all__": {"examples"}}}}
 
 
 def build_internal_analyse(analyse: Analyse) -> InternalAnalyseOut:
@@ -17,7 +21,15 @@ def build_internal_analyse(analyse: Analyse) -> InternalAnalyseOut:
         classification=InternalClassificationOut(
             prompt=analyse.classification_prompt,
             multi_label=analyse.multi_label,
-            labels=[InternalLabelDefinitionOut.model_validate(label) for label in analyse.labels],
+            labels=[
+                InternalLabelDefinitionOut(
+                    id=label.id,
+                    name=label.name,
+                    definition=label.definition,
+                    examples=internal_examples(label.examples),
+                )
+                for label in analyse.labels
+            ],
         ),
         extraction=InternalExtractionOut(
             prompt=analyse.extraction_prompt,
