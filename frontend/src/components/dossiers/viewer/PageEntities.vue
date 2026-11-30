@@ -45,6 +45,7 @@ const percent = (value: number) => `${Math.round(value * 100)} %`;
           <span class="pe__details">
             {{ entity.origin }}<template v-if="entity.confidence !== undefined"> · {{ percent(entity.confidence) }}</template>
             <template v-if="!entity.boxes.length"> · non localisée</template>
+            <template v-if="entity.zoneCorrected"> · zone redessinée</template>
           </span>
           <span v-if="entity.outOfScope" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">
             Hors de l'endroit demandé

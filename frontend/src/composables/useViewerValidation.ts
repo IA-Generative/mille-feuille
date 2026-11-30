@@ -17,7 +17,16 @@ export interface ResultVersion {
   value: string;
   author: string;
   decision: string;
+  /** La version porte une zone redessinée. */
+  zone: boolean;
   createdAt: string;
+}
+
+export interface Rect {
+  xMin: number;
+  yMin: number;
+  xMax: number;
+  yMax: number;
 }
 
 const text = (value: any) => String(value?.value ?? value?.label ?? "");
@@ -41,13 +50,18 @@ export function useViewerValidation(dossierId: string, documentId: () => string,
     }
   }
 
-  const decide = (target: Decidable, status: "validé" | "corrigé" | "rejeté", correctedValue?: string) =>
+  const decide = (target: Decidable, status: "validé" | "corrigé" | "rejeté", correctedValue?: string, zone?: Rect) =>
     run(() =>
       apiFetch(
         `/api/dossiers/${dossierId}/documents/${documentId()}/pages/${target.pageId}/predictions/${target.predictionId}/validations`,
         {
           method: "PUT",
-          body: JSON.stringify({ status, corrected_value: correctedValue, base_version_id: target.versionId }),
+          body: JSON.stringify({
+            status,
+            corrected_value: correctedValue,
+            base_version_id: target.versionId,
+            bounding_box: zone && { x_min: zone.xMin, y_min: zone.yMin, x_max: zone.xMax, y_max: zone.yMax },
+          }),
         },
       ),
     );
@@ -64,6 +78,7 @@ export function useViewerValidation(dossierId: string, documentId: () => string,
       value: text(v.value),
       author: v.origin === "instructor" ? (v.author_id ?? "une personne") : "le modèle",
       decision: v.validation_status ?? (v.restored_from_version_id ? "restaurée" : ""),
+      zone: !!v.bounding_box_id,
       createdAt: v.created_at,
     }));
   };

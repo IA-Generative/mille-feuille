@@ -15,13 +15,15 @@ const props = defineProps<{
   state: string;
   /** Faux pour un résultat ajouté à la main : il n'a pas de prédiction à juger, seulement son historique. */
   decidable: boolean;
+  /** La page a une image sur laquelle redessiner la zone. */
+  zoneEditable?: boolean;
   readOnly: boolean;
   busy: boolean;
   versions: ResultVersion[] | null;
   startCorrection: () => Promise<boolean>;
   correct: (value: string) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ validate: []; reject: []; cancel: []; history: []; restore: [versionId: string] }>();
+const emit = defineEmits<{ validate: []; reject: []; cancel: []; history: []; restore: [versionId: string]; zone: [] }>();
 
 const editing = ref(false);
 const draft = ref("");
@@ -95,13 +97,14 @@ const dateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateSt
         <button type="button" class="ra__button" :disabled="busy || state === 'validé'" aria-keyshortcuts="v" @click="emit('validate')">Valider</button>
         <button type="button" class="ra__button" :disabled="busy" aria-keyshortcuts="c" @click="edit">Corriger</button>
         <button type="button" class="ra__button" :disabled="busy || state === 'rejeté'" aria-keyshortcuts="r" @click="emit('reject')">Rejeter</button>
+        <button v-if="zoneEditable" type="button" class="ra__button" :disabled="busy" @click="emit('zone')">Corriger la zone</button>
       </template>
       <button type="button" class="ra__button" :aria-expanded="showHistory" @click="toggleHistory">Historique</button>
     </div>
 
     <ol v-if="showHistory && versions" class="ra__history" aria-label="Historique du résultat">
       <li v-for="(version, index) in [...versions].reverse()" :key="version.id">
-        <span><strong>{{ version.value }}</strong> · {{ version.author }}<template v-if="version.decision"> · {{ version.decision }}</template> · {{ dateTime(version.createdAt) }}</span>
+        <span><strong>{{ version.value }}</strong> · {{ version.author }}<template v-if="version.decision"> · {{ version.decision }}</template><template v-if="version.zone"> · zone redessinée</template> · {{ dateTime(version.createdAt) }}</span>
         <button v-if="index > 0 && !readOnly" type="button" class="ra__button" :disabled="busy" @click="emit('restore', version.id)">Restaurer</button>
       </li>
     </ol>

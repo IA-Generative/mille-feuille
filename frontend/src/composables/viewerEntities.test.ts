@@ -62,4 +62,15 @@ describe("valeurs d'une page", () => {
     ]);
     expect(entitiesOfPage(page([]), "doc-2", [manual])).toEqual([]);
   });
+
+  it("montre la zone redessinée sur sa page, à la place de celle du modèle", () => {
+    const drawn = { id: "b2", pageId: "p1", xMin: 0.5, yMin: 0.5, xMax: 0.7, yMax: 0.55 };
+    const redrawn = entity("a", "800", { validations: [{ status: "corrigé", box: drawn }] });
+    const [value] = entitiesOfPage(page([redrawn]), "doc-1", [element("a", { value: { value: "800" }, bounding_box_id: "b2" })]);
+    expect([value.zoneCorrected, value.boxes]).toEqual([true, [{ xMin: 0.5, yMin: 0.5, xMax: 0.7, yMax: 0.55 }]]);
+    // Sur une autre page, ou après restauration de la version du modèle : la zone du modèle.
+    const [elsewhere] = entitiesOfPage({ ...page([redrawn]), id: "p2" }, "doc-1", []);
+    const [restored] = entitiesOfPage(page([redrawn]), "doc-1", [element("a", { value: { value: "800" }, bounding_box_id: null })]);
+    expect([elsewhere.boxes, restored.boxes, restored.zoneCorrected]).toEqual([[box], [box], false]);
+  });
 });

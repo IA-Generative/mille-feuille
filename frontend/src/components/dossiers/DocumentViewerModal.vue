@@ -8,11 +8,12 @@ import PageText from "@/components/dossiers/viewer/PageText.vue";
 import ExampleMatch from "@/components/dossiers/viewer/ExampleMatch.vue";
 import PageClassification from "@/components/dossiers/viewer/PageClassification.vue";
 import ResultActions, { type ValueType } from "@/components/dossiers/viewer/ResultActions.vue";
+import ZoneEditor from "@/components/dossiers/viewer/ZoneEditor.vue";
 import { useAskedZones } from "@/composables/useAskedZones";
 import { useDossierPageImage } from "@/composables/useDossierPageImage";
 import { usePageClassifications } from "@/composables/usePageClassifications";
 import { usePermissions } from "@/composables/usePermissions";
-import { useViewerValidation, type Decidable, type ResultVersion } from "@/composables/useViewerValidation";
+import { useViewerValidation, type Decidable, type Rect, type ResultVersion } from "@/composables/useViewerValidation";
 import { entitiesOfPage, type PageEntity } from "@/composables/viewerEntities";
 import type { DossierDocument } from "@/types/dossier";
 import { apiFetch } from "@/utils/api";
@@ -159,6 +160,27 @@ const restore = (versionId: string) => {
   if (elementId) void after(validation.restore(elementId, versionId));
 };
 
+// --- Redessiner la zone d'une valeur, directement sur l'image ---
+const drawing = ref<Rect | null>(null);
+async function startZone(entity: PageEntity) {
+  if (readOnly.value || !(await startCorrection())) return;
+  const box = entity.boxes[0];
+  drawing.value = box ? { ...box } : { xMin: 0.35, yMin: 0.45, xMax: 0.65, yMax: 0.5 };
+}
+function cancelZone() {
+  if (!drawing.value) return;
+  drawing.value = null;
+  cancelCorrection();
+}
+async function saveZone() {
+  const target = currentTarget();
+  const zone = drawing.value;
+  if (!target?.predictionId || !zone || validation.busy.value) return;
+  // Un refus garde le tracé à l'écran.
+  if (await after(validation.decide(target, "corrigé", undefined, zone))) drawing.value = null;
+}
+watch([selectedId, () => page.value?.id], cancelZone);
+
 // Ce qui reste à vérifier : les résultats du modèle sur lesquels personne n'a décidé, dans l'ordre des pages.
 const pending = computed(() =>
   pages.value.flatMap((p, pageIndex) => [
@@ -274,15 +296,22 @@ const actions = computed(() => [
 
       <div class="dv__body">
         <figure class="dv__image">
+          <div v-if="drawing" class="dv__drawing" role="status">
+            Tracez la zone sur l'image.
+            <button type="button" class="dv__review" :disabled="validation.busy.value" @click="saveZone">Enregistrer la zone</button>
+            <button type="button" class="dv__review" @click="cancelZone">Annuler</button>
+          </div>
           <ExtractionPageViewer
             v-if="page.hasScreenshot && url"
             :src="url"
             :alt="`Image de la page ${page.pageNumber}`"
-            :groups="showZones ? zones : []"
+            :groups="drawing || !showZones ? [] : zones"
             :active="showZones ? active : null"
             :asked="askedOverlay"
             @select="selectZone"
-          />
+          >
+            <ZoneEditor v-if="drawing" v-model="drawing" @save="saveZone" @cancel="cancelZone" />
+          </ExtractionPageViewer>
           <figcaption v-else class="dv__muted">{{ page.hasScreenshot ? "Chargement de l'image…" : "Pas d'image pour cette page." }}</figcaption>
         </figure>
         <section class="dv__text" aria-label="Valeurs et texte de la page">
@@ -299,6 +328,7 @@ const actions = computed(() => [
                 :type="entityTypes[entity.name] ?? 'texte'"
                 :state="entity.state"
                 :decidable="!!entity.predictionId"
+                :zone-editable="page.hasScreenshot && !!url"
                 :read-only="readOnly"
                 :busy="validation.busy.value"
                 :versions="versions"
@@ -309,6 +339,7 @@ const actions = computed(() => [
                 @cancel="cancelCorrection"
                 @history="loadHistory"
                 @restore="restore"
+                @zone="startZone(entity)"
               />
             </template>
           </PageEntities>
@@ -387,6 +418,22 @@ const actions = computed(() => [
   border: 1px solid var(--border-action-high-blue-france);
   border-radius: 999px;
   color: var(--text-action-high-blue-france);
+}
+
+.dv__drawing {
+  /* Reste en vue quand on fait défiler l'image pour atteindre l'endroit à encadrer. */
+  position: sticky;
+  top: -0.5rem;
+  z-index: 4;
+  padding: 0.5rem 0;
+  background: var(--background-default-grey);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.8125rem;
+  text-align: left;
 }
 
 .dv__tabs {

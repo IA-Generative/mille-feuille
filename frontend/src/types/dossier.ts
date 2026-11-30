@@ -106,7 +106,12 @@ export interface PagePrediction {
   /** Classification à l'image : la page d'exemple reconnue. */
   example?: { labelId: string; exampleId: string; pageNumber: number };
   /** Décisions d'instructeurs, de la plus ancienne à la plus récente. */
-  validations?: { status: string; correctedValue?: string }[];
+  validations?: {
+    status: string;
+    correctedValue?: string;
+    /** Zone redessinée par une personne. */
+    box?: { id: string; pageId: string; xMin: number; yMin: number; xMax: number; yMax: number };
+  }[];
 }
 
 export interface DossierDocument {
