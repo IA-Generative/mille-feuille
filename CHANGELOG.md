@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.91.0](https://github.com/IA-Generative/mille-feuille/compare/v0.90.1...v0.91.0) (2026-11-30)
+
+
+### Features
+
+* **backend:** ancrer une valeur ajoutée à la main sur sa page, et pouvoir la retirer ([06e4332](https://github.com/IA-Generative/mille-feuille/commit/06e4332209753e563d40c57ad7fee2ae7cdd95f0))
+* **backend:** donner au chat et aux agents les ajouts faits à la main ([0b794d7](https://github.com/IA-Generative/mille-feuille/commit/0b794d76a8cca779a9524232d329d8ae88cfd56d))
+* **backend:** garder les zones demandées par page et dire la page d'exemple reconnue ([798a1eb](https://github.com/IA-Generative/mille-feuille/commit/798a1ebc9988ebd84649b281458e8a57fad417d2))
+* **backend:** refuser une décision prise sur une version dépassée ([0506a1f](https://github.com/IA-Generative/mille-feuille/commit/0506a1f938d34a4fd10617b160f452cc41637237))
+* **frontend:** afficher la classification de chaque page dans la liseuse ([bc67f40](https://github.com/IA-Generative/mille-feuille/commit/bc67f40b85fe0f40cb0708d16778b643a5fcff9f)), closes [#735](https://github.com/IA-Generative/mille-feuille/issues/735)
+* **frontend:** afficher la liseuse en plein écran ([73bdac7](https://github.com/IA-Generative/mille-feuille/commit/73bdac7210bffa00942af05b68083302b54f6578))
+* **frontend:** afficher les valeurs et leurs zones sur les pages dans la liseuse ([5e82820](https://github.com/IA-Generative/mille-feuille/commit/5e8282094b3b012e9b22252d08e6e5fda9aa2bdf)), closes [#736](https://github.com/IA-Generative/mille-feuille/issues/736)
+* **frontend:** ajouter une valeur manquée depuis la liseuse ([b70a858](https://github.com/IA-Generative/mille-feuille/commit/b70a85880c37d039e3274e0792cf2bbcfc3e1042))
+* **frontend:** classer une page à la main et revoir les résultats d'extraction ([a452020](https://github.com/IA-Generative/mille-feuille/commit/a45202083bed278f5e06f36c14f5494ab26cf20d)), closes [#742](https://github.com/IA-Generative/mille-feuille/issues/742)
+* **frontend:** montrer la page d'exemple reconnue et les zones demandées dans la liseuse ([d4f7e10](https://github.com/IA-Generative/mille-feuille/commit/d4f7e105b5b2051b055d1c51f62e97ae46cab4d3)), closes [#738](https://github.com/IA-Generative/mille-feuille/issues/738)
+* **frontend:** redessiner la zone d'une valeur dans la liseuse ([b932768](https://github.com/IA-Generative/mille-feuille/commit/b932768aa440976bf36f42d5d54df93de42962ce)), closes [#741](https://github.com/IA-Generative/mille-feuille/issues/741)
+* **frontend:** surligner dans le texte les passages d'où viennent les valeurs ([cd3867c](https://github.com/IA-Generative/mille-feuille/commit/cd3867cc59ccb92763f06d4f8e85c3a2fb258032)), closes [#737](https://github.com/IA-Generative/mille-feuille/issues/737)
+* **frontend:** valider, corriger et rejeter les résultats depuis la liseuse ([49d998e](https://github.com/IA-Generative/mille-feuille/commit/49d998eaccaa9163cb69f34b8574ee43ad3c97b3)), closes [#740](https://github.com/IA-Generative/mille-feuille/issues/740)
+* marquer une page « vérifiée en entier » dans la liseuse ([bd426fd](https://github.com/IA-Generative/mille-feuille/commit/bd426fdc5c55ac15c89ec4695b985b4849ee783e))
+* **worker:** enregistrer les zones demandées sur chaque page ([30e8deb](https://github.com/IA-Generative/mille-feuille/commit/30e8deb0f782cf48e6ca3e6ee9b5e08c03bf571f))
+
+
+### Bug Fixes
+
+* **backend:** garder la zone redessinée sur sa page, aux versions suivantes et à la restauration ([28fe4d8](https://github.com/IA-Generative/mille-feuille/commit/28fe4d848923ee9b23c5eeb17d8f7def81cfbeab))
+* **backend:** ne plus montrer les résultats qu'une relance n'a pas repris ([141ac6e](https://github.com/IA-Generative/mille-feuille/commit/141ac6e7a290f6b168fa80f0a5e5a4c4ffd124b0)), closes [#745](https://github.com/IA-Generative/mille-feuille/issues/745)
+* **backend:** valider un résultat repris dans l'analyse courante ([add549e](https://github.com/IA-Generative/mille-feuille/commit/add549e678872c5b41bebcea702218db5abd7f46)), closes [#750](https://github.com/IA-Generative/mille-feuille/issues/750)
+
 ## [0.90.1](https://github.com/IA-Generative/mille-feuille/compare/v0.90.0...v0.90.1) (2026-11-30)
 
 
