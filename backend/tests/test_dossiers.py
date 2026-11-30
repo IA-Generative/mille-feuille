@@ -977,3 +977,46 @@ def test_step_logs_are_for_administrators_only(client: TestClient) -> None:
         assert client.get(f"/api/dossiers/{dossier['id']}/logs").status_code == 403
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_the_logs_of_the_last_three_executions_are_kept(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse historique")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier historique", "analyse_id": analyse_id}).json()
+    for run in range(1, 5):
+        steps = client.post(f"/api/dossiers/{dossier['id']}/launch").json()["execution_steps"]
+        client.post(
+            f"/api/internal/execution-steps/{steps[0]['id']}/logs",
+            json={"message": f"exécution {run}"},
+            headers=INTERNAL_HEADERS,
+        )
+        client.post(f"/api/dossiers/{dossier['id']}/stop")
+
+    history = client.get(f"/api/dossiers/{dossier['id']}/logs/history").json()
+    # La quatrième est en place ; avec elle, les deux précédentes : trois en tout.
+    messages = [[log["message"] for step in run["steps"] for log in step["logs"]] for run in history]
+    assert messages == [["exécution 3"], ["exécution 2"]]
+
+
+def test_the_text_extraction_of_a_document_is_journalled(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse journal OCR")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier OCR", "analyse_id": analyse_id}).json()
+    uploaded = client.post(
+        f"/api/dossiers/{dossier['id']}/documents", files=[("files", ("scan.pdf", b"%PDF-1.4", "application/pdf"))]
+    ).json()
+    document_id = uploaded["documents"][0]["id"]
+    status_url = f"/api/internal/documents/{document_id}/extraction-status"
+
+    for attempt in range(1, 5):
+        client.put(status_url, json={"status": "en_cours"}, headers=INTERNAL_HEADERS)
+        client.post(
+            f"/api/internal/documents/{document_id}/logs",
+            json={"level": "warning", "message": f"essai {attempt}"},
+            headers=INTERNAL_HEADERS,
+        )
+        client.put(status_url, json={"status": "échec", "error": "illisible"}, headers=INTERNAL_HEADERS)
+
+    [logged] = client.get(f"/api/dossiers/{dossier['id']}/logs/documents").json()
+    messages = [log["message"] for log in logged["logs"]]
+    assert (logged["label"], logged["status"]) == ("scan.pdf", "échec")
+    assert [m for m in messages if m.startswith("essai")] == ["essai 2", "essai 3", "essai 4"]
+    assert messages[-1] == "illisible"

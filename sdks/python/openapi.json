@@ -4369,6 +4369,38 @@
     "title": "DiscoveredToolOut",
     "type": "object"
    },
+   "DocumentLogOut": {
+    "description": "Le journal de l'extraction de texte d'un document, à la forme d'une tâche.",
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "logs": {
+      "items": {
+       "$ref": "#/components/schemas/ExecutionLogOut"
+      },
+      "title": "Logs",
+      "type": "array"
+     },
+     "status": {
+      "$ref": "#/components/schemas/TextExtractionStatus"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "status",
+     "logs"
+    ],
+    "title": "DocumentLogOut",
+    "type": "object"
+   },
    "DocumentPageIn": {
     "properties": {
      "content": {
@@ -11802,6 +11834,42 @@
      "held_by_me"
     ],
     "title": "LockOut",
+    "type": "object"
+   },
+   "LogRunOut": {
+    "description": "Le journal d'une exécution passée d'un dossier.",
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/ExecutionStepOut"
+      },
+      "title": "Steps",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "started_at",
+     "steps"
+    ],
+    "title": "LogRunOut",
     "type": "object"
    },
    "MarkedOut": {
@@ -32068,6 +32136,112 @@
     ]
    }
   },
+  "/api/dossiers/{dossier_id}/logs/documents": {
+   "get": {
+    "description": "Le journal de l'extraction de texte de chaque document du dossier. **Administrateurs.**",
+    "operationId": "get_dossier_document_logs_api_dossiers__dossier_id__logs_documents_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DocumentLogOut"
+         },
+         "title": "Response Get Dossier Document Logs Api Dossiers  Dossier Id  Logs Documents Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Dossier Document Logs",
+    "tags": [
+     "Dossiers"
+    ]
+   }
+  },
+  "/api/dossiers/{dossier_id}/logs/history": {
+   "get": {
+    "description": "Les journaux des exécutions précédentes du dossier, la plus récente d'abord. **Administrateurs.**",
+    "operationId": "get_dossier_log_history_api_dossiers__dossier_id__logs_history_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LogRunOut"
+         },
+         "title": "Response Get Dossier Log History Api Dossiers  Dossier Id  Logs History Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Dossier Log History",
+    "tags": [
+     "Dossiers"
+    ]
+   }
+  },
   "/api/dossiers/{dossier_id}/notes": {
    "get": {
     "operationId": "list_notes_api_dossiers__dossier_id__notes_get",
@@ -35477,6 +35651,61 @@
      }
     },
     "summary": "Set Document File Hash",
+    "tags": [
+     "Internal"
+    ]
+   }
+  },
+  "/api/internal/documents/{document_id}/logs": {
+   "post": {
+    "operationId": "add_document_log_api_internal_documents__document_id__logs_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Document Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-app-token",
+      "required": true,
+      "schema": {
+       "title": "X-App-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExecutionLogIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Document Log",
     "tags": [
      "Internal"
     ]

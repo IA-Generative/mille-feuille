@@ -53,6 +53,7 @@ from app.repositories.document_source_repository import DocumentSourceRepository
 from app.repositories.dossier_access_repository import DossierAccessRepository
 from app.repositories.dossier_event_repository import EventActor, actor_of
 from app.repositories.dossier_repository import DossierRepository
+from app.repositories.execution_log_repository import ExecutionLogRepository
 from app.repositories.user_directory_repository import UserDirectoryRepository
 from app.schemas.document_source import DocumentSourceAssignIn, DocumentSourceIn, DocumentSourceOut
 from app.schemas.dossier import (
@@ -66,6 +67,7 @@ from app.schemas.dossier import (
     ConversationOut,
     CustomValueIn,
     CustomValueOut,
+    DocumentLogOut,
     DocumentPageViewOut,
     DossierAccessChangeOut,
     DossierAccessOut,
@@ -79,8 +81,10 @@ from app.schemas.dossier import (
     DossierResultRowOut,
     DossierResultsBreakdownRowOut,
     DueAtUpdate,
+    ExecutionLogOut,
     ExecutionStepOut,
     FeedbackIn,
+    LogRunOut,
     MessageIn,
     MessageOut,
     MessagePage,
@@ -253,6 +257,26 @@ async def get_dossier_logs(dossier_id: uuid.UUID, db: Annotated[AsyncSession, De
     for step in steps:
         step.logs.sort(key=lambda log: log.created_at)
     return list(steps)
+
+
+@router.get("/{dossier_id}/logs/history", response_model=list[LogRunOut], dependencies=[Depends(require_admin)])
+async def get_dossier_log_history(dossier_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]) -> list:
+    """Les journaux des exécutions précédentes du dossier, la plus récente d'abord. **Administrateurs.**"""
+    return list(await ExecutionLogRepository(db).past_runs(dossier_id))
+
+
+@router.get("/{dossier_id}/logs/documents", response_model=list[DocumentLogOut], dependencies=[Depends(require_admin)])
+async def get_dossier_document_logs(dossier_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]) -> list:
+    """Le journal de l'extraction de texte de chaque document du dossier. **Administrateurs.**"""
+    return [
+        DocumentLogOut(
+            id=document.id,
+            label=document.name,
+            status=document.text_extraction_status,
+            logs=[ExecutionLogOut.model_validate(line) for line in lines],
+        )
+        for document, lines in await ExecutionLogRepository(db).document_logs(dossier_id)
+    ]
 
 
 @router.put("/{dossier_id}/workflow-status", response_model=DossierOut)

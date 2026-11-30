@@ -523,6 +523,25 @@ class ExecutionStepOut(BaseModel):
     logs: list[ExecutionLogOut]
 
 
+class LogRunOut(BaseModel):
+    """Le journal d'une exécution passée d'un dossier."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    started_at: datetime | None
+    steps: list[ExecutionStepOut]
+
+
+class DocumentLogOut(BaseModel):
+    """Le journal de l'extraction de texte d'un document, à la forme d'une tâche."""
+
+    id: uuid.UUID
+    label: str
+    status: TextExtractionStatus
+    logs: list[ExecutionLogOut]
+
+
 class PublicExecutionStepOut(ExecutionStepOut):
     """Une étape telle que la voit toute personne qui voit le dossier : sans son journal, réservé aux administrateurs
     (`GET /api/dossiers/{id}/logs`)."""
