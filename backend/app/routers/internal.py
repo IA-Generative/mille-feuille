@@ -11,6 +11,7 @@ from app.models.document_page import PredictionPassage
 from app.models.dossier import TextExtractionStatus
 from app.models.dossier_analysis import AnalysisUnitStatus
 from app.repositories.analyse_repository import AnalyseRepository
+from app.repositories.asked_zone_repository import AskedZoneRepository
 from app.repositories.document_draft_repository import (
     DocumentDraftRepository,
 )
@@ -18,6 +19,7 @@ from app.repositories.dossier_analysis_repository import DossierAnalysisReposito
 from app.repositories.dossier_repository import DossierRepository
 from app.repositories.execution_log_repository import ExecutionLogRepository
 from app.schemas.dossier import (
+    AskedZoneIn,
     BoundingBoxIn,
     BoundingBoxOut,
     DocumentPageIn,
@@ -303,6 +305,16 @@ async def get_internal_dossier(dossier_id: uuid.UUID, db: Annotated[AsyncSession
     if dossier is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dossier introuvable")
     return dossier
+
+
+@router.put("/dossiers/{dossier_id}/asked-zones", status_code=status.HTTP_204_NO_CONTENT)
+async def replace_asked_zones(
+    dossier_id: uuid.UUID, body: list[AskedZoneIn], db: Annotated[AsyncSession, Depends(get_db)]
+) -> None:
+    """Le worker d'extraction dit où les zones ont été demandées, page par page ; remplace les précédentes."""
+    if await DossierRepository(db).get(dossier_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dossier introuvable")
+    await AskedZoneRepository(db).replace(dossier_id, body)
 
 
 @router.get("/dossiers/{dossier_id}/page-labels", response_model=InternalPageLabelsOut)

@@ -48,6 +48,7 @@ from app.models.dossier_access import Visibility
 from app.models.dossier_event import DossierEventType
 from app.repositories.analyse_repository import AnalyseRepository
 from app.repositories.analysis_collaboration_repository import ElementLockedError
+from app.repositories.asked_zone_repository import AskedZoneRepository
 from app.repositories.chat_tool_call_repository import ChatToolCallRepository
 from app.repositories.document_source_repository import DocumentSourceRepository, SourceNameTakenError
 from app.repositories.dossier_access_repository import DossierAccessRepository
@@ -57,6 +58,7 @@ from app.repositories.execution_log_repository import ExecutionLogRepository
 from app.repositories.user_directory_repository import UserDirectoryRepository
 from app.schemas.document_source import DocumentSourceAssignIn, DocumentSourceIn, DocumentSourceOut
 from app.schemas.dossier import (
+    AskedZoneOut,
     AssigneeUpdate,
     BulkAccessResult,
     BulkAccessUpdate,
@@ -909,6 +911,12 @@ async def get_dossier_extractions(
         DossierExtractedDocument(id=document.id, name=document.name, pages=to_extracted_pages(document))
         for document in dossier.documents
     ]
+
+
+@router.get("/{dossier_id}/asked-zones", response_model=list[AskedZoneOut])
+async def get_asked_zones(dossier_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]) -> list[AskedZoneOut]:
+    """Où les entités à zones ont été demandées, page par page, à la dernière extraction."""
+    return await AskedZoneRepository(db).of_dossier(dossier_id)
 
 
 @router.get("/{dossier_id}/results", response_model=Page[DossierResultRowOut])

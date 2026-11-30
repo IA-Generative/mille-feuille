@@ -449,6 +449,9 @@ class Prediction(_Out):
     source: PredictionSource
     # Entité à portée limitée : trouvée là où c'était demandé, ou ailleurs.
     in_scope: bool | None = None
+    # Classification à l'image : la page d'exemple reconnue.
+    example_id: uuid.UUID | None = None
+    example_page_number: int | None = None
     bounding_boxes: list[BoundingBox]
     validations: list[PredictionValidation]
     passages: list[PredictionPassage] = []

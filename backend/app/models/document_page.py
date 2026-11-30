@@ -171,6 +171,23 @@ class PageTextBox(UUIDMixin, TimestampMixin, Base):
     page: Mapped["DocumentPage"] = relationship(back_populates="text_boxes")
 
 
+class AskedZone(UUIDMixin, TimestampMixin, Base):
+    """Où une entité a été **demandée** sur une page lors de la dernière extraction : les zones de sa définition,
+    recalées sur la page quand elle a été reconnue (`carried`), sinon telles que tracées. Remplacées à chaque
+    extraction du dossier."""
+
+    __tablename__ = "asked_zones"
+
+    document_page_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("document_pages.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    definition_id: Mapped[uuid.UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    definition_name: Mapped[str] = mapped_column(String, nullable=False)
+    carried: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    # Rectangles {x0, y0, x1, y1} en fractions de la page.
+    rects: Mapped[list[dict]] = mapped_column(JSONB, nullable=False)
+
+
 def carrying_element(elements: list["AnalysisElement"]) -> "AnalysisElement | None":
     """Parmi les éléments qui portent une prédiction (l'original et ses copies de relance), celui qui fait foi : le
     dernier de la chaîne, qu'aucun autre n'a repris. Ses versions contiennent tout l'historique."""

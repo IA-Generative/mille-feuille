@@ -62,6 +62,7 @@ from app.models.summary import (
     SummaryStatus,
 )
 from app.repositories.analyse_repository import AnalyseRepository
+from app.repositories.asked_zone_repository import AskedZoneRepository
 from app.repositories.document_source_repository import DocumentSourceRepository
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
 from app.repositories.dossier_event_repository import DossierEventRepository, actor_of
@@ -1081,6 +1082,8 @@ class DossierRepository:
         now = datetime.now(UTC)
         # Le journal de l'exécution précédente est gardé : ses étapes vont disparaître.
         await ExecutionLogRepository(self.db).archive_run(dossier.id)
+        # Les zones demandées par l'extraction précédente ne valent plus.
+        await AskedZoneRepository(self.db).clear(dossier.id)
         for existing in list(dossier.execution_steps):
             await self.db.delete(existing)
 

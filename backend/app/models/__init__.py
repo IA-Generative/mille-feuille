@@ -48,6 +48,7 @@ from .document_draft import (
     FieldStatus,
 )
 from .document_page import (
+    AskedZone,
     BoundingBox,
     DocumentPage,
     DocumentPrediction,
@@ -176,6 +177,7 @@ __all__ = [
     "Analyse",
     "AnalyseEphemere",
     "AnalyseShare",
+    "AskedZone",
     "AnalyseTheme",
     "AnalyseThemeVersion",
     "AnalyseShareKind",
