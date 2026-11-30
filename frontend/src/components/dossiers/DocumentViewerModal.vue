@@ -49,7 +49,11 @@ onMounted(() => {
 const pageLabels = computed(() => labels.value?.get(page.value?.pageNumber ?? 0) ?? []);
 const optionLabel = (p: { id: string; pageNumber: number; content: string }) => {
   const names = [...new Set((labels.value?.get(p.pageNumber) ?? []).map((l) => l.label))].join(", ");
-  const done = verification.verified.value.has(p.id) ? "✓ " : "";
+  const done = verification.verified.value.has(p.id)
+    ? "✓ "
+    : verification.stale.value.has(p.id)
+      ? "(à revérifier) "
+      : "";
   return `${done}Page ${p.pageNumber}${names ? ` — ${names}` : ""}${p.content.trim() ? "" : " (sans texte)"}`;
 };
 
@@ -268,9 +272,16 @@ const pending = computed(() =>
 );
 // --- Pages vérifiées en entier ---
 const pendingOnPage = (pageIndex: number) => pending.value.filter((item) => item.pageIndex === pageIndex).length;
+// En bloc, seulement des pages jamais marquées : une page à revérifier se relit pour ce qui a changé.
 const markable = computed(() =>
-  analysis.value ? pages.value.filter((p, i) => !verification.verified.value.has(p.id) && !pendingOnPage(i)) : [],
+  analysis.value
+    ? pages.value.filter(
+        (p, i) =>
+          !verification.verified.value.has(p.id) && !verification.stale.value.has(p.id) && !pendingOnPage(i),
+      )
+    : [],
 );
+const staleCount = computed(() => pages.value.filter((p) => verification.stale.value.has(p.id)).length);
 const verifiedCount = computed(() => pages.value.filter((p) => verification.verified.value.has(p.id)).length);
 
 async function nextToReview() {
@@ -340,6 +351,8 @@ const actions = computed(() => [
       <PageVerification
         v-if="analysis && !readOnly"
         :verified="verification.verified.value.has(page.id)"
+        :stale="verification.stale.value.get(page.id)"
+        :to-redo="staleCount"
         :pending="pendingOnPage(index)"
         :done="verifiedCount"
         :total="pages.length"

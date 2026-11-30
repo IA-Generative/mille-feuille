@@ -19,4 +19,27 @@ describe("page vérifiée en entier", () => {
     expect(view.emitted("toggle")).toEqual([[true]]);
     expect(open({ verified: true, pending: 2 }).find("input").element.disabled).toBe(false);
   });
+
+  it("dit pour quoi une page est à revérifier, et permet de retirer la mention", async () => {
+    const view = open({
+      toRedo: 1,
+      stale: {
+        known: true,
+        toReview: [
+          { kind: "entity", name: "charges", reason: "added" },
+          { kind: "label", name: "bail", reason: "changed" },
+        ],
+      },
+    });
+    expect(view.text()).toContain("Ajouté depuis : entité « charges ».");
+    expect(view.text()).toContain("Définition modifiée : classe « bail ».");
+    expect(view.text()).toContain("1 à revérifier");
+    expect(view.find("input").element.checked).toBe(false);
+    await view.find("button").trigger("click");
+    expect(view.emitted("toggle")).toEqual([[false]]);
+  });
+
+  it("signale une ancienne vérification sans la dire complète", () => {
+    expect(open({ stale: { known: false, toReview: [] } }).text()).toContain("Marquée avant que l'on enregistre");
+  });
 });

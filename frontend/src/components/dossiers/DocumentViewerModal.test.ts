@@ -7,7 +7,14 @@ import DocumentViewerModal from "./DocumentViewerModal.vue";
 vi.mock("@/composables/useDossierPageImage", () => ({ useDossierPageImage: () => ({ url: ref(null) }) }));
 vi.mock("@/composables/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
 vi.mock("@/composables/useVerifiedPages", () => ({
-  useVerifiedPages: () => ({ verified: ref(new Set()), busy: ref(false), error: ref(""), load: vi.fn(), set: vi.fn() }),
+  useVerifiedPages: () => ({
+    verified: ref(new Set()),
+    stale: ref(new Map()),
+    busy: ref(false),
+    error: ref(""),
+    load: vi.fn(),
+    set: vi.fn(),
+  }),
 }));
 vi.mock("@/composables/useDossiers", () => ({ useDossiers: () => ({ fetchDossier: vi.fn() }) }));
 vi.mock("@/composables/useAskedZones", () => ({
