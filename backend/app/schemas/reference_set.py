@@ -76,6 +76,9 @@ class ReferenceErrorOut(BaseModel):
     name: str
     expected: str | None
     found: str | None
+    # Pour ouvrir la page dans la liseuse.
+    dossier_id: uuid.UUID
+    document_id: uuid.UUID
     document_name: str
     page: int
     # Face à une autre mesure : « new », « solved » ou « still ».

@@ -3,6 +3,7 @@ import ChatReviewCard from "@/components/quality/ChatReviewCard.vue";
 import { useReviewCards } from "@/composables/useReviewCards";
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { useViewerFromUrl } from "@/composables/useViewerFromUrl";
 
 import { vReadOnly } from "@/directives/readOnly";
 import AccessBadge from "@/components/access/AccessBadge.vue";
@@ -127,12 +128,6 @@ const { isRunning: isChatRunning, start: startChatStream, stop: stopChatStream }
 });
 
 const isDetailsModalOpened = ref(false);
-// Les pages d'un document : la liste (dans les détails) se ferme pour laisser la place à la visionneuse.
-const viewedDocumentId = ref<string | null>(null);
-function viewDocument(documentId: string) {
-  isDetailsModalOpened.value = false;
-  viewedDocumentId.value = documentId;
-}
 const isAccessOpened = ref(false);
 // Journal des tâches, pour le débogage : administrateurs seulement (le serveur le vérifie).
 const { isAdmin } = useAuth();
@@ -395,7 +390,13 @@ const newDocumentsCount = computed(() => {
   return dossier.value!.documents.filter((d) => d.createdAt && d.createdAt > started).length;
 });
 const isRunning = computed(() => dossier.value?.status === "en_cours");
-const viewedDocument = computed(() => dossier.value?.documents.find((d) => d.id === viewedDocumentId.value));
+// Les pages d'un document : la liste (dans les détails) se ferme pour laisser la place à la visionneuse.
+const viewer = useViewerFromUrl(() => dossier.value);
+const { document: viewedDocument, page: viewedPage, missing: viewedMissing } = viewer;
+function viewDocument(documentId: string) {
+  isDetailsModalOpened.value = false;
+  viewer.open(documentId);
+}
 
 async function onRelaunch() {
   relaunchBusy.value = true;
@@ -486,6 +487,7 @@ async function onDeleteConversation() {
     <BackLink to="/dossiers" class="dossier-detail__back">
       Retour aux dossiers
     </BackLink>
+    <p v-if="viewedMissing" class="fr-error-text" role="alert">Ce document n'est plus dans ce dossier.</p>
 
     <div class="dossier-detail__header">
       <div>
@@ -850,7 +852,8 @@ async function onDeleteConversation() {
       :dossier-id="dossierId"
       :document="viewedDocument"
       :analyse-id="dossier?.analyseId"
-      @close="viewedDocumentId = null"
+      :initial-page="viewedPage"
+      @close="viewer.close"
     />
 
     <DossierLogsModal v-if="isLogsOpened" :dossier-id="dossierId" @close="isLogsOpened = false" />

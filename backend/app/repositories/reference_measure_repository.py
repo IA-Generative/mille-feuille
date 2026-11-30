@@ -427,13 +427,13 @@ class ReferenceMeasureRepository:
 
         places = {}
         rows = await self.db.execute(
-            select(DocumentPage.id, DocumentPage.page_number, DossierDocument.name)
+            select(DocumentPage.id, DocumentPage.page_number, DossierDocument.name, DossierDocument.id, Dossier.id)
             .join(DossierDocument, DossierDocument.id == DocumentPage.dossier_document_id)
             .join(Dossier, Dossier.id == DossierDocument.dossier_id)
             .where(DocumentPage.id.in_({entry.page_id for entry in entries}), visible_clause(user))
         )
-        for page_id, number, document_name in rows:
-            places[page_id] = (document_name, number)
+        for page_id, number, document_name, document_id, dossier_id in rows:
+            places[page_id] = (document_name, number, document_id, dossier_id)
         shown = [entry for entry in entries if entry.page_id in places]
         hidden = len(entries) - len(shown)
         counts = None
@@ -453,6 +453,8 @@ class ReferenceMeasureRepository:
                     name=entry.name,
                     expected=entry.error.expected,
                     found=entry.error.found,
+                    dossier_id=places[entry.page_id][3],
+                    document_id=places[entry.page_id][2],
                     document_name=places[entry.page_id][0],
                     page=places[entry.page_id][1],
                     status=entry.status,

@@ -112,3 +112,21 @@ describe("DocumentViewerModal, valeurs", () => {
     expect(view.find("pre").element.textContent).toBe("Bail signé le 3 mai");
   });
 });
+
+describe("DocumentViewerModal, ouverte à une page", () => {
+  const at = (initialPage: number) =>
+    mount(DocumentViewerModal, {
+      props: { dossierId: "d1", document: document as any, initialPage },
+      global: { stubs: { AppModal: { template: "<div><slot /></div>" }, DsfrButton: true, DsfrBadge: true } },
+    });
+
+  it("montre la page demandée", () => {
+    expect(at(document.pages[1].pageNumber).find("select").element.value).toBe("1");
+  });
+
+  it("dit qu'une page n'existe plus et montre la première", () => {
+    const view = at(99);
+    expect(view.text()).toContain("La page 99 n'existe plus dans ce document.");
+    expect(view.find("select").element.value).toBe("0");
+  });
+});

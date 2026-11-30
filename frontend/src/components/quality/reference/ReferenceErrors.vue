@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // Les erreurs une par une, telles que le serveur les pagine et les filtre.
+import { RouterLink } from "vue-router";
+
 import PaginationBar from "@/components/PaginationBar.vue";
 import type { ErrorCounts, ReferenceError } from "@/types/referenceSet";
 
@@ -10,6 +12,11 @@ const pageSize = defineModel<number>("pageSize", { required: true });
 
 const STATUSES = { new: "Nouvelle", solved: "Résolue", still: "Toujours là" } as const;
 const TYPES = { missed: "Manqué", wrong: "Faux", extra: "En trop" } as const;
+const viewer = (error: ReferenceError) => ({
+  name: "dossier-detail",
+  params: { id: error.dossierId },
+  query: { document: error.documentId, page: String(error.page) },
+});
 </script>
 
 <template>
@@ -35,7 +42,7 @@ const TYPES = { missed: "Manqué", wrong: "Faux", extra: "En trop" } as const;
         </span>
         <span v-if="error.expected !== null">Attendu : « {{ error.expected }} »</span>
         <span v-if="error.found !== null">Trouvé : « {{ error.found }} »</span>
-        <span class="re__hint">{{ error.documentName }}, page {{ error.page }}</span>
+        <RouterLink class="re__link" :to="viewer(error)">{{ error.documentName }}, page {{ error.page }}</RouterLink>
       </li>
     </ul>
     <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="total" label="Erreurs par page" />
@@ -80,6 +87,11 @@ const TYPES = { missed: "Manqué", wrong: "Faux", extra: "En trop" } as const;
 .re__status--solved {
   background: var(--background-contrast-success);
   color: var(--text-default-success);
+}
+
+.re__link {
+  align-self: flex-start;
+  font-size: 0.8125rem;
 }
 
 .re__hint {

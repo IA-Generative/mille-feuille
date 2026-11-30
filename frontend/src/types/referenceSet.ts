@@ -42,6 +42,8 @@ export interface ReferenceError {
   name: string;
   expected: string | null;
   found: string | null;
+  dossierId: string;
+  documentId: string;
   documentName: string;
   page: number;
   status?: "new" | "solved" | "still";
