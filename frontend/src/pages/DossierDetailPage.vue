@@ -21,6 +21,7 @@ import DueDatePicker from "@/components/dossiers/DueDatePicker.vue";
 import DossierLogsModal from "@/components/dossiers/DossierLogsModal.vue";
 import { useAuth } from "@/composables/useAuth";
 import AddDocumentsModal from "@/components/dossiers/AddDocumentsModal.vue";
+import DocumentViewerModal from "@/components/dossiers/DocumentViewerModal.vue";
 import DossierDocuments from "@/components/dossiers/DossierDocuments.vue";
 import DossierSearchIndexCard from "@/components/dossiers/DossierSearchIndexCard.vue";
 import RelaunchBanner from "@/components/dossiers/RelaunchBanner.vue";
@@ -126,6 +127,12 @@ const { isRunning: isChatRunning, start: startChatStream, stop: stopChatStream }
 });
 
 const isDetailsModalOpened = ref(false);
+// Les pages d'un document : la liste (dans les détails) se ferme pour laisser la place à la visionneuse.
+const viewedDocumentId = ref<string | null>(null);
+function viewDocument(documentId: string) {
+  isDetailsModalOpened.value = false;
+  viewedDocumentId.value = documentId;
+}
 const isAccessOpened = ref(false);
 // Journal des tâches, pour le débogage : administrateurs seulement (le serveur le vérifie).
 const { isAdmin } = useAuth();
@@ -388,6 +395,7 @@ const newDocumentsCount = computed(() => {
   return dossier.value!.documents.filter((d) => d.createdAt && d.createdAt > started).length;
 });
 const isRunning = computed(() => dossier.value?.status === "en_cours");
+const viewedDocument = computed(() => dossier.value?.documents.find((d) => d.id === viewedDocumentId.value));
 
 async function onRelaunch() {
   relaunchBusy.value = true;
@@ -837,6 +845,13 @@ async function onDeleteConversation() {
       @added="onDocumentsAdded"
     />
 
+    <DocumentViewerModal
+      v-if="viewedDocument"
+      :dossier-id="dossierId"
+      :document="viewedDocument"
+      @close="viewedDocumentId = null"
+    />
+
     <DossierLogsModal v-if="isLogsOpened" :dossier-id="dossierId" @close="isLogsOpened = false" />
 
     <AccessModal v-if="isAccessOpened" :dossier-id="dossier.id" :dossier-name="dossier.name" @close="isAccessOpened = false" />
@@ -912,6 +927,7 @@ async function onDeleteConversation() {
         can-add
         @add="openAddDocuments()"
         @change-source="onChangeDocumentSource"
+        @view="viewDocument"
       />
       <div v-read-only="!can('dossier.run')">
         <DossierSearchIndexCard :dossier-id="dossier.id" />
