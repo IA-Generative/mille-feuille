@@ -1310,3 +1310,42 @@ def test_a_page_is_marked_fully_verified_with_its_history(client: TestClient) ->
     assert [h["verified"] for h in client.get(url).json()] == [True, False, True]
     [current] = client.get(f"{base}/verified-pages").json()
     assert (current["page_id"], current["user_id"]) == (page["id"], "dev-user")
+
+
+def test_a_verification_keeps_what_it_covers(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse couverture")
+    entities_url = f"/api/analyses/{analyse_id}/extraction/entities"
+    loyer = {"name": "loyer", "definition": "le loyer", "type": "nombre"}
+    [first] = client.put(entities_url, json={"entities": [loyer]}).json()["extraction"]["entities"]
+    dossier = client.post("/api/dossiers", json={"name": "Dossier couvert", "analyse_id": analyse_id}).json()
+    base = f"/api/dossiers/{dossier['id']}"
+    uploaded = client.post(f"{base}/documents", files=[("files", ("bail.pdf", b"x", "application/pdf"))]).json()
+    page = client.post(
+        f"/api/internal/documents/{uploaded['documents'][0]['id']}/pages",
+        json={"page_number": 1, "content": "x"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    url = f"{base}/pages/{page['id']}/verification"
+
+    done = client.put(url, json={"verified": True}).json()
+    assert done["complete"] and done["covered"]["entities"] == [first["id"]] and done["to_review"] == []
+
+    # Une entité ajoutée : la page n'a pas été vérifiée pour elle.
+    kept = {**loyer, "id": first["id"]}
+    entities = client.put(entities_url, json={"entities": [kept, {"name": "charges", "type": "nombre"}]}).json()
+    added = entities["extraction"]["entities"][1]["id"]
+    [current] = client.get(f"{base}/verified-pages").json()
+    assert not current["complete"]
+    assert [(r["id"], r["reason"]) for r in current["to_review"]] == [(added, "added")]
+
+    # La revérifier ajoute une ligne, et l'historique garde ce que couvrait chacune.
+    assert client.put(url, json={"verified": True}).json()["complete"]
+    assert [len(h["covered"]["entities"]) for h in client.get(url).json()] == [1, 2]
+
+    # Une définition modifiée est à revoir ; une définition retirée ne l'est pas.
+    client.put(entities_url, json={"entities": [{**kept, "definition": "le loyer hors charges"}]})
+    [current] = client.get(f"{base}/verified-pages").json()
+    assert [(r["name"], r["reason"]) for r in current["to_review"]] == [("loyer", "changed")]
+
+    withdrawn = client.put(url, json={"verified": False}).json()
+    assert (withdrawn["covered"], withdrawn["complete"]) == (None, False)

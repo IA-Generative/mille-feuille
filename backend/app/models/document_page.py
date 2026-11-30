@@ -183,8 +183,11 @@ class PageVerification(UUIDMixin, TimestampMixin, Base):
     )
     verified: Mapped[bool] = mapped_column(Boolean, nullable=False)
     user_id: Mapped[str] = mapped_column(String, nullable=False)
-    # Version de l'analyse en place au moment de la décision.
+    # Version de l'analyse du dernier lancement du dossier au moment de la décision.
     analyse_version: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Ce que la vérification couvre (voir services/verification_coverage.py) :
+    # {"labels": {id: empreinte}, "entities": {id: empreinte}}. NULL : retrait, ou vérification d'avant ce relevé.
+    coverage: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
 
 
 class AskedZone(UUIDMixin, TimestampMixin, Base):
