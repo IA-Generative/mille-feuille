@@ -27,13 +27,13 @@ class EphemeralClassificationsResource(OneShotResource[EphemeralClassification])
         ttl_hours: int | None = None,
     ) -> EphemeralClassification:
         """Crée le run et le lance. `labels` : au moins une catégorie (`name`, `definition`). `multi_label=False` :
-        un seul label par page ; `True` : un ou plusieurs. Chaque page reçoit deux classifications : `textual` et
-        `visual`."""
+        un seul label par page ; `True` : un ou plusieurs. Chaque page est classée par son texte (`textual`) ; ces
+        labels n'ont pas de document d'exemple, il n'y a donc pas de classification `visual`."""
         definitions = [LabelDefinitionIn.model_validate(label) for label in labels]
         if not definitions:
             raise ValueError("Au moins une catégorie est requise.")
         data = {
-            "labels": json.dumps([label.model_dump(mode="json") for label in definitions]),
+            "labels": json.dumps([label.model_dump(mode="json", exclude_unset=True) for label in definitions]),
             "multi_label": multi_label,
             "classification_prompt": prompt,
             "persist": persist,

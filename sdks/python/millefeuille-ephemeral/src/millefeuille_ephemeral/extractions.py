@@ -31,7 +31,7 @@ class EphemeralExtractionsResource(OneShotResource[EphemeralExtraction]):
         if not definitions:
             raise ValueError("Au moins une entité est requise.")
         data = {
-            "entities": json.dumps([entity.model_dump(mode="json") for entity in definitions]),
+            "entities": json.dumps([entity.model_dump(mode="json", exclude_unset=True) for entity in definitions]),
             "extraction_prompt": prompt,
             "persist": persist,
         }
