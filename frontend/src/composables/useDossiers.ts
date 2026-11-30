@@ -45,6 +45,10 @@ const mapPagePrediction = (p: any, pageId: string) => ({
   passages: (p.passages ?? [])
     .filter((s: any) => s.document_page_id === pageId)
     .map((s: any) => ({ start: s.char_start, end: s.char_end })),
+  example:
+    p.example_id && p.label_definition_id
+      ? { labelId: p.label_definition_id, exampleId: p.example_id, pageNumber: p.example_page_number ?? 1 }
+      : undefined,
   validations: (p.validations ?? []).map((v: any) => ({ status: v.status, correctedValue: v.corrected_value ?? undefined })),
 });
 

@@ -14,17 +14,20 @@ export interface PageLabel {
   /** Comment le modèle l'a obtenu ; absent pour un label ajouté à la main. */
   method?: "texte" | "image";
   state: "modèle" | "validé" | "corrigé";
+  /** La page d'exemple reconnue, pour un label obtenu à l'image. */
+  example?: NonNullable<DocumentPage["predictions"]>[number]["example"];
 }
 
 /** Les labels par numéro de page, à partir des éléments d'une analyse (forme de l'API). */
 export function labelsByPage(elements: any[], documentId: string, pages: DocumentPage[]): Map<number, PageLabel[]> {
-  const sources = new Map(pages.flatMap((p) => (p.predictions ?? []).map((q) => [q.id, q.source] as const)));
+  const predictions = new Map(pages.flatMap((p) => (p.predictions ?? []).map((q) => [q.id, q] as const)));
   const result = new Map<number, PageLabel[]>();
   for (const element of elements) {
     const retained = element.retained_version;
     if (element.kind !== "classification" || element.document_id !== documentId || !retained) continue;
     if (retained.validation_status === "rejeté" || !retained.value?.label) continue;
-    const source = sources.get(element.latest_model_version?.prediction_id ?? retained.prediction_id);
+    const prediction = predictions.get(element.latest_model_version?.prediction_id ?? retained.prediction_id);
+    const source = prediction?.source;
     const state =
       retained.validation_status === "validé" ? "validé" : retained.origin === "instructor" ? "corrigé" : "modèle";
     const list = result.get(element.first_page_number) ?? [];
@@ -36,6 +39,7 @@ export function labelsByPage(elements: any[], documentId: string, pages: Documen
       // De même pour la méthode : un label corrigé ne vient ni du texte ni de l'image.
       method: source && state !== "corrigé" ? (source === "visual" ? "image" : "texte") : undefined,
       state,
+      example: state !== "corrigé" ? prediction?.example : undefined,
     });
     result.set(element.first_page_number, list);
   }

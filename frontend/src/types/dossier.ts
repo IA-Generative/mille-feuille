@@ -103,6 +103,8 @@ export interface PagePrediction {
   boxes?: { xMin: number; yMin: number; xMax: number; yMax: number }[];
   /** Passages de **cette** page d'où vient la valeur, en positions de caractères (comptés comme le serveur). */
   passages?: { start: number; end: number }[];
+  /** Classification à l'image : la page d'exemple reconnue. */
+  example?: { labelId: string; exampleId: string; pageNumber: number };
   /** Décisions d'instructeurs, de la plus ancienne à la plus récente. */
   validations?: { status: string; correctedValue?: string }[];
 }

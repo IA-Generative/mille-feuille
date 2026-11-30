@@ -849,6 +849,7 @@ async function onDeleteConversation() {
       v-if="viewedDocument"
       :dossier-id="dossierId"
       :document="viewedDocument"
+      :analyse-id="dossier?.analyseId"
       @close="viewedDocumentId = null"
     />
 
