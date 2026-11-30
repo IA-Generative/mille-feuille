@@ -1,32 +1,41 @@
 <script setup lang="ts">
-/** Jeu de référence (#743) : ce que le modèle trouve et manque sur des pages relues en entier. Les versions du jeu
- * sont réelles ; les mesures sont encore fictives. */
+/** Jeu de référence (#743) : ce que le modèle trouve et manque sur des pages relues en entier. */
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 
 import "@/components/quality/reference/reference.css";
-import { compareErrors } from "@/components/quality/reference/compare";
 import ComparisonRules from "@/components/quality/reference/ComparisonRules.vue";
 import ReferenceCompareSwitch from "@/components/quality/reference/ReferenceCompareSwitch.vue";
 import ReferenceComparison from "@/components/quality/reference/ReferenceComparison.vue";
 import { explainComparison, explainMeasure } from "@/components/quality/reference/explain";
 import ReferenceErrors from "@/components/quality/reference/ReferenceErrors.vue";
 import ReferenceExplanation from "@/components/quality/reference/ReferenceExplanation.vue";
+import ReferenceRun from "@/components/quality/reference/ReferenceRun.vue";
 import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue";
 import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
-import { useReferenceSet } from "@/composables/useReferenceSet";
+import { useReferenceErrors } from "@/composables/useReferenceErrors";
+import { useReferenceMeasures } from "@/composables/useReferenceMeasures";
 import { useReferenceVersions } from "@/composables/useReferenceVersions";
 
 const route = useRoute();
-const { versions, available, selected, busy, error, load, freeze } = useReferenceVersions(() => String(route.params.id));
+const analyseId = () => String(route.params.id);
+const { versions, available, selected, busy, error, load, freeze } = useReferenceVersions(analyseId);
 onMounted(load);
-const { compared, earlier, measure, comparison } = useReferenceSet();
-const explanation = computed(() =>
-  comparison.value ? explainComparison(comparison.value, measure.value) : explainMeasure(measure.value),
+const run = useReferenceMeasures(analyseId, () => selected.value);
+const { measure, comparison, earlier, compared, latest, running } = run;
+const errors = useReferenceErrors(
+  analyseId,
+  () => measure.value?.id ?? null,
+  () => comparison.value?.id ?? null,
 );
-const errors = computed(() =>
-  comparison.value ? compareErrors(comparison.value.errors, measure.value.errors) : measure.value.errors,
-);
+const { items, total, hidden, counts, type, pageIndex, pageSize } = errors;
+
+const explanation = computed(() => {
+  if (!measure.value) return null;
+  return comparison.value
+    ? explainComparison(comparison.value, measure.value, counts.value)
+    : explainMeasure(measure.value);
+});
 const announce = ref("");
 
 async function onFreeze() {
@@ -48,16 +57,39 @@ async function onFreeze() {
     />
     <p v-if="error" class="fr-error-text" role="alert">{{ error }}</p>
     <p class="fr-sr-only" aria-live="polite">{{ announce }}</p>
-    <p class="reference__preview" role="note">
-      <strong>Aperçu</strong> : les chiffres ci-dessous sont inventés, la mesure n'est pas encore calculée.
+    <ReferenceRun
+      v-if="selected !== null"
+      :latest="latest"
+      :running="running"
+      :busy="run.busy.value"
+      @launch="run.launch"
+      @stop="run.stop"
+    />
+    <p v-if="run.error.value || errors.error.value" class="fr-error-text" role="alert">
+      {{ run.error.value || errors.error.value }}
     </p>
-    <ReferenceCompareSwitch v-model="compared" :current="measure.analyseVersion" :earlier="earlier" />
 
-    <ReferenceExplanation :explanation="explanation" />
-    <ReferenceComparison v-if="comparison" :before="comparison" :after="measure" />
-    <ReferenceScores v-else :rows="measure.scores" />
-    <ReferenceErrors :errors="errors" />
-    <ComparisonRules />
+    <template v-if="measure && explanation">
+      <ReferenceCompareSwitch
+        v-if="earlier.length"
+        v-model="compared"
+        :current="measure.analyseVersion"
+        :earlier="earlier"
+      />
+      <ReferenceExplanation :explanation="explanation" />
+      <ReferenceComparison v-if="comparison" :before="comparison" :after="measure" />
+      <ReferenceScores v-else :rows="measure.scores" />
+      <ReferenceErrors
+        v-model:type="type"
+        v-model:page-index="pageIndex"
+        v-model:page-size="pageSize"
+        :errors="items"
+        :total="total"
+        :hidden="hidden"
+        :counts="comparison ? counts : null"
+      />
+      <ComparisonRules />
+    </template>
   </section>
 </template>
 
@@ -66,14 +98,5 @@ async function onFreeze() {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-}
-
-.reference__preview {
-  align-self: flex-start;
-  margin: 0;
-  padding: 0.25rem 0.875rem;
-  border-radius: 999px;
-  background: var(--background-contrast-info);
-  font-size: 0.8125rem;
 }
 </style>
