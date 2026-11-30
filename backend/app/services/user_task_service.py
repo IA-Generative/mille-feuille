@@ -3,18 +3,24 @@
 Centralise la création et la mise à jour des lignes ``user_tasks`` pour
 permettre le suivi des tâches asynchrones lancées par un utilisateur.
 
-Deux points d'entrée :
+Les étapes d'un lancement de dossier ont chacune leur tâche, **de même identifiant que l'étape**, suivie par le
+backend lui-même (fonctions ``*_step_task*``, dans la transaction de l'appelant).
+
+Deux autres points d'entrée :
 - ``create_task`` : appelée par les routers backend juste après le dispatch
   Celery, pour persister la tâche avec son ``celery_task_id``.
 - ``update_task`` : appelée par le router interne (callback worker) pour
   faire évoluer le statut (PENDING → RUNNING → SUCCESS/FAILURE).
 """
 
+from collections.abc import Collection
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.dossier import Dossier, ExecutionStep, ExecutionStepKind, ExecutionStepStatus
 from app.models.user_task import UserTask, UserTaskKind, UserTaskStatus
 from app.schemas.user_task import UserTaskUpdateIn
 
@@ -30,6 +36,55 @@ _DEFAULT_LABELS: dict[UserTaskKind, str] = {
     UserTaskKind.DOSSIER_SUMMARY: "Résumé du dossier",
     UserTaskKind.ANALYSE_SUGGESTION: "Suggestions d'analyse",
 }
+
+
+_STEP_KINDS: dict[ExecutionStepKind, UserTaskKind] = {
+    ExecutionStepKind.CLASSIFICATION: UserTaskKind.CLASSIFICATION,
+    ExecutionStepKind.EXTRACTION: UserTaskKind.ENTITY_EXTRACTION,
+    ExecutionStepKind.AGENT: UserTaskKind.AGENT_EXECUTION,
+}
+_ACTIVE = (UserTaskStatus.PENDING, UserTaskStatus.RUNNING)
+
+
+def add_step_tasks(db: AsyncSession, user_id: str, dossier: Dossier, steps: Collection[ExecutionStep]) -> None:
+    """Une tâche en cours par étape lancée, **sans valider**. Les étapes doivent déjà avoir leur identifiant."""
+    for step in steps:
+        db.add(
+            UserTask(
+                id=step.id,
+                user_id=user_id,
+                kind=_STEP_KINDS[step.kind],
+                status=UserTaskStatus.RUNNING,
+                label=f"{step.label} — {dossier.name}",
+                target_id=dossier.id,
+                target_type="dossier",
+                started_at=step.started_at,
+            )
+        )
+
+
+async def finish_step_task(db: AsyncSession, step: ExecutionStep) -> None:
+    """Reporte la fin d'une étape sur sa tâche, **sans valider**. Sans effet pour une étape sans tâche (lancement sans
+    personne) ou une tâche déjà close (dossier arrêté)."""
+    failed = step.status == ExecutionStepStatus.ECHEC
+    await db.execute(
+        update(UserTask)
+        .where(UserTask.id == step.id, UserTask.status.in_(_ACTIVE))
+        .values(
+            status=UserTaskStatus.FAILURE if failed else UserTaskStatus.SUCCESS,
+            error=step.output if failed else None,
+            ended_at=step.ended_at,
+        )
+    )
+
+
+async def stop_step_tasks(db: AsyncSession, dossier_id: UUID) -> None:
+    """Clôt les tâches encore en cours d'un dossier qu'on arrête, **sans valider**."""
+    await db.execute(
+        update(UserTask)
+        .where(UserTask.target_id == dossier_id, UserTask.target_type == "dossier", UserTask.status.in_(_ACTIVE))
+        .values(status=UserTaskStatus.FAILURE, error="Traitement arrêté.", ended_at=datetime.now(UTC))
+    )
 
 
 async def create_task(
