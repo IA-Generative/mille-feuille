@@ -336,3 +336,29 @@ def test_a_scope_covering_every_page_leaves_nothing_elsewhere() -> None:
     dossier = {"documents": [{"pages": [{"id": "p1", "page_number": 1, "content": "texte"}]}]}
     _, kept = scope.elsewhere_dossier(None, dossier, (("label-cni",), "[]"), {"p1": ["label-cni"]})
     assert kept == 0
+
+
+# --- Zones demandées, enregistrées pour la liseuse ---
+
+
+def test_the_asked_zones_are_listed_page_by_page_carried_or_as_drawn() -> None:
+    pages = [{"id": "p1", "screenshot_key": "s1"}, {"id": "p2", "screenshot_key": "s2"}]
+    dossier = {"documents": [{"pages": pages}]}
+    key = ((), scope._canonical_zones([ON_PAGE_2]))
+    calls = []
+
+    def locate(*args):
+        calls.append(args)
+        return _moved_down(*args)
+
+    asked = zone_location.memoized(locate)
+    rows = scope.asked_zones(dossier, key, {}, {"p1": MATCH}, asked)
+    scope.asked_zones(dossier, key, {}, {"p1": MATCH}, asked)
+
+    drawn = {"x0": 0.0, "y0": 0.0, "x1": 1.0, "y1": 0.2}
+    assert rows == [
+        {"page_id": "p1", "carried": True, "rects": [{"x0": 0.0, "y0": 0.5, "x1": 1.0, "y1": 0.7}]},
+        {"page_id": "p2", "carried": False, "rects": [drawn]},
+    ]
+    assert len(calls) == 1  # la même question n'est posée qu'une fois
+    assert scope.asked_zones(dossier, ((), "[]"), {}) == []
