@@ -20,6 +20,8 @@ export interface ExtractedEntity {
   confidence?: number;
   /** `textual` (LLM) ou `gliner`. */
   source: string;
+  /** Trouvée là où la définition le demande (`true`) ou ailleurs (`false`) ; absent : rien de demandé. */
+  inScope?: boolean;
   /** Numéros de toutes les pages de l'entité. */
   pages: number[];
   /** Où la valeur se trouve sur cette page ; vide si elle n'a pas pu être localisée. */
