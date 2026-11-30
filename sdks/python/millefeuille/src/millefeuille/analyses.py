@@ -27,7 +27,7 @@ class AnalysesResource:
     def create(self, name: str, description: str) -> Analyse:
         """Crée une analyse (nom + description, tous deux obligatoires côté serveur)."""
         body = AnalyseCreate(name=name, description=description)
-        response = self._http.request("POST", "/analyses", json=body.model_dump(mode="json"))
+        response = self._http.request("POST", "/analyses", json=body.model_dump(mode="json", exclude_none=True))
         return Analyse.model_validate(response.json())
 
     def delete(self, analyse_id: uuid.UUID | str) -> None:

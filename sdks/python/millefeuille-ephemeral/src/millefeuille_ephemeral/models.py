@@ -107,14 +107,17 @@ class _OneShotRun(_Out):
 class EphemeralLabelResult(_Out):
     name: str
     confidence: float | None
-    # `textual` : texte de la page (OCR, VLM, LLM) ; `visual` : apparence de la capture (CLIP). Chaque page reçoit
-    # les deux.
+    # `textual` : texte de la page (OCR, VLM, LLM) ; `visual` : la capture comparée aux pages d'exemple des labels
+    # (seulement pour les labels qui ont des exemples).
     source: PredictionSource
     prediction_id: uuid.UUID
 
 
 class EphemeralClassifiedPage(_Out):
     page_number: int
+    # Pour lire l'image de la page : GET /api/ephemeral/runs/{run_id}/pages/{page_id}/screenshot.
+    page_id: uuid.UUID
+    has_screenshot: bool
     # Textuels d'abord, puis visuels, chacun par confiance décroissante ; vide si la page n'est pas (encore) classée.
     labels: list[EphemeralLabelResult]
 
@@ -130,6 +133,23 @@ class EphemeralClassification(_OneShotRun):
     documents: list[EphemeralClassifiedDocument]
 
 
+class EphemeralPassage(_Out):
+    """Le texte brut de la page sur lequel repose une valeur : `text == content[char_start:char_end]`."""
+
+    text: str
+    char_start: int
+    char_end: int
+
+
+class EphemeralBox(_Out):
+    """Rectangle sur la page, coordonnées normalisées (0 à 1, origine en haut à gauche)."""
+
+    x_min: float
+    y_min: float
+    x_max: float
+    y_max: float
+
+
 class EphemeralEntityResult(_Out):
     name: str
     value: str
@@ -140,10 +160,16 @@ class EphemeralEntityResult(_Out):
     # Toutes les pages sur lesquelles l'entité a été trouvée.
     pages: list[int]
     prediction_id: uuid.UUID
+    # Où la valeur se trouve sur cette page (un rectangle par ligne) ; vide si elle n'a pas pu être localisée.
+    boxes: list[EphemeralBox] = []
+    # Le texte de cette page sur lequel repose la valeur.
+    passages: list[EphemeralPassage] = []
 
 
 class EphemeralExtractedPage(_Out):
     page_number: int
+    page_id: uuid.UUID
+    has_screenshot: bool
     entities: list[EphemeralEntityResult]
 
 

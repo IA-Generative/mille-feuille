@@ -76,7 +76,7 @@ classification = client.classify(
 )
 for document in classification.documents:
     for page in document.pages:
-        for label in page.labels:  # chaque page reçoit deux classifications : "textual" et "visual"
+        for label in page.labels:  # "textual" ; "visual" seulement pour les labels qui ont des exemples
             print(page.page_number, label.name, label.confidence, label.source)
 
 extraction = client.extract(

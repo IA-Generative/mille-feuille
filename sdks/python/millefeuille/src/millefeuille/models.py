@@ -95,7 +95,7 @@ class PredictionKind(StrEnum):
 
 class PredictionSource(StrEnum):
     """Méthode qui a produit la prédiction. Classification : `textual` (texte de la page : OCR, VLM, LLM) ou `visual`
-    (apparence de la capture, CLIP). Entités : `textual` (LLM) ou `gliner` (GLiNER2.5)."""
+    (capture comparée aux pages d'exemple des labels qui en ont). Entités : `textual` (LLM) ou `gliner` (GLiNER2.5)."""
 
     TEXTUAL = "textual"
     VISUAL = "visual"
@@ -116,6 +116,14 @@ class EntityType(StrEnum):
     IDENTIFIANT = "identifiant"
 
 
+class EntityNature(StrEnum):
+    """Quelle extraction traite la définition : `entité` (valeur présente telle quelle, GLiNER) ou `sémantique`
+    (valeur à comprendre ou à déduire, LLM)."""
+
+    ENTITE = "entité"
+    SEMANTIQUE = "sémantique"
+
+
 class AgentTool(StrEnum):
     """Les identifiants de l'ancienne liste d'outils, gardés pour la compatibilité. Le champ `tools` d'un agent est
     maintenant une liste d'identifiants quelconques (outils internes, tools de serveurs MCP) : voir `Agent.tools`."""
@@ -131,15 +139,37 @@ class AgentTool(StrEnum):
 # --- Entrées -----------------------------------------------------------------------------------
 
 
+class EntityZone(BaseModel):
+    """Zone de la page où chercher une entité : un rectangle en fractions (0 à 1) de la page, tracé sur une page d'un
+    exemple de label (facultatif). Sur une page reconnue comme cette page d'exemple, la zone y est reportée."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    example_id: uuid.UUID | None = None
+    # La page de l'exemple sur laquelle la zone a été tracée ; None : la première.
+    page_number: int | None = Field(default=None, ge=1)
+    x0: float = Field(ge=0, le=1)
+    y0: float = Field(ge=0, le=1)
+    x1: float = Field(ge=0, le=1)
+    y1: float = Field(ge=0, le=1)
+
+
 class LabelDefinitionIn(_In):
+    # Identifiant d'un label existant, pour le garder d'un enregistrement à l'autre ; absent : nouveau label.
+    id: uuid.UUID | None = None
     name: str
     definition: str = ""
 
 
 class EntityDefinitionIn(_In):
+    id: uuid.UUID | None = None
     name: str
     definition: str = ""
     type: EntityType
+    nature: EntityNature = EntityNature.ENTITE
+    # Où chercher : les pages classées dans l'un de ces labels (aucun : tout le dossier) et, facultatif, ces zones.
+    label_ids: list[uuid.UUID] = []
+    zones: list[EntityZone] = Field(default_factory=list, max_length=20)
 
 
 class AgentCreate(_In):
@@ -165,6 +195,8 @@ class AgentCreate(_In):
 class AnalyseCreate(_In):
     name: str
     description: str = Field(min_length=1)
+    # Groupes qui ont accès à l'analyse ; None : ceux de la personne qui la crée.
+    group_ids: list[str] | None = Field(default=None, max_length=50)
 
     @field_validator("description")
     @classmethod
@@ -204,10 +236,24 @@ class Version[T](_Out):
     created_at: datetime
 
 
+class LabelExample(_Out):
+    """Un document d'exemple d'un label : la classification visuelle compare les pages des dossiers à ses pages."""
+
+    id: uuid.UUID
+    name: str
+    content_type: str
+    size: int
+    kind: Literal["image", "pdf"]
+    # Nombre de pages (une capture chacune) ; None : PDF pas encore découpé.
+    page_count: int | None = None
+    created_at: datetime
+
+
 class LabelDefinition(_Out):
     id: uuid.UUID
     name: str
     definition: str = ""
+    examples: list[LabelExample] = []
 
 
 class EntityDefinition(_Out):
@@ -215,6 +261,9 @@ class EntityDefinition(_Out):
     name: str
     definition: str = ""
     type: EntityType
+    nature: EntityNature = EntityNature.ENTITE
+    label_ids: list[uuid.UUID] = []
+    zones: list[EntityZone] = []
 
 
 class Classification(_Out):
@@ -315,6 +364,8 @@ class AnalyseListItem(_Out):
     name: str
     description: str
     created_at: datetime
+    created_by: str | None = None
+    theme_id: uuid.UUID | None = None
     agent_count: int
     statuses: list[StatusDefinition] = []
 
@@ -324,6 +375,11 @@ class Analyse(_Out):
     name: str
     description: str
     created_at: datetime
+    created_by: str | None = None
+    name_versions: list[Version[str]] = []
+    description_versions: list[Version[str]] = []
+    theme_id: uuid.UUID | None = None
+    theme_versions: list[Version[dict[str, str | None]]] = []
     # Révision de l'analyse (« v3 ») : change à chaque modification d'un de ses éléments.
     version: str
     classification: Classification
@@ -373,6 +429,15 @@ class PredictionValidation(_Out):
     created_at: datetime
 
 
+class PredictionPassage(_Out):
+    """Le texte brut d'une page sur lequel repose une prédiction, avec son intervalle de caractères."""
+
+    document_page_id: uuid.UUID
+    text: str
+    char_start: int
+    char_end: int
+
+
 class Prediction(_Out):
     id: uuid.UUID
     kind: PredictionKind
@@ -384,6 +449,7 @@ class Prediction(_Out):
     source: PredictionSource
     bounding_boxes: list[BoundingBox]
     validations: list[PredictionValidation]
+    passages: list[PredictionPassage] = []
 
 
 class DocumentPage(_Out):
@@ -456,6 +522,9 @@ class Dossier(_Out):
     custom_values: dict[str, Any] = {}
     assignee: Person | None = None
     assigned_at: datetime | None = None
+    # Ce que la personne connectée peut faire sur le dossier ; None quand le serveur ne le dit pas.
+    can_delete: bool | None = None
+    permissions: list[str] | None = None
 
 
 class AppToken(_Out):
