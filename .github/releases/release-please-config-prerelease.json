@@ -50,6 +50,16 @@
         },
         {
           "type": "toml",
+          "path": "worker/template_matching/pyproject.toml",
+          "jsonpath": "project.version"
+        },
+        {
+          "type": "toml",
+          "path": "worker/template_matching/uv.lock",
+          "jsonpath": "$.package[?(@.name=='mille-feuille-worker-template-matching')].version"
+        },
+        {
+          "type": "toml",
           "path": "worker/extraction/pyproject.toml",
           "jsonpath": "project.version"
         },
