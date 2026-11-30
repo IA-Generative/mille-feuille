@@ -101,6 +101,8 @@ export interface PagePrediction {
   inScope?: boolean;
   /** Zones sur **cette** page, en fractions de la page. */
   boxes?: { xMin: number; yMin: number; xMax: number; yMax: number }[];
+  /** Passages de **cette** page d'où vient la valeur, en positions de caractères (comptés comme le serveur). */
+  passages?: { start: number; end: number }[];
   /** Décisions d'instructeurs, de la plus ancienne à la plus récente. */
   validations?: { status: string; correctedValue?: string }[];
 }

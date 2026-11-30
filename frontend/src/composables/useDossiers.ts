@@ -42,6 +42,9 @@ const mapPagePrediction = (p: any, pageId: string) => ({
   boxes: (p.bounding_boxes ?? [])
     .filter((b: any) => b.document_page_id === pageId)
     .map((b: any) => ({ xMin: b.x_min, yMin: b.y_min, xMax: b.x_max, yMax: b.y_max })),
+  passages: (p.passages ?? [])
+    .filter((s: any) => s.document_page_id === pageId)
+    .map((s: any) => ({ start: s.char_start, end: s.char_end })),
   validations: (p.validations ?? []).map((v: any) => ({ status: v.status, correctedValue: v.corrected_value ?? undefined })),
 });
 
