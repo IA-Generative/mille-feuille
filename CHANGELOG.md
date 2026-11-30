@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.90.0](https://github.com/IA-Generative/mille-feuille/compare/v0.89.2...v0.90.0) (2026-11-30)
+
+
+### Features
+
+* **frontend:** voir les pages d'un document avec leur image et leur texte ([08221bd](https://github.com/IA-Generative/mille-feuille/commit/08221bd75cf758c1d5f5578d85fe949649be1efb))
+
 ## [0.89.2](https://github.com/IA-Generative/mille-feuille/compare/v0.89.1...v0.89.2) (2026-11-30)
 
 
