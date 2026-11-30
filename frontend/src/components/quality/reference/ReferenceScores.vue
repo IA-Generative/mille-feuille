@@ -2,7 +2,9 @@
 // Une version seule : les trois taux d'ensemble, puis le détail avec le nombre de cas derrière chaque chiffre.
 import { computed } from "vue";
 
+import PaginationBar from "@/components/PaginationBar.vue";
 import { percent, scores, total } from "@/components/quality/reference/scores";
+import { useListView } from "@/composables/useListView";
 import type { DefinitionScore } from "@/types/referenceSet";
 
 const props = defineProps<{ rows: DefinitionScore[] }>();
@@ -22,6 +24,7 @@ const stats = computed(() => [
 const sorted = computed(() =>
   [...props.rows].sort((a, b) => Number(b.covered) - Number(a.covered) || (scores(a).f1 ?? 1) - (scores(b).f1 ?? 1)),
 );
+const { pageIndex, pageSize, paged } = useListView(sorted, (row) => row.name);
 const kind = (row: DefinitionScore) => (row.kind === "classification" ? "classe" : "entité");
 </script>
 
@@ -50,7 +53,7 @@ const kind = (row: DefinitionScore) => (row.kind === "classification" ? "classe"
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in sorted" :key="row.id">
+          <tr v-for="row in paged" :key="row.id">
             <th scope="row">
               {{ row.name }}
               <span class="rf-kind">{{ kind(row) }}</span>
@@ -67,6 +70,7 @@ const kind = (row: DefinitionScore) => (row.kind === "classification" ? "classe"
           </tr>
         </tbody>
       </table>
+      <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="sorted.length" />
     </div>
   </div>
 </template>
