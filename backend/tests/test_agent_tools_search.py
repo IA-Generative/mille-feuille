@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.agent.analysis_tools import AnalysisProposer
 from app.agent.chat.research import research
 from app.agent.tools import AgentTools, NotIndexedError, SearchHit
 
@@ -341,3 +342,30 @@ async def test_a_page_named_without_its_file_is_read_in_each_file_that_has_it() 
     assert evidence.pages_read == 3
     assert "texte a 1" in evidence.text and "texte b 1" in evidence.text and "texte a 2" in evidence.text
     assert "Non lues faute de place : page 2 de « cni.pdf »" in evidence.text
+
+
+def test_values_and_labels_added_by_hand_are_listed_unless_withdrawn() -> None:
+    def element(kind: str, value: dict, name: str, status: str | None = None) -> dict:
+        retained = {"value": value, "validation_status": status, "prediction_id": None}
+        return {
+            "kind": kind,
+            "definition_name": name,
+            "document_id": "doc-1",
+            "first_page_number": 1,
+            "latest_model_version": None,
+            "retained_version": retained,
+        }
+
+    proposer = AnalysisProposer(dossier_id="d", user_id="u", model=None, source_message_id=None)
+    proposer._analysis = {
+        "elements": [
+            element("entity", {"value": "800"}, "loyer"),
+            element("entity", {"value": "900"}, "caution", "rejeté"),
+            element("classification", {"label": "Avenant"}, "Avenant"),
+        ]
+    }
+    tools = AgentTools(_make_dossier(), analysis=proposer)
+
+    entities = tools.view_entities()
+    assert "loyer: 800 (CNI.pdf p.1, ajoutée à la main)" in entities and "900" not in entities
+    assert "CNI.pdf p.1: Avenant (ajouté à la main)" in tools.view_classifications()

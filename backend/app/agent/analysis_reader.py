@@ -79,6 +79,10 @@ class AnalysisReader:
         return self._definitions is not None
 
     @property
+    def elements(self) -> AnalysisProposer:
+        return self._elements
+
+    @property
     def elements_available(self) -> bool:
         return self._elements.available
 
