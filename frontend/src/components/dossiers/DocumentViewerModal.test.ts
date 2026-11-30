@@ -64,7 +64,7 @@ describe("DocumentViewerModal, valeurs", () => {
     pages: [
       {
         ...document.pages[0],
-        predictions: [{ id: "a", kind: "entity", name: "date", value: "3 mai", source: "textual", boxes: [] }],
+        predictions: [{ id: "a", kind: "entity", name: "date", value: "3 mai", source: "textual", boxes: [], passages: [{ start: 14, end: 19 }] }],
       },
     ],
   };
@@ -80,5 +80,9 @@ describe("DocumentViewerModal, valeurs", () => {
     expect(view.text()).not.toContain("Bail signé le 3 mai");
     await view.findAll("button").find((b) => b.text() === "Texte extrait")!.trigger("click");
     expect(view.text()).toContain("Bail signé le 3 mai");
+    const mark = view.find("mark");
+    expect([mark.text(), mark.attributes("data-number")]).toEqual(["3 mai", "1"]);
+    // Le texte n'est ni dupliqué ni augmenté des numéros.
+    expect(view.find("pre").element.textContent).toBe("Bail signé le 3 mai");
   });
 });

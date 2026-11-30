@@ -14,6 +14,7 @@ export interface PageEntity {
   state: "modèle" | "validé" | "corrigé";
   outOfScope: boolean;
   boxes: NonNullable<PagePrediction["boxes"]>;
+  passages: NonNullable<PagePrediction["passages"]>;
 }
 
 const ORIGINS: Record<string, string> = { gliner: "GLiNER", textual: "modèle de langage" };
@@ -47,6 +48,7 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
       state,
       outOfScope: prediction.inScope === false,
       boxes: prediction.boxes ?? [],
+      passages: prediction.passages ?? [],
     });
   }
   for (const element of entityElements) {
@@ -62,6 +64,7 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
       state: "modèle",
       outOfScope: false,
       boxes: [],
+      passages: [],
     });
   }
   return result.sort((a, b) => a.name.localeCompare(b.name, "fr") || a.value.localeCompare(b.value, "fr"));

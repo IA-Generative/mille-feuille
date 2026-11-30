@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import AppModal from "@/components/AppModal.vue";
 import ExtractionPageViewer from "@/components/dossiers/extraction/ExtractionPageViewer.vue";
 import PageEntities from "@/components/dossiers/viewer/PageEntities.vue";
+import PageText from "@/components/dossiers/viewer/PageText.vue";
 import PageClassification from "@/components/dossiers/viewer/PageClassification.vue";
 import { useDossierPageImage } from "@/composables/useDossierPageImage";
 import { usePageClassifications } from "@/composables/usePageClassifications";
@@ -45,9 +46,13 @@ const active = computed(() => hovered.value ?? selected.value);
 const chosenPanel = ref<"values" | "text" | null>(null);
 const panel = computed(() => chosenPanel.value ?? (entities.value.length ? "values" : "text"));
 watch(page, () => ((hovered.value = null), (selected.value = null)));
+const ranges = computed(() =>
+  entities.value.flatMap((entity, index) => entity.passages.map((passage) => ({ ...passage, index }))),
+);
+// Une zone cliquée amène à la valeur ; si on lit le texte et qu'elle y a un passage, on y reste.
 function selectZone(index: number) {
   selected.value = index;
-  chosenPanel.value = "values";
+  if (panel.value !== "text" || !entities.value[index]?.passages.length) chosenPanel.value = "values";
 }
 
 const hasText = computed(() => !!page.value?.content.trim());
@@ -107,7 +112,7 @@ const actions = computed(() => [
           </div>
           <PageEntities v-if="panel === 'values'" :entities="entities" :selected="selected" @hover="hovered = $event" @select="selected = $event" />
           <template v-else>
-            <pre v-if="hasText">{{ page.content }}</pre>
+            <PageText v-if="hasText" :content="page.content" :ranges="ranges" :active="active" :selected="selected" @select="selected = $event" />
             <p v-else class="dv__muted">Aucun texte extrait de cette page.</p>
           </template>
         </section>
@@ -189,10 +194,4 @@ const actions = computed(() => [
   background: var(--background-action-high-blue-france);
 }
 
-.dv__text pre {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 0.8125rem;
-}
 </style>
