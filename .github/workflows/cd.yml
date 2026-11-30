@@ -119,6 +119,9 @@ jobs:
           - name: worker-extraction
             context: worker/extraction
             dockerfile: worker/extraction/Dockerfile
+          - name: worker-template-matching
+            context: worker/template_matching
+            dockerfile: worker/template_matching/Dockerfile
           - name: worker-ocr-layout
             context: worker/layout
             dockerfile: worker/layout/Dockerfile

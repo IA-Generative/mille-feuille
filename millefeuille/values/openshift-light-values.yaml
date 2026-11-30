@@ -49,6 +49,13 @@ worker_extraction:
     requests: {cpu: "100m", memory: "384Mi"}
     limits: {cpu: "1", memory: "2Gi"}
 
+worker_template_matching:
+  kedaAutoscaler:
+    maxReplicaCount: 1
+  resources:
+    requests: {cpu: "100m", memory: "768Mi"}
+    limits: {cpu: "1", memory: "2Gi"}
+
 # Sous-charts
 redis:
   resources:
