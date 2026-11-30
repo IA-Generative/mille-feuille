@@ -19,9 +19,11 @@ _context: contextvars.ContextVar[dict | None] = contextvars.ContextVar("usage_co
 _ENDPOINTS = {"/chat/completions": "chat", "/embeddings": "embedding"}
 
 
-def bind(step: str, *, user_id: str | None = None, dossier_id: str | None = None) -> None:
+def bind(
+    step: str, *, user_id: str | None = None, dossier_id: str | None = None, measure_id: str | None = None
+) -> None:
     """Rattache les appels suivants à une tâche, et à la personne / au dossier concernés quand on les connaît."""
-    _context.set({"step": step, "user_id": user_id or None, "dossier_id": dossier_id})
+    _context.set({"step": step, "user_id": user_id or None, "dossier_id": dossier_id, "measure_id": measure_id})
 
 
 def _report(response: httpx.Response) -> None:
@@ -43,6 +45,7 @@ def _report(response: httpx.Response) -> None:
                 "output_tokens": usage.get("completion_tokens") or 0,
                 "user_id": context.get("user_id"),
                 "dossier_id": context.get("dossier_id"),
+                **({"measure_id": context["measure_id"]} if context.get("measure_id") else {}),
             },
             timeout=5.0,
         ).raise_for_status()

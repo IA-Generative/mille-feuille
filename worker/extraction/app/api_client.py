@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from app import asked
+from app import asked, measure
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -78,7 +78,11 @@ def get_page_labels(client: httpx.Client, dossier_id: str) -> dict[str, list[str
 def get_page_classification(client: httpx.Client, dossier_id: str) -> tuple[dict[str, list[str]], dict[str, dict]]:
     """(labels de chaque page, page d'exemple reconnue visuellement dans chaque page : `{example_id, page_number,
     key}`). Nécessite GET /internal/dossiers/{id}/page-labels."""
-    response = client.get(f"/dossiers/{dossier_id}/page-labels")
+    if measure.current():
+        # Les labels trouvés par la mesure elle-même, pas la classification du dossier.
+        response = client.get(f"/measures/{measure.current()}/page-labels")
+    else:
+        response = client.get(f"/dossiers/{dossier_id}/page-labels")
     response.raise_for_status()
     body = response.json()
     return body["pages"], body.get("matches") or {}
@@ -87,6 +91,8 @@ def get_page_classification(client: httpx.Client, dossier_id: str) -> tuple[dict
 def replace_asked_zones(client: httpx.Client, dossier_id: str, zones: list[dict]) -> None:
     """Enregistre où les zones ont été demandées, page par page : la liseuse les montre à leur place réelle. Un
     complément : s'il ne passe pas, l'extraction continue."""
+    if measure.current():
+        return
     try:
         client.put(f"/dossiers/{dossier_id}/asked-zones", json=zones).raise_for_status()
     except Exception:
@@ -128,6 +134,8 @@ def add_prediction(
         body["unit_id"] = unit_id
     if in_scope is not None:
         body["in_scope"] = in_scope
+    if measure.current():
+        return measure.add_prediction(client, page_id, body)
     response = client.post(f"/pages/{page_id}/predictions", json=body)
     response.raise_for_status()
     return response.json()
@@ -151,6 +159,9 @@ def declare_unit(
     """Déclare une unité de calcul (page, lot de pages...) avec l'empreinte de ses
     entrées (voir app.fingerprint). Renvoie l'unité (éventuellement reprise de
     l'analyse précédente), ou None si elle n'a pas pu être déclarée."""
+    # Une mesure ne reprend rien d'une exécution et n'en construit pas.
+    if measure.current():
+        return None
     try:
         body = {"kind": kind, "description": description}
         if fingerprint is not None:

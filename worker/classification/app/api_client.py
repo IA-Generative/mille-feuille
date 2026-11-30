@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from app import measure
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -104,6 +105,8 @@ def add_prediction(
     if example_id is not None:
         body["example_id"] = example_id
         body["example_page_number"] = example_page_number
+    if measure.current():
+        return measure.add_prediction(client, page_id, body)
     response = client.post(f"/pages/{page_id}/predictions", json=body)
     response.raise_for_status()
     return response.json()
@@ -127,6 +130,9 @@ def declare_unit(
     """Déclare une unité de calcul (page, lot de pages...) avec l'empreinte de ses
     entrées (voir app.fingerprint). Renvoie l'unité (éventuellement reprise de
     l'analyse précédente), ou None si elle n'a pas pu être déclarée."""
+    # Une mesure ne reprend rien d'une exécution et n'en construit pas.
+    if measure.current():
+        return None
     try:
         body = {"kind": kind, "description": description}
         if fingerprint is not None:

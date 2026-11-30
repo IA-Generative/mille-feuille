@@ -22,7 +22,7 @@ Chacune pointe vers le label_definition_id correspondant.
 import logging
 import time
 
-from app import api_client, llm, usage, visual
+from app import api_client, llm, measure, usage, visual
 from app.celery_app import celery_app
 from app.config import settings
 from app.fingerprint import classification_fingerprint, visual_classification_fingerprint
@@ -52,6 +52,8 @@ def _describe_page_image(page: dict) -> str:
         image_bytes = storage.get_object(screenshot_key)
         return llm.describe_page_image(image_bytes)
     except Exception:
+        if measure.current():
+            raise
         logger.warning(
             "Failed to describe image for page %s, falling back to text only",
             page["id"],
@@ -306,3 +308,46 @@ def classify_dossier(self, dossier_id: str) -> None:
                 api_client.add_execution_log(client, step_id, level="error", message=str(error))
                 api_client.complete_execution_step(client, step_id, status=_STATUS_ECHEC, output=str(error))
             raise
+
+
+@celery_app.task(name="app.tasks.measure_classification")
+def measure_classification(measure_id: str) -> None:
+    """Classe les pages d'une version du jeu de référence (#763), textuellement et visuellement. Une page en échec est
+    signalée et les suivantes continuent."""
+    with api_client.get_client() as client, measure.running(measure_id):
+        given = measure.read_input(client)
+        if given["stopped"]:
+            return
+        try:
+            classification = given["definitions"]["classification"]
+            label_defs = classification["labels"]
+            label_by_name = {label["name"]: label for label in label_defs}
+            multi_label = classification.get("multi_label", False)
+            visual_labels = visual.visual_labels(label_defs) if settings.VISUAL_CLASSIFICATION_ENABLED else []
+            for dossier in given["dossiers"]:
+                usage.bind("measure_classification", dossier_id=dossier["id"], measure_id=measure_id)
+                for document in dossier["documents"]:
+                    for page in document["pages"]:
+                        failed = False
+                        try:
+                            _classify_page(
+                                client,
+                                page,
+                                label_defs,
+                                label_by_name,
+                                classification["prompt"],
+                                None,
+                                multi_label,
+                                document.get("source"),
+                            )
+                            if visual_labels and page.get("screenshot_key"):
+                                _classify_page_visually(client, page, visual_labels, None, multi_label)
+                        except Exception:
+                            logger.warning("Mesure %s : page %s en échec", measure_id, page["id"], exc_info=True)
+                            failed = True
+                        if measure.progress(client, "classification", [page["id"]], failed=failed):
+                            return
+        except Exception:
+            measure.complete(client, "classification", [], succeeded=False)
+            raise
+        measure.complete(client, "classification", [settings.VLM_MODEL, settings.LLM_MODEL])
