@@ -9,6 +9,7 @@ import hashlib
 import json
 from typing import Any
 
+from app import asked
 from app.config import settings
 
 # À incrémenter quand la logique d'une étape change de façon à modifier ses résultats : toutes les empreintes
@@ -21,6 +22,9 @@ def text_hash(text: str | None) -> str:
 
 
 def _digest(payload: dict[str, Any]) -> str:
+    # Le même texte, attendu ou non à cet endroit, ne donne pas le même résultat : l'un ne reprend pas l'autre.
+    if asked.in_scope() is not None:
+        payload = {**payload, "in_scope": asked.in_scope()}
     # Forme canonique : clés triées, pas d'espaces, caractères non échappés.
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

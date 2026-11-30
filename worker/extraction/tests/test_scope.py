@@ -151,25 +151,28 @@ def _record_pages(monkeypatch) -> list[list[dict]]:
     return seen
 
 
-def test_an_entity_is_only_searched_in_the_pages_of_its_label(monkeypatch) -> None:
+def test_an_entity_is_searched_in_its_label_then_in_the_rest_of_the_dossier(monkeypatch) -> None:
     backend = _ScopedBackend({"page-1": ["label-cni"], "page-2": ["label-passport"]})
     backend.install(monkeypatch)
     seen = _record_pages(monkeypatch)
 
     extract_dossier_entities.run("dossier-1")
 
-    assert [[p["page_number"] for p in pages] for pages in seen] == [[1]]
-    assert [p["page_ids"] for p in backend.predictions] == [["page-1"]]
+    # La page du label d'abord, le reste ensuite : chaque page une seule fois, et on sait où la valeur a été trouvée.
+    assert [[p["page_number"] for p in pages] for pages in seen] == [[1], [2]]
+    assert backend.predictions[0]["in_scope"] is True
+    assert backend.predictions[0]["page_ids"] == ["page-1"]
 
 
-def test_nothing_is_extracted_when_no_page_is_in_the_label(monkeypatch) -> None:
+def test_when_no_page_is_in_the_label_the_whole_dossier_is_searched(monkeypatch) -> None:
     backend = _ScopedBackend({"page-2": ["label-passport"]})
     backend.install(monkeypatch)
     seen = _record_pages(monkeypatch)
 
     extract_dossier_entities.run("dossier-1")
 
-    assert seen == [] and backend.predictions == []
+    assert [[p["page_number"] for p in pages] for pages in seen] == [[1, 2]]
+    assert {p["in_scope"] for p in backend.predictions} == {False}
 
 
 def test_a_zone_hides_the_rest_of_the_page_from_the_model(monkeypatch) -> None:
@@ -203,7 +206,8 @@ def test_a_failed_classification_is_not_waited_for(monkeypatch) -> None:
 
     extract_dossier_entities.run("dossier-1")
 
-    assert seen == []  # aucune page classée : rien à lire, mais l'étape se termine
+    # Aucune page classée : tout le dossier est lu, comme « ailleurs », et l'étape se termine.
+    assert [[p["page_number"] for p in pages] for pages in seen] == [[1, 2]]
 
 
 def test_entities_without_a_label_never_wait_for_the_classification(monkeypatch) -> None:
@@ -309,3 +313,26 @@ def test_the_example_page_of_a_zone_is_part_of_its_scope() -> None:
     legacy = {**ON_PAGE_2}
     legacy.pop("page_number")
     assert scope.scope_of({"zones": [legacy]}) == scope.scope_of({"zones": [{**ON_PAGE_2, "page_number": 1}]})
+
+
+def test_the_two_passes_of_a_zone_never_overlap(monkeypatch) -> None:
+    content = "Nom : Dupont\nAdresse : 12 rue"
+    boxes = [_line("Nom : Dupont", 0, 0.05), _line("Adresse : 12 rue", 13, 0.6)]
+    monkeypatch.setattr(scope.api_client, "get_text_boxes", lambda client, page_id: boxes)
+    dossier = {"documents": [{"pages": [{"id": "p1", "page_number": 1, "content": content}]}]}
+    key = ((), scope._canonical_zones([ZONE_TOP]))
+
+    asked_view, _, _ = scope.scoped_dossier(None, dossier, key, {})
+    other_view, kept = scope.elsewhere_dossier(None, dossier, key, {})
+
+    inside = asked_view["documents"][0]["pages"][0]["content"]
+    outside = other_view["documents"][0]["pages"][0]["content"]
+    assert kept == 1 and len(inside) == len(outside) == len(content)
+    assert "Dupont" in inside and "Dupont" not in outside
+    assert "Adresse" in outside and "Adresse" not in inside
+
+
+def test_a_scope_covering_every_page_leaves_nothing_elsewhere() -> None:
+    dossier = {"documents": [{"pages": [{"id": "p1", "page_number": 1, "content": "texte"}]}]}
+    _, kept = scope.elsewhere_dossier(None, dossier, (("label-cni",), "[]"), {"p1": ["label-cni"]})
+    assert kept == 0
