@@ -27,3 +27,25 @@ export function segments(content: string, ranges: Range[]): Segment[] {
     starts: [...new Set(valid.filter((r) => r.start === from).map((r) => r.index))],
   }));
 }
+
+export interface Selected {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** La sélection de la personne dans `root`, en positions de caractères comptées comme le serveur ; les espaces autour
+ * sont écartés. `null` si rien n'est sélectionné ou si la sélection déborde de `root`. */
+export function selectionIn(root: Node, selection: Selection | null): Selected | null {
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0);
+  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
+  const before = document.createRange();
+  before.selectNodeContents(root);
+  before.setEnd(range.startContainer, range.startOffset);
+  const raw = range.toString();
+  const text = raw.trim();
+  if (!text) return null;
+  const start = Array.from(before.toString()).length + Array.from(raw.slice(0, raw.length - raw.trimStart().length)).length;
+  return { start, end: start + Array.from(text).length, text };
+}

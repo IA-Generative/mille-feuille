@@ -73,4 +73,22 @@ describe("valeurs d'une page", () => {
     const [restored] = entitiesOfPage(page([redrawn]), "doc-1", [element("a", { value: { value: "800" }, bounding_box_id: null })]);
     expect([elsewhere.boxes, restored.boxes, restored.zoneCorrected]).toEqual([[box], [box], false]);
   });
+
+  it("replace une annotation avec sa zone et son passage, sauf si elle est retirée", () => {
+    const annotated = (status: string | null) => ({
+      id: "m",
+      kind: "entity",
+      definition_name: "caution",
+      document_id: "doc-1",
+      first_page_number: 1,
+      passage: { char_start: 2, char_end: 5 },
+      latest_model_version: null,
+      retained_version: { id: "v", origin: "instructor", value: { value: "800" }, bounding_box_id: "z", validation_status: status },
+    });
+    const drawnPage = { ...page([]), boundingBoxes: [{ id: "z", ...box }] };
+    const [kept] = entitiesOfPage(drawnPage, "doc-1", [annotated(null)]);
+    expect([kept.manual, kept.boxes, kept.passages]).toEqual([true, [box], [{ start: 2, end: 5 }]]);
+    const [withdrawn] = entitiesOfPage(drawnPage, "doc-1", [annotated("rejeté")]);
+    expect([withdrawn.state, withdrawn.boxes, withdrawn.passages]).toEqual(["rejeté", [], []]);
+  });
 });

@@ -85,6 +85,8 @@ export interface DocumentPage {
   pageNumber: number;
   content: string;
   hasScreenshot: boolean;
+  /** Toutes les zones de la page, pour retrouver celle d'une annotation. */
+  boundingBoxes?: { id: string; xMin: number; yMin: number; xMax: number; yMax: number }[];
   /** Les prédictions déposées sur la page, toutes exécutions confondues : seule l'analyse courante dit lesquelles
    * comptent ; elles servent à savoir comment un résultat a été obtenu (texte ou image). */
   predictions?: PagePrediction[];

@@ -17,6 +17,8 @@ export interface PageEntity {
   versionId?: string;
   /** La zone montrée a été redessinée par une personne. */
   zoneCorrected?: boolean;
+  /** Ajoutée à la main : elle se corrige et se retire, sans prédiction à juger. */
+  manual?: boolean;
   outOfScope: boolean;
   boxes: NonNullable<PagePrediction["boxes"]>;
   passages: NonNullable<PagePrediction["passages"]>;
@@ -72,17 +74,20 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
     const retained = element.retained_version;
     const byHand = !element.latest_model_version && !retained.prediction_id;
     if (!byHand || element.document_id !== documentId || element.first_page_number !== page.pageNumber) continue;
+    const rejected = retained.validation_status === "rejeté";
+    const box = (page.boundingBoxes ?? []).find((b) => b.id === retained.bounding_box_id);
     result.push({
       id: element.id,
       elementId: element.id,
       versionId: retained.id,
+      manual: true,
       name: element.definition_name ?? "",
       value: String(retained.value?.value ?? ""),
       origin: "ajoutée à la main",
-      state: retained.validation_status === "rejeté" ? "rejeté" : "modèle",
+      state: rejected ? "rejeté" : "modèle",
       outOfScope: false,
-      boxes: [],
-      passages: [],
+      boxes: box && !rejected ? [{ xMin: box.xMin, yMin: box.yMin, xMax: box.xMax, yMax: box.yMax }] : [],
+      passages: element.passage && !rejected ? [{ start: element.passage.char_start, end: element.passage.char_end }] : [],
     });
   }
   return result.sort((a, b) => a.name.localeCompare(b.name, "fr") || a.value.localeCompare(b.value, "fr"));

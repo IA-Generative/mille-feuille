@@ -86,5 +86,34 @@ export function useViewerValidation(dossierId: string, documentId: () => string,
   const restore = (elementId: string, versionId: string) =>
     run(() => apiFetch(`${elementUrl(elementId)}/restore`, { method: "POST", body: JSON.stringify({ version_id: versionId }) }));
 
-  return { busy, error, decide, lock, unlock, versions, restore };
+  /** Une valeur ajoutée à la main se corrige par une nouvelle version, et se retire par une version « rejetée ». */
+  const revise = (target: Decidable, value: string, reason: string, status?: "rejeté") =>
+    run(() =>
+      apiFetch(`${elementUrl(target.elementId)}/versions`, {
+        method: "POST",
+        body: JSON.stringify({ value: { value }, reason, base_version_id: target.versionId, validation_status: status }),
+      }),
+    );
+
+  const annotate = (annotation: { definitionId: string; value: string; pageId: string; passage?: { start: number; end: number }; zone?: Rect }) =>
+    run(() =>
+      apiFetch(`/api/dossiers/${dossierId}/analyses-dossier/${analysisId()}/elements`, {
+        method: "POST",
+        body: JSON.stringify({
+          kind: "entity",
+          value: { value: annotation.value },
+          definition_id: annotation.definitionId,
+          page_id: annotation.pageId,
+          passage: annotation.passage && { char_start: annotation.passage.start, char_end: annotation.passage.end },
+          bounding_box: annotation.zone && {
+            x_min: annotation.zone.xMin,
+            y_min: annotation.zone.yMin,
+            x_max: annotation.zone.xMax,
+            y_max: annotation.zone.yMax,
+          },
+        }),
+      }),
+    );
+
+  return { busy, error, decide, lock, unlock, versions, restore, revise, annotate };
 }
