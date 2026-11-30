@@ -8,6 +8,7 @@ vi.mock("@/composables/useDossierPageImage", () => ({ useDossierPageImage: () =>
 vi.mock("@/composables/usePageClassifications", () => ({
   usePageClassifications: () => ({
     labels: ref(new Map([[1, [{ id: "e1", label: "Bail", method: "texte", confidence: 0.92, state: "modèle" }]]])),
+    elements: ref([]),
     error: ref(""),
     load: vi.fn(),
   }),
@@ -54,5 +55,30 @@ describe("DocumentViewerModal", () => {
     await view.findAll("button").find((b) => b.text() === "Suivante")!.trigger("click");
     expect(view.text()).toContain("Aucun texte extrait de cette page.");
     expect(view.text()).not.toContain("Bail signé");
+  });
+});
+
+describe("DocumentViewerModal, valeurs", () => {
+  const withValues = {
+    ...document,
+    pages: [
+      {
+        ...document.pages[0],
+        predictions: [{ id: "a", kind: "entity", name: "date", value: "3 mai", source: "textual", boxes: [] }],
+      },
+    ],
+  };
+
+  it("montre d'abord les valeurs de la page, puis son texte à la demande", async () => {
+    const view = mount(DocumentViewerModal, {
+      props: { dossierId: "d1", document: withValues as any },
+      global: { stubs: { AppModal: { template: "<div><slot /></div>" }, DsfrButton: true, DsfrBadge: true } },
+    });
+    expect(view.text()).toContain("Valeurs (1)");
+    expect(view.text()).toContain("3 mai");
+    expect(view.text()).toContain("non localisée");
+    expect(view.text()).not.toContain("Bail signé le 3 mai");
+    await view.findAll("button").find((b) => b.text() === "Texte extrait")!.trigger("click");
+    expect(view.text()).toContain("Bail signé le 3 mai");
   });
 });

@@ -87,7 +87,22 @@ export interface DocumentPage {
   hasScreenshot: boolean;
   /** Les prédictions déposées sur la page, toutes exécutions confondues : seule l'analyse courante dit lesquelles
    * comptent ; elles servent à savoir comment un résultat a été obtenu (texte ou image). */
-  predictions?: { id: string; source: string }[];
+  predictions?: PagePrediction[];
+}
+
+export interface PagePrediction {
+  id: string;
+  source: string;
+  kind?: "label" | "entity";
+  name?: string;
+  value?: string;
+  confidence?: number;
+  /** Trouvée là où la définition la demande (`true`) ou ailleurs (`false`) ; absent : rien de demandé. */
+  inScope?: boolean;
+  /** Zones sur **cette** page, en fractions de la page. */
+  boxes?: { xMin: number; yMin: number; xMax: number; yMax: number }[];
+  /** Décisions d'instructeurs, de la plus ancienne à la plus récente. */
+  validations?: { status: string; correctedValue?: string }[];
 }
 
 export interface DossierDocument {

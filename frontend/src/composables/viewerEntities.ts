@@ -1,0 +1,68 @@
+import type { DocumentPage, PagePrediction } from "@/types/dossier";
+
+// Les valeurs d'une page : ses prédictions d'entités (le serveur ne rend que celles qui comptent), revues par
+// l'analyse courante — la correction d'un instructeur prime, une valeur rejetée disparaît. S'y ajoutent les valeurs
+// saisies à la main sur cette page, qui n'ont pas de zone.
+
+export interface PageEntity {
+  id: string;
+  name: string;
+  value: string;
+  confidence?: number;
+  /** « modèle de langage », « GLiNER » ou « ajoutée à la main ». */
+  origin: string;
+  state: "modèle" | "validé" | "corrigé";
+  outOfScope: boolean;
+  boxes: NonNullable<PagePrediction["boxes"]>;
+}
+
+const ORIGINS: Record<string, string> = { gliner: "GLiNER", textual: "modèle de langage" };
+
+const versionState = (version: any): PageEntity["state"] =>
+  version?.validation_status === "validé" ? "validé" : version?.origin === "instructor" ? "corrigé" : "modèle";
+
+export function entitiesOfPage(page: DocumentPage, documentId: string, elements: any[]): PageEntity[] {
+  const entityElements = elements.filter((e) => e.kind === "entity" && e.retained_version);
+  const elementOf = new Map<string, any>();
+  for (const element of entityElements) {
+    const predictionId = element.latest_model_version?.prediction_id ?? element.retained_version.prediction_id;
+    if (predictionId) elementOf.set(predictionId, element);
+  }
+
+  const result: PageEntity[] = [];
+  for (const prediction of page.predictions ?? []) {
+    if (prediction.kind !== "entity") continue;
+    const retained = elementOf.get(prediction.id)?.retained_version;
+    const decision = prediction.validations?.at(-1);
+    if ((retained?.validation_status ?? decision?.status) === "rejeté") continue;
+    // L'analyse fait foi ; sans élément (dossier sans analyse), la dernière décision sur la prédiction.
+    const state = retained ? versionState(retained) : decision ? (decision.status as PageEntity["state"]) : "modèle";
+    const value = retained?.value?.value ?? decision?.correctedValue ?? prediction.value ?? "";
+    result.push({
+      id: prediction.id,
+      name: prediction.name ?? "",
+      value: String(value),
+      confidence: state === "corrigé" ? undefined : prediction.confidence,
+      origin: ORIGINS[prediction.source] ?? prediction.source,
+      state,
+      outOfScope: prediction.inScope === false,
+      boxes: prediction.boxes ?? [],
+    });
+  }
+  for (const element of entityElements) {
+    const retained = element.retained_version;
+    const byHand = !element.latest_model_version && !retained.prediction_id;
+    if (!byHand || element.document_id !== documentId || element.first_page_number !== page.pageNumber) continue;
+    if (retained.validation_status === "rejeté") continue;
+    result.push({
+      id: element.id,
+      name: element.definition_name ?? "",
+      value: String(retained.value?.value ?? ""),
+      origin: "ajoutée à la main",
+      state: "modèle",
+      outOfScope: false,
+      boxes: [],
+    });
+  }
+  return result.sort((a, b) => a.name.localeCompare(b.name, "fr") || a.value.localeCompare(b.value, "fr"));
+}

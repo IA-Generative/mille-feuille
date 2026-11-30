@@ -8,6 +8,7 @@ defineProps<{
   groups: { label: string; boxes: ExtractionBox[] }[];
   active: number | null;
 }>();
+const emit = defineEmits<{ select: [index: number] }>();
 
 const style = (box: ExtractionBox) => ({
   left: `${box.xMin * 100}%`,
@@ -31,6 +32,7 @@ const style = (box: ExtractionBox) => ({
         }"
         :style="style(box)"
         aria-hidden="true"
+        @click="emit('select', index)"
       >
         <span v-if="i === 0" class="extraction-viewer__tag">{{ group.label }}</span>
       </span>
@@ -58,6 +60,7 @@ const style = (box: ExtractionBox) => ({
 .extraction-viewer__box {
   position: absolute;
   box-sizing: border-box;
+  cursor: pointer;
   border: 2px solid var(--border-action-high-blue-france);
   background: color-mix(in srgb, var(--background-action-high-blue-france) 12%, transparent);
   border-radius: 2px;

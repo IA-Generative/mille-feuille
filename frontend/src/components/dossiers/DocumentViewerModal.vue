@@ -2,9 +2,12 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import AppModal from "@/components/AppModal.vue";
+import ExtractionPageViewer from "@/components/dossiers/extraction/ExtractionPageViewer.vue";
+import PageEntities from "@/components/dossiers/viewer/PageEntities.vue";
 import PageClassification from "@/components/dossiers/viewer/PageClassification.vue";
 import { useDossierPageImage } from "@/composables/useDossierPageImage";
 import { usePageClassifications } from "@/composables/usePageClassifications";
+import { entitiesOfPage } from "@/composables/viewerEntities";
 import type { DossierDocument } from "@/types/dossier";
 
 // Un document du dossier page par page : son image à gauche, à droite le texte extrait — exactement ce que lisent la
@@ -24,13 +27,28 @@ const { url } = useDossierPageImage(
   () => (page.value?.hasScreenshot ? page.value.id : undefined),
 );
 
-const { labels, error: labelsError, load: loadLabels } = usePageClassifications(props.dossierId);
+const { labels, elements, error: labelsError, load: loadLabels } = usePageClassifications(props.dossierId);
 onMounted(() => loadLabels(props.document.id, pages.value));
 const pageLabels = computed(() => labels.value?.get(page.value?.pageNumber ?? 0) ?? []);
 const optionLabel = (p: { pageNumber: number; content: string }) => {
   const names = [...new Set((labels.value?.get(p.pageNumber) ?? []).map((l) => l.label))].join(", ");
   return `Page ${p.pageNumber}${names ? ` — ${names}` : ""}${p.content.trim() ? "" : " (sans texte)"}`;
 };
+
+const entities = computed(() => (page.value ? entitiesOfPage(page.value, props.document.id, elements.value) : []));
+const zones = computed(() => entities.value.map((entity, i) => ({ label: String(i + 1), boxes: entity.boxes })));
+const showZones = ref(true);
+const hovered = ref<number | null>(null);
+const selected = ref<number | null>(null);
+const active = computed(() => hovered.value ?? selected.value);
+// Le panneau de droite : les valeurs de la page quand elle en a, sinon son texte ; un choix explicite reste.
+const chosenPanel = ref<"values" | "text" | null>(null);
+const panel = computed(() => chosenPanel.value ?? (entities.value.length ? "values" : "text"));
+watch(page, () => ((hovered.value = null), (selected.value = null)));
+function selectZone(index: number) {
+  selected.value = index;
+  chosenPanel.value = "values";
+}
 
 const hasText = computed(() => !!page.value?.content.trim());
 const emptyCount = computed(() => pages.value.filter((p) => !p.content.trim()).length);
@@ -60,6 +78,9 @@ const actions = computed(() => [
         </label>
         <span class="dv__muted">sur {{ pages.length }}</span>
         <DsfrButton label="Suivante" size="sm" tertiary :disabled="index >= pages.length - 1" @click="index += 1" />
+        <label v-if="zones.some((z) => z.boxes.length)" class="dv__toggle">
+          <input v-model="showZones" type="checkbox" /> Afficher les zones
+        </label>
       </nav>
       <PageClassification v-if="labels" :labels="pageLabels" />
       <p v-else-if="labelsError" class="dv__warning" role="alert">{{ labelsError }}</p>
@@ -69,12 +90,26 @@ const actions = computed(() => [
 
       <div class="dv__body">
         <figure class="dv__image">
-          <img v-if="page.hasScreenshot && url" :src="url" :alt="`Image de la page ${page.pageNumber}`" />
+          <ExtractionPageViewer
+            v-if="page.hasScreenshot && url"
+            :src="url"
+            :alt="`Image de la page ${page.pageNumber}`"
+            :groups="showZones ? zones : []"
+            :active="showZones ? active : null"
+            @select="selectZone"
+          />
           <figcaption v-else class="dv__muted">{{ page.hasScreenshot ? "Chargement de l'image…" : "Pas d'image pour cette page." }}</figcaption>
         </figure>
-        <section class="dv__text" aria-label="Texte extrait">
-          <pre v-if="hasText">{{ page.content }}</pre>
-          <p v-else class="dv__muted">Aucun texte extrait de cette page.</p>
+        <section class="dv__text" aria-label="Valeurs et texte de la page">
+          <div class="dv__tabs" role="group" aria-label="Contenu affiché">
+            <button type="button" :aria-pressed="panel === 'values'" @click="chosenPanel = 'values'">Valeurs ({{ entities.length }})</button>
+            <button type="button" :aria-pressed="panel === 'text'" @click="chosenPanel = 'text'">Texte extrait</button>
+          </div>
+          <PageEntities v-if="panel === 'values'" :entities="entities" :selected="selected" @hover="hovered = $event" @select="selected = $event" />
+          <template v-else>
+            <pre v-if="hasText">{{ page.content }}</pre>
+            <p v-else class="dv__muted">Aucun texte extrait de cette page.</p>
+          </template>
         </section>
       </div>
     </template>
@@ -124,9 +159,34 @@ const actions = computed(() => [
   padding: 0.5rem;
 }
 
-.dv__image img {
-  display: block;
-  width: 100%;
+.dv__image {
+  text-align: center;
+}
+
+.dv__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+.dv__tabs {
+  display: inline-flex;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border-default-grey);
+  border-radius: 999px;
+}
+
+.dv__tabs button {
+  padding: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
+  border-radius: 999px;
+}
+
+.dv__tabs button[aria-pressed="true"] {
+  color: var(--text-inverted-blue-france);
+  background: var(--background-action-high-blue-france);
 }
 
 .dv__text pre {
