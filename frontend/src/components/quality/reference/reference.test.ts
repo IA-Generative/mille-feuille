@@ -67,4 +67,17 @@ describe("jeu de référence", () => {
     await view.find("#reference-error-type").setValue("missed");
     expect(view.findAll(".re__item")).toHaveLength(2);
   });
+
+  it("explique en phrases une version seule, puis la comparaison", async () => {
+    const view = open();
+    expect(view.find(".rx").text()).toContain("Sur 73 résultats attendus, la version v4 en trouve 61 et en manque 12.");
+    expect(view.find(".rx").text()).toContain("type de bail : aucune page relue depuis son ajout.");
+    await view.find("#reference-compare").setValue("v3");
+    const text = view.find(".rx").text();
+    expect(text).toContain("v4 fait mieux que v3 dans l'ensemble, mais pas partout");
+    expect(text).toContain("date de prise d'effet : 81 % → 77 % (1 manqué de plus).");
+    expect(text).toContain("loyer mensuel : 71 % → 86 % (3 manqués de moins, 2 en trop de moins). Sa définition a aussi changé.");
+    expect(text).toContain("1 résolue, 1 nouvelle");
+    expect(text).toContain("ancienne référence : retirée dans v4.");
+  });
 });
