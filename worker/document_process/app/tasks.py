@@ -12,6 +12,7 @@ indexation dans la recherche du dossier.
 
 import hashlib
 import logging
+import time
 
 from liteparse.types import AnnotationRect, ParsedPage, TextItem, WordBox
 
@@ -122,11 +123,20 @@ def extract_document_text(self, document_id: str) -> None:
             file_hash = hashlib.sha256(data).hexdigest()
             api_client.set_file_hash(client, document_id, file_hash=file_hash)
 
+            started = time.monotonic()
             result = parse_file(data)
+            api_client.journal(
+                client,
+                document_id,
+                f"Fichier lu : {len(data) // 1024} Ko, {len(result.pages)} page(s) "
+                f"en {time.monotonic() - started:.1f} s. Moteur d'OCR : {settings.OCR_ENGINE}",
+            )
+            started = time.monotonic()
             # Les pages scannées sont lues par les pods d'OCR si OCR_ENGINE=layout ; sinon c'est le résultat inchangé.
             result = read_scanned_pages(
                 document_id, data, result, caption_model=_caption_model(client, document.get("dossier_id"))
             )
+            api_client.journal(client, document_id, f"Pages scannées traitées en {time.monotonic() - started:.1f} s")
             screenshots_by_page = {screenshot.page_num: screenshot for screenshot in result.screenshots}
 
             for page in result.pages:
@@ -158,6 +168,13 @@ def extract_document_text(self, document_id: str) -> None:
                     api_client.replace_text_boxes(client, created_page["id"], text_boxes)
 
                 logger.info("Page %d: %d bbox(es), %d ligne(s) de texte", page.page_num, bbox_count, len(text_boxes))
+                api_client.journal(
+                    client,
+                    document_id,
+                    f"Page {page.page_num} : {len(page.text)} caractère(s), {len(text_boxes)} ligne(s)"
+                    + ("" if screenshot_key else ", sans capture"),
+                    "info" if page.text.strip() else "warning",
+                )
 
             logger.info("Extracted %d page(s) for document %s", len(result.pages), document_id)
         except Exception as error:
