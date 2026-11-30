@@ -1,0 +1,60 @@
+<script setup lang="ts">
+/** Jeu de référence (#743) : ce que le modèle trouve et manque sur des pages relues en entier. Sur données fictives. */
+import { ref } from "vue";
+
+import ComparisonRules from "@/components/quality/reference/ComparisonRules.vue";
+import ReferenceErrors from "@/components/quality/reference/ReferenceErrors.vue";
+import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue";
+import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
+import { useReferenceSet } from "@/composables/useReferenceSet";
+
+const { versions, available, configurations, selected, compared, measure, comparison, freeze } = useReferenceSet();
+const announce = ref("");
+
+function onFreeze() {
+  freeze();
+  announce.value = `Version ${selected.value} figée (aperçu : rien n'est enregistré).`;
+}
+</script>
+
+<template>
+  <section class="reference">
+    <p class="reference__preview" role="note">
+      <strong>Aperçu</strong> : ces chiffres sont inventés et rien n'est enregistré.
+    </p>
+    <ReferenceVersions v-model="selected" :versions="versions" :available="available" @freeze="onFreeze" />
+    <p class="fr-sr-only" aria-live="polite">{{ announce }}</p>
+
+    <div class="reference__compare">
+      <label class="fr-label" for="reference-compare">Comparer avec</label>
+      <select id="reference-compare" v-model="compared" class="fr-select">
+        <option value="">Rien</option>
+        <option v-for="c in configurations.filter((c) => c.id !== 'current')" :key="c.id" :value="c.id">{{ c.label }}</option>
+      </select>
+    </div>
+
+    <ReferenceScores :rows="measure.scores" :previous="comparison?.scores" />
+    <ReferenceErrors :errors="measure.errors" />
+    <ComparisonRules />
+  </section>
+</template>
+
+<style scoped>
+.reference {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.reference__preview {
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border: 1px dashed var(--border-plain-grey);
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.reference__compare {
+  max-width: 22rem;
+}
+</style>

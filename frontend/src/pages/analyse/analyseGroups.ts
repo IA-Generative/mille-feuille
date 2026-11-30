@@ -67,7 +67,10 @@ export const ANALYSE_GROUPS: AnalyseGroup[] = [
     title: "Qualité",
     icon: "ri-line-chart-line",
     outsideGuide: true,
-    sections: [{ title: "Qualité", hint: "Où l'analyse se trompe-t-elle ?", routeName: "analyse-quality" }],
+    sections: [
+      { title: "Relectures", hint: "Où l'analyse se trompe-t-elle ?", routeName: "analyse-quality" },
+      { title: "Jeu de référence", hint: "Que trouve et que manque le modèle ?", routeName: "analyse-reference" },
+    ],
   },
   {
     id: "plus",
