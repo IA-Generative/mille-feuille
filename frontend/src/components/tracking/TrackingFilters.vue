@@ -110,6 +110,7 @@ const rangeOf = (id: string) => {
         <option value="">Tous</option>
         <option value="restricted">Restreints</option>
         <option value="analyse">Selon l'analyse</option>
+        <option value="personal">Personnels</option>
       </select>
     </div>
 

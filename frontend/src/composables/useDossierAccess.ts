@@ -28,7 +28,7 @@ function mapImpact(api: any): AccessImpact {
 const body = (next: DossierAccess) => ({ visibility: next.visibility, group_paths: next.groups });
 
 export function useDossierAccess() {
-  const { profile, isAdmin } = useAuth();
+  const { profile, isAdmin, refreshGroups } = useAuth();
 
   /** Les groupes de la personne connectée : les seuls qu'elle peut associer à un dossier. */
   const myGroups = computed(() => profile.value?.groups ?? []);
@@ -61,5 +61,5 @@ export function useDossierAccess() {
     return { updated: data.updated, unchanged: data.unchanged, unassigned: data.unassigned };
   }
 
-  return { isAdmin, myGroups, fetchAccess, previewAccess, saveAccess, saveAccessInBulk };
+  return { isAdmin, myGroups, refreshGroups, fetchAccess, previewAccess, saveAccess, saveAccessInBulk };
 }

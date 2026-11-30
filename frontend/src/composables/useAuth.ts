@@ -54,6 +54,16 @@ export function useAuth() {
     }
   };
 
+  /** Relit ses groupes, qui ont pu changer depuis l'ouverture de l'application ; en cas d'échec, rien ne bouge. */
+  const refreshGroups = async () => {
+    try {
+      const raw = await apiFetch<{ groups?: string[] }>("/api/auth/me");
+      if (profile.value) profile.value = { ...profile.value, groups: raw.groups ?? [] };
+    } catch {
+      // Les groupes déjà connus restent proposés : le serveur vérifie de toute façon.
+    }
+  };
+
   const login = () => {
     // Redirige le navigateur vers le backend, qui le redirige à son tour
     // vers Keycloak. On lit le paramètre `redirect` de l'URL (posé par le
@@ -83,6 +93,7 @@ export function useAuth() {
     profile: computed(() => profile.value),
     loading: computed(() => loading.value),
     fetchProfile,
+    refreshGroups,
     login,
     logout,
   };

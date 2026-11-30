@@ -1,6 +1,7 @@
 import { computed, reactive, ref } from "vue";
 
 import { API_BASE_URL, apiFetch } from "@/utils/api";
+import type { DossierAccess } from "@/types/access";
 import type { DocumentSource } from "@/types/documentSource";
 import type {
   AnalyseSuggestion,
@@ -166,15 +167,15 @@ export function useDossiers() {
   };
 
   /**
-   * Crée un dossier. `access` (#177) : « restreint » (par défaut côté serveur) avec au moins un des groupes de la
-   * personne, ou « selon l'analyse » ; sans lui, le serveur restreint le dossier à tous les groupes de la personne.
+   * Crée un dossier. `access` (#177) : « personnel », « restreint » avec au moins un des groupes de la personne, ou
+   * « selon l'analyse » ; sans lui, le serveur restreint le dossier à tous les groupes de la personne.
    */
-  const create = async (name: string, analyseId?: string, access?: { restricted: boolean; groups: string[] }) => {
+  const create = async (name: string, analyseId?: string, access?: DossierAccess) => {
     const body: Record<string, unknown> = { name };
     if (analyseId) body.analyse_id = analyseId;
     if (access) {
-      body.visibility = access.restricted ? "restricted" : "analyse";
-      if (access.restricted) body.group_paths = access.groups;
+      body.visibility = access.visibility;
+      if (access.visibility === "restricted") body.group_paths = access.groups;
     }
     const data = await apiFetch<any>("/api/dossiers", {
       method: "POST",

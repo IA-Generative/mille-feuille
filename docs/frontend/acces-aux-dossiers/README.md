@@ -10,12 +10,13 @@ Avoir accès à une **analyse** ne doit pas donner accès à **tous ses dossiers
 
 | Règle | Effet |
 | --- | --- |
-| **Restreint par défaut** | Un nouveau dossier n'est vu que des membres des groupes choisis et des administrateurs. |
+| **Personnel par défaut** | Dans l'interface, un nouveau dossier n'est vu que de son créateur et des administrateurs, sans groupe. Par l'API, une création sans `visibility` reste restreinte à tous les groupes de la personne. |
+| **Restreint** | Le dossier n'est vu que des membres des groupes choisis et des administrateurs. |
 | **Selon l'analyse** | Comportement actuel, conservé pour les dossiers existants : tout utilisateur ayant accès à l'analyse le voit. |
 | **Mes groupes seulement** | On n'associe à un dossier que **ses propres groupes**, y compris un administrateur. |
 | **Pas d'héritage** | Un groupe n'ouvre pas l'accès à ses sous-groupes ni à son groupe parent (le chemin exact est comparé). |
-| **Les administrateurs** | Ils voient tout et sont **seuls à modifier** l'accès d'un dossier existant ; leur accès hors de leurs groupes sera tracé. |
-| **Le créateur** | Il n'a **aucun droit propre** : son accès passe par ses groupes. Un dossier restreint a donc **au moins un groupe**. |
+| **Les administrateurs** | Ils voient tout et **modifient** l'accès d'un dossier existant (avec le créateur d'un dossier personnel) ; leur accès hors de leurs groupes sera tracé. |
+| **Le créateur** | Hors dossier personnel, il n'a **aucun droit propre** : son accès passe par ses groupes. Un dossier restreint a donc **au moins un groupe**. Tant que son dossier est personnel, il peut l'ouvrir à ses groupes ; ensuite, seuls les administrateurs changent l'accès. Ses permissions sur un dossier personnel sont celles que ses rôles lui donnent déjà. |
 | **Affectation** | On n'affecte qu'une personne qui a accès au dossier ; si elle le perd, l'affectation est annulée. |
 | **Dossiers existants** | Ils restent « Selon l'analyse », visibles comme avant, sans limite de temps ([#180](https://github.com/IA-Generative/mille-feuille/issues/180)). |
 
@@ -23,19 +24,19 @@ Avoir accès à une **analyse** ne doit pas donner accès à **tous ses dossiers
 
 ![Pastille « Restreint » dans la liste des dossiers](01-pastille-restreint.png)
 
-La pastille **« Restreint »** (icône cadenas **et** libellé) figure à côté du nom du dossier dans la liste des dossiers, dans l'en-tête du dossier et dans le tableau de suivi. Rien n'est affiché pour un dossier « Selon l'analyse ».
+La pastille **« Restreint »** (icône cadenas **et** libellé) figure à côté du nom du dossier dans la liste des dossiers, dans l'en-tête du dossier et dans le tableau de suivi. Un dossier personnel porte la pastille **« Personnel »**. Rien n'est affiché pour un dossier « Selon l'analyse ».
 
 ## À la création
 
 ![Création d'un dossier restreint](02-creation-d-un-dossier-restreint.png)
 
-Dans « Créer un dossier », l'interrupteur **« Dossier restreint »** est activé par défaut. On coche parmi **ses** groupes (ceux de sa connexion) ceux qui auront accès ; **au moins un** est obligatoire (le bouton « Créer » reste inactif et un message l'explique, le serveur le refuse aussi). Si l'on n'a qu'un seul groupe, il est présélectionné ; sans aucun groupe, l'interface invite à en demander un à un administrateur. Désactiver l'interrupteur crée un dossier « Selon l'analyse ».
+Dans « Créer un dossier », on choisit qui peut le voir : **« Moi uniquement »** (par défaut), **« Des groupes »** ou **« Selon l'analyse »**. Avec « Des groupes », on coche parmi **ses** groupes ceux qui auront accès ; **au moins un** est obligatoire (le bouton « Créer » reste inactif, le serveur le refuse aussi). Si l'on n'a qu'un seul groupe, il est présélectionné ; la liste est relue à l'ouverture de la fenêtre. La capture ci-dessus date de l'ancien interrupteur « Dossier restreint ».
 
 ## La fenêtre « Accès au dossier »
 
 ![Accès au dossier](03-acces-au-dossier.png)
 
-Le **cadenas** de l'en-tête d'un dossier l'ouvre. Elle est chargée depuis le serveur et donne la **visibilité** (« Restreint » ou « Selon l'analyse », chacune avec son explication) et les **groupes ayant accès**. Un groupe associé dont on n'est pas membre reste affiché (« vous n'en êtes pas membre ») et peut être retiré par un administrateur. En bas, la liste des **groupes associés** indique depuis quand ; les changements d'accès eux-mêmes sont dans l'[historique du dossier](../historique-du-dossier/README.md) (« Accès modifié »).
+Le **cadenas** de l'en-tête d'un dossier l'ouvre. Elle est chargée depuis le serveur et donne la **visibilité** (« Personnel », « Restreint » ou « Selon l'analyse », chacune avec son explication) et les **groupes ayant accès**. Un groupe associé dont on n'est pas membre reste affiché (« vous n'en êtes pas membre ») et peut être retiré par un administrateur. En bas, la liste des **groupes associés** indique depuis quand ; les changements d'accès eux-mêmes sont dans l'[historique du dossier](../historique-du-dossier/README.md) (« Accès modifié »).
 
 ### Perdre l'accès : la confirmation
 
@@ -55,7 +56,7 @@ Les personnes qui ont accès au dossier voient ses règles, mais **ne peuvent ri
 
 ![Filtre « Accès » du suivi](05-suivi-dossiers-restreints.png)
 
-- Le filtre **Accès** (restreints, selon l'analyse) et la pastille permettent de repérer les dossiers restreints.
+- Le filtre **Accès** (restreints, selon l'analyse, personnels) et la pastille permettent de repérer les dossiers restreints.
 - Un dossier **inaccessible** n'apparaît ni dans le tableau, ni dans les compteurs, ni dans l'export ; seul un administrateur le voit.
 - L'**affectation** d'une personne qui n'a pas accès au dossier est refusée par le serveur (« Cette personne n'a pas accès à ce dossier »), unitaire ou en lot (tout ou rien).
 
