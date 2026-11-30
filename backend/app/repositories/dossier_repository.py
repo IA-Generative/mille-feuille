@@ -77,13 +77,16 @@ from app.services.user_task_service import add_step_tasks, finish_step_task, sto
 logger = logging.getLogger(__name__)
 
 
-def _validations_load(parent, *, chained: bool = False):
-    """Chargement de l'historique de validation d'une prédiction (issue #120) :
-    ses éléments d'analyse, leurs versions et la zone corrigée de chacune.
-    ``parent`` est le chargement de la prédiction ; avec ``chained``, il porte
-    déjà le chargement de ses éléments d'analyse."""
-    elements = parent if chained else parent.selectinload(DocumentPrediction.analysis_elements)
-    return elements.selectinload(AnalysisElement.versions).selectinload(AnalysisElementVersion.bounding_box)
+def _validations_load(parent=None):
+    """Chargements de l'historique de validation d'une prédiction (issue #120) : les éléments d'analyse qui la portent
+    (celui d'origine et ses copies de relance), leurs versions et la zone corrigée de chacune. ``parent`` est le
+    chargement de la prédiction ; absent quand la requête porte sur les prédictions elles-mêmes."""
+    return tuple(
+        (parent.selectinload(relation) if parent is not None else selectinload(relation))
+        .selectinload(AnalysisElement.versions)
+        .selectinload(AnalysisElementVersion.bounding_box)
+        for relation in (DocumentPrediction.analysis_elements, DocumentPrediction.version_elements)
+    )
 
 
 if TYPE_CHECKING:
@@ -105,7 +108,7 @@ class DossierRepository:
                 selectinload(Dossier.execution_steps).selectinload(ExecutionStep.logs),
                 pages_load.selectinload(DocumentPage.bounding_boxes),
                 predictions_load.selectinload(DocumentPrediction.bounding_boxes),
-                _validations_load(predictions_load),
+                *_validations_load(predictions_load),
                 # Résumés du dossier + résumés de chaque document (issue #52).
                 selectinload(Dossier.summaries),
                 selectinload(Dossier.documents).selectinload(DossierDocument.summaries),
@@ -849,7 +852,7 @@ class DossierRepository:
         return (
             pages_load.selectinload(DocumentPage.bounding_boxes),
             predictions_load.selectinload(DocumentPrediction.bounding_boxes),
-            _validations_load(predictions_load),
+            *_validations_load(predictions_load),
             selectinload(DossierDocument.summaries),
         )
 
@@ -907,7 +910,7 @@ class DossierRepository:
         return (
             selectinload(DocumentPage.bounding_boxes),
             predictions_load.selectinload(DocumentPrediction.bounding_boxes),
-            _validations_load(predictions_load),
+            *_validations_load(predictions_load),
         )
 
     async def get_page(self, document_id: uuid.UUID, page_id: uuid.UUID) -> DocumentPage | None:
@@ -1017,7 +1020,7 @@ class DossierRepository:
         return (
             selectinload(DocumentPrediction.pages),
             selectinload(DocumentPrediction.bounding_boxes),
-            _validations_load(selectinload(DocumentPrediction.analysis_elements), chained=True),
+            *_validations_load(),
         )
 
     async def get_prediction(self, page_id: uuid.UUID, prediction_id: uuid.UUID) -> DocumentPrediction | None:

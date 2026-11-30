@@ -1090,3 +1090,61 @@ def test_a_relaunch_hides_the_results_it_did_not_keep(client: TestClient) -> Non
     assert shown() == ["Durand"]
     assert run("b" * 64, None)["reused"] is True  # reprise : la valeur reste
     assert shown() == ["Durand"]
+
+
+def test_validating_a_reused_result_changes_the_current_analysis(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse validation reprise")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier validation", "analyse_id": analyse_id}).json()
+    uploaded = client.post(
+        f"/api/dossiers/{dossier['id']}/documents", files=[("files", ("cni.pdf", b"x", "application/pdf"))]
+    ).json()
+    document_id = uploaded["documents"][0]["id"]
+    page = client.post(
+        f"/api/internal/documents/{document_id}/pages",
+        json={"page_number": 1, "content": "Dupont"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    base = f"/api/dossiers/{dossier['id']}"
+
+    def run() -> dict:
+        client.post(f"{base}/launch")
+        unit = client.post(
+            f"/api/internal/dossiers/{dossier['id']}/analysis-units",
+            json={"kind": "extraction", "description": {}, "input_fingerprint": "c" * 64},
+            headers=INTERNAL_HEADERS,
+        ).json()
+        if not unit["reused"]:
+            client.post(
+                f"/api/internal/pages/{page['id']}/predictions",
+                json={"kind": "entity", "name": "nom", "value": "Dupont", "unit_id": unit["id"]},
+                headers=INTERNAL_HEADERS,
+            )
+        client.post(
+            f"/api/internal/analysis-units/{unit['id']}/complete", json={"status": "terminé"}, headers=INTERNAL_HEADERS
+        )
+        client.post(f"{base}/stop")
+        return unit
+
+    def values(analysis_id: str) -> list[str]:
+        analysis = client.get(f"{base}/analyses-dossier/{analysis_id}").json()
+        return [e["retained_version"]["value"]["value"] for e in analysis["elements"]]
+
+    def shown_prediction() -> dict:
+        [document] = client.get(base).json()["documents"]
+        [prediction] = document["pages"][0]["predictions"]
+        return prediction
+
+    run()
+    assert run()["reused"] is True
+    latest, first = [a["id"] for a in client.get(f"{base}/analyses-dossier").json()]
+    prediction = shown_prediction()
+
+    validation = client.put(
+        f"{base}/documents/{document_id}/pages/{page['id']}/predictions/{prediction['id']}/validations",
+        json={"status": "corrigé", "corrected_value": "Dupond"},
+    )
+
+    assert validation.status_code == 200 and validation.json()["corrected_value"] == "Dupond"
+    assert values(latest) == ["Dupond"]
+    assert values(first) == ["Dupont"]  # l'analyse précédente n'est pas réécrite
+    assert [v["corrected_value"] for v in shown_prediction()["validations"]] == ["Dupond"]
