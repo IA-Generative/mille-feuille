@@ -235,7 +235,7 @@ const actions = computed(() => [
 <template>
   <AppModal :opened="true" :title="document.name" icon="ri-file-text-line" size="xl" :actions="actions" @close="emit('close')">
     <p v-if="!page" class="dv__muted">Aucune page extraite pour ce document.</p>
-    <div v-else @keydown="onKey">
+    <div v-else class="dv" @keydown="onKey">
       <nav class="dv__nav" aria-label="Pages du document">
         <DsfrButton label="Précédente" size="sm" tertiary :disabled="index === 0" @click="index -= 1" />
         <label class="dv__select">
@@ -353,6 +353,59 @@ const actions = computed(() => [
   </AppModal>
 </template>
 
+<style>
+/* La liseuse occupe tout l'écran. La fenêtre est rendue hors du composant : on la vise par ce qu'elle contient. */
+/* Le DSFR garde 10 % de marge au-dessus et en dessous de chaque fenêtre. */
+.fr-modal:has(.dv)::before,
+.fr-modal:has(.dv)::after {
+  content: none;
+}
+
+.fr-modal:has(.dv) > .fr-container {
+  max-width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+}
+
+.fr-modal:has(.dv) .fr-grid-row > [class*="fr-col"] {
+  flex: 0 0 100%;
+  max-width: 100%;
+  width: 100%;
+}
+
+.fr-modal:has(.dv) .fr-modal__body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+}
+
+.fr-modal:has(.dv) .fr-modal__content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* La fenêtre enveloppe le contenu dans un bloc sans classe : il transmet la hauteur. */
+.fr-modal:has(.dv) .fr-modal__content > div:has(> .dv),
+.fr-modal:has(.dv) .dv {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Le titre n'a pas besoin de la place d'un titre de page. */
+.fr-modal:has(.dv) .fr-modal__title {
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
+}
+</style>
+
 <style scoped>
 .dv__nav {
   display: flex;
@@ -381,14 +434,17 @@ const actions = computed(() => [
 
 .dv__body {
   display: grid;
+  flex: 1;
+  min-height: 16rem;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
   gap: 1rem;
 }
 
 .dv__image,
 .dv__text {
-  /* La fenêtre doit tenir avec son titre, la navigation et ses boutons : les colonnes défilent, pas elle. */
-  max-height: max(12rem, calc(100vh - 38rem));
+  /* Les colonnes prennent la hauteur restante et défilent, pas la fenêtre. */
+  min-height: 0;
   margin: 0;
   overflow: auto;
   border: 1px solid var(--border-default-grey);
