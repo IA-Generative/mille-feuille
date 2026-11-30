@@ -2,8 +2,10 @@
 /** Jeu de référence (#743) : ce que le modèle trouve et manque sur des pages relues en entier. Sur données fictives. */
 import { computed, ref } from "vue";
 
+import "@/components/quality/reference/reference.css";
 import { compareErrors } from "@/components/quality/reference/compare";
 import ComparisonRules from "@/components/quality/reference/ComparisonRules.vue";
+import ReferenceCompareSwitch from "@/components/quality/reference/ReferenceCompareSwitch.vue";
 import ReferenceComparison from "@/components/quality/reference/ReferenceComparison.vue";
 import { explainComparison, explainMeasure } from "@/components/quality/reference/explain";
 import ReferenceErrors from "@/components/quality/reference/ReferenceErrors.vue";
@@ -34,16 +36,7 @@ function onFreeze() {
     </p>
     <ReferenceVersions v-model="selected" :versions="versions" :available="available" @freeze="onFreeze" />
     <p class="fr-sr-only" aria-live="polite">{{ announce }}</p>
-
-    <div class="reference__compare">
-      <label class="fr-label" for="reference-compare">
-        Chiffres de la version {{ measure.analyseVersion }} de l'analyse. Comparer avec
-      </label>
-      <select id="reference-compare" v-model="compared" class="fr-select">
-        <option value="">Rien</option>
-        <option v-for="v in earlier" :key="v" :value="v">Version {{ v }}</option>
-      </select>
-    </div>
+    <ReferenceCompareSwitch v-model="compared" :current="measure.analyseVersion" :earlier="earlier" />
 
     <ReferenceExplanation :explanation="explanation" />
     <ReferenceComparison v-if="comparison" :before="comparison" :after="measure" />
@@ -61,14 +54,11 @@ function onFreeze() {
 }
 
 .reference__preview {
+  align-self: flex-start;
   margin: 0;
-  padding: 0.5rem 0.875rem;
-  border: 1px dashed var(--border-plain-grey);
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-}
-
-.reference__compare {
-  max-width: 22rem;
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  background: var(--background-contrast-info);
+  font-size: 0.8125rem;
 }
 </style>

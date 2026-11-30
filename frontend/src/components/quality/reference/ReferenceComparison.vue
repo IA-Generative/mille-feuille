@@ -47,59 +47,66 @@ const counts = (row: ComparedRow, key: "right" | "extra" | "missed") => {
 
 <template>
   <div class="rc">
+    <dl class="rc__stats rf-card">
+      <div v-for="stat in overall" :key="stat.label" class="rc__stat">
+        <dt class="rf-label">{{ stat.label }}</dt>
+        <dd class="rc__value">{{ percent(stat.after) }}</dd>
+        <dd class="rc__from">
+          <ReferenceDelta :points="stat.delta" />
+          <span class="rf-hint">{{ before.analyseVersion }} : {{ percent(stat.before) }}</span>
+        </dd>
+      </div>
+    </dl>
+    <p class="rf-hint">
+      Ensemble calculé sur les {{ common.count }} classes et entités mesurées dans les deux versions.
+    </p>
+
     <div class="rc__changes">
-      <p class="rc__title">Entre {{ before.analyseVersion }} et {{ after.analyseVersion }}, dans l'analyse</p>
-      <p v-if="!changes.length" class="rc__hint">Mêmes classes et mêmes entités.</p>
+      <span class="rf-label">Dans l'analyse, de {{ before.analyseVersion }} à {{ after.analyseVersion }}</span>
+      <p v-if="!changes.length" class="rf-hint">Mêmes classes et mêmes entités.</p>
       <ul v-else>
         <li v-for="change in changes" :key="change">{{ change }}</li>
       </ul>
     </div>
 
-    <div class="rc__stats">
-      <div v-for="stat in overall" :key="stat.label" class="rc__stat">
-        <span class="rc__hint">{{ stat.label }}</span>
-        <span class="rc__value">{{ percent(stat.before) }} → <strong>{{ percent(stat.after) }}</strong></span>
-        <ReferenceDelta :points="stat.delta" />
+    <div class="rf-card">
+      <label class="rc__only">
+        Seulement les différences
+        <input v-model="onlyDifferences" type="checkbox" role="switch" class="rc__switch" />
+      </label>
+      <div class="rf-scroll">
+        <table class="rf-table">
+          <caption class="fr-sr-only">Différences par classe et par entité</caption>
+          <thead>
+            <tr>
+              <th scope="col">Classe ou entité</th>
+              <th scope="col">F1 {{ before.analyseVersion }}</th>
+              <th scope="col">F1 {{ after.analyseVersion }}</th>
+              <th scope="col">Écart</th>
+              <th scope="col">Justes</th>
+              <th scope="col">En trop</th>
+              <th scope="col">Manqués</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in shown" :key="row.id" :class="{ 'rc__row--same': !differs(row) }">
+              <th scope="row">
+                {{ row.name }}
+                <span class="rf-kind">
+                  {{ row.kind === "classification" ? "classe" : "entité" }}
+                  <span v-if="row.change !== 'same'" class="rc__tag">{{ CHANGES[row.change] }}</span>
+                </span>
+              </th>
+              <td>{{ value(row, "before") }}</td>
+              <td><strong>{{ value(row, "after") }}</strong></td>
+              <td><ReferenceDelta :points="row.delta" /></td>
+              <td v-for="key in ['right', 'extra', 'missed'] as const" :key="key" :class="{ rc__changed: counts(row, key).changed }">
+                {{ counts(row, key).text }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </div>
-    <p class="rc__hint">
-      Ensemble calculé sur les {{ common.count }} classes et entités mesurées dans les deux versions.
-    </p>
-
-    <label class="rc__only">
-      <input v-model="onlyDifferences" type="checkbox" />
-      Seulement les différences
-    </label>
-    <div class="fr-table fr-table--sm fr-mb-0">
-      <table>
-        <caption class="fr-sr-only">Différences par classe et par entité</caption>
-        <thead>
-          <tr>
-            <th scope="col">Classe ou entité</th>
-            <th scope="col">F1 {{ before.analyseVersion }}</th>
-            <th scope="col">F1 {{ after.analyseVersion }}</th>
-            <th scope="col">Écart</th>
-            <th scope="col">Justes</th>
-            <th scope="col">En trop</th>
-            <th scope="col">Manqués</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in shown" :key="row.id" :class="{ 'rc__row--same': !differs(row) }">
-            <th scope="row">
-              {{ row.name }}
-              <span class="rc__kind">{{ row.kind === "classification" ? "classe" : "entité" }}</span>
-              <span v-if="row.change !== 'same'" class="rc__tag">{{ CHANGES[row.change] }}</span>
-            </th>
-            <td>{{ value(row, "before") }}</td>
-            <td>{{ value(row, "after") }}</td>
-            <td><ReferenceDelta :points="row.delta" /></td>
-            <td v-for="key in ['right', 'extra', 'missed'] as const" :key="key" :class="{ rc__changed: counts(row, key).changed }">
-              {{ counts(row, key).text }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
     </div>
   </div>
 </template>
@@ -108,72 +115,113 @@ const counts = (row: ComparedRow, key: "right" | "extra" | "missed") => {
 .rc {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-}
-
-.rc__changes {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border-default-grey);
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-}
-
-.rc__changes ul,
-.rc__changes p {
-  margin: 0;
-}
-
-.rc__title {
-  font-weight: 700;
+  gap: 1rem;
 }
 
 .rc__stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin: 0;
 }
 
 .rc__stat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border-default-grey);
-  border-radius: 0.75rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.rc__stat + .rc__stat {
+  border-left: 1px solid var(--rf-line);
+}
+
+.rc__stat dd {
+  margin: 0;
+  padding: 0;
 }
 
 .rc__value {
-  font-size: 1.25rem;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
 }
 
-.rc__hint {
-  margin: 0;
+.rc__from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rc__changes ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rc__changes li {
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--background-alt-grey);
   font-size: 0.8125rem;
-  color: var(--text-mention-grey);
 }
 
 .rc__only {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  font-size: 0.875rem;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.8125rem;
+  cursor: pointer;
 }
 
-.rc__kind {
-  display: block;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--text-mention-grey);
+/* Interrupteur : la position du rond dit l'état, la couleur ne fait que l'accompagner. */
+.rc__switch {
+  position: relative;
+  width: 2.25rem;
+  height: 1.375rem;
+  margin: 0;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--border-plain-grey);
+  cursor: pointer;
+}
+
+.rc__switch::after {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--background-default-grey);
+  transition: translate 0.15s;
+}
+
+.rc__switch:checked {
+  background: var(--background-action-high-blue-france);
+}
+
+.rc__switch:checked::after {
+  translate: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc__switch::after {
+    transition: none;
+  }
 }
 
 .rc__tag {
   display: inline-block;
+  margin-left: 0.375rem;
   padding: 0 0.5rem;
-  border: 1px solid var(--border-plain-grey);
   border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 400;
+  background: var(--background-contrast-grey);
+  color: var(--text-default-grey);
 }
 
 .rc__changed {
