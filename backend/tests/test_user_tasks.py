@@ -218,3 +218,36 @@ def test_internal_update_task_404(client: TestClient) -> None:
         headers={"X-App-Token": "dev-only-worker-token-not-for-prod"},
     )
     assert response.status_code == 404
+
+
+# ── Tâches d'un lancement de dossier ───────────────────────────────────────
+
+
+def test_launching_a_dossier_follows_each_step_as_a_task(client: TestClient) -> None:
+    token = {"X-App-Token": "dev-only-worker-token-not-for-prod"}
+    analyse = client.post("/api/analyses", json={"name": f"T {uuid.uuid4().hex[:6]}", "description": "T"}).json()
+    dossier = client.post("/api/dossiers", json={"name": "Suivi", "analyse_id": analyse["id"]}).json()
+    steps = client.post(f"/api/dossiers/{dossier['id']}/launch").json()["execution_steps"]
+
+    tasks = {t["id"]: t for t in client.get("/api/me/tasks").json()}
+    assert set(tasks) == {s["id"] for s in steps}
+    assert {t["status"] for t in tasks.values()} == {"running"}
+    assert {(t["target_id"], t["target_type"]) for t in tasks.values()} == {(dossier["id"], "dossier")}
+    assert all(t["label"].endswith("— Suivi") for t in tasks.values())
+
+    done, failed = steps[0]["id"], steps[1]["id"]
+    client.post(f"/api/internal/execution-steps/{done}/complete", json={"status": "terminé"}, headers=token)
+    assert client.get(f"/api/me/tasks/{done}").json()["status"] == "success"
+
+    client.post(
+        f"/api/internal/execution-steps/{failed}/complete",
+        json={"status": "échec", "output": "modèle injoignable"},
+        headers=token,
+    )
+    task = client.get(f"/api/me/tasks/{failed}").json()
+    assert (task["status"], task["error"]) == ("failure", "modèle injoignable")
+
+    client.post(f"/api/dossiers/{dossier['id']}/stop")
+    statuses = {t["id"]: t["status"] for t in client.get("/api/me/tasks").json()}
+    assert statuses[done] == "success"
+    assert "running" not in statuses.values()

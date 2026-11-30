@@ -64,12 +64,13 @@ from app.models.summary import (
 from app.repositories.analyse_repository import AnalyseRepository
 from app.repositories.document_source_repository import DocumentSourceRepository
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
-from app.repositories.dossier_event_repository import DossierEventRepository
+from app.repositories.dossier_event_repository import DossierEventRepository, actor_of
 from app.services.custom_fields import default_values
 from app.services.dossier_access import visible_clause
 from app.services.due_date import today_in_paris
 from app.services.group_names import group_labels
 from app.services.prediction_validation import record_validation
+from app.services.user_task_service import add_step_tasks, finish_step_task, stop_step_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -778,6 +779,7 @@ class DossierRepository:
         step.status = status
         step.output = output
         step.ended_at = datetime.now(UTC)
+        await finish_step_task(self.db, step)
         await self._complete_dossier_if_all_steps_done(step.dossier_id)
         await self.db.commit()
         # Pas de refresh(step) : réexpirerait `logs` (déjà chargée par
@@ -1082,6 +1084,11 @@ class DossierRepository:
             )
 
         dossier.execution_steps = steps
+        # Suivi des tâches de la personne qui lance (#62) ; un lancement sans personne n'en crée pas.
+        user_id, _ = actor_of(actor)
+        if user_id is not None:
+            await self.db.flush()  # donne leur identifiant aux étapes, que les tâches reprennent
+            add_step_tasks(self.db, user_id, dossier, steps)
         dossier.status = DossierStatus.EN_COURS
         dossier.analyse_version = self._analyse_repository.get_version_label(analyse)
         dossier.started_at = now
@@ -1115,6 +1122,7 @@ class DossierRepository:
         dossier.status = DossierStatus.ARRETE
         dossier.ended_at = datetime.now(UTC)
         self.events.add(dossier.id, DossierEventType.ANALYSIS_STOPPED, actor)
+        await stop_step_tasks(self.db, dossier.id)
         await self.db.commit()
         await self.db.refresh(dossier)
 
