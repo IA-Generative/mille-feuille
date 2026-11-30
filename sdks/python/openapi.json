@@ -13176,6 +13176,62 @@
     "title": "PageTextBoxOut",
     "type": "object"
    },
+   "PageVerificationIn": {
+    "properties": {
+     "verified": {
+      "title": "Verified",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "verified"
+    ],
+    "title": "PageVerificationIn",
+    "type": "object"
+   },
+   "PageVerificationOut": {
+    "description": "Une décision « vérifiée en entier » (ou son retrait) sur une page.",
+    "properties": {
+     "analyse_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Analyse Version"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "page_id": {
+      "format": "uuid",
+      "title": "Page Id",
+      "type": "string"
+     },
+     "user_id": {
+      "title": "User Id",
+      "type": "string"
+     },
+     "verified": {
+      "title": "Verified",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "page_id",
+     "verified",
+     "user_id",
+     "analyse_version",
+     "created_at"
+    ],
+    "title": "PageVerificationOut",
+    "type": "object"
+   },
    "Page_AgentConversationSummaryOut_": {
     "properties": {
      "items": {
@@ -33142,6 +33198,135 @@
     ]
    }
   },
+  "/api/dossiers/{dossier_id}/pages/{page_id}/verification": {
+   "get": {
+    "operationId": "get_page_verification_history_api_dossiers__dossier_id__pages__page_id__verification_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "page_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Page Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PageVerificationOut"
+         },
+         "title": "Response Get Page Verification History Api Dossiers  Dossier Id  Pages  Page Id  Verification Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Page Verification History",
+    "tags": [
+     "Dossiers"
+    ]
+   },
+   "put": {
+    "description": "Marque une page « vérifiée en entier », ou retire la mention (droit « valider »).",
+    "operationId": "set_page_verification_api_dossiers__dossier_id__pages__page_id__verification_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "page_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Page Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PageVerificationIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PageVerificationOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Set Page Verification",
+    "tags": [
+     "Dossiers"
+    ]
+   }
+  },
   "/api/dossiers/{dossier_id}/permissions": {
    "get": {
     "operationId": "dossier_permissions_api_dossiers__dossier_id__permissions_get",
@@ -34088,6 +34273,59 @@
      }
     ],
     "summary": "Regenerate Dossier Summary",
+    "tags": [
+     "Dossiers"
+    ]
+   }
+  },
+  "/api/dossiers/{dossier_id}/verified-pages": {
+   "get": {
+    "description": "Les pages du dossier vérifiées en entier.",
+    "operationId": "get_verified_pages_api_dossiers__dossier_id__verified_pages_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PageVerificationOut"
+         },
+         "title": "Response Get Verified Pages Api Dossiers  Dossier Id  Verified Pages Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Verified Pages",
     "tags": [
      "Dossiers"
     ]

@@ -6,6 +6,7 @@ import AddValueForm from "@/components/dossiers/viewer/AddValueForm.vue";
 import ExtractionPageViewer from "@/components/dossiers/extraction/ExtractionPageViewer.vue";
 import PageEntities from "@/components/dossiers/viewer/PageEntities.vue";
 import PageText from "@/components/dossiers/viewer/PageText.vue";
+import PageVerification from "@/components/dossiers/viewer/PageVerification.vue";
 import ExampleMatch from "@/components/dossiers/viewer/ExampleMatch.vue";
 import PageClassification from "@/components/dossiers/viewer/PageClassification.vue";
 import ResultActions, { type ValueType } from "@/components/dossiers/viewer/ResultActions.vue";
@@ -16,6 +17,7 @@ import { useDossiers } from "@/composables/useDossiers";
 import type { Selected } from "@/composables/textSegments";
 import { usePageClassifications } from "@/composables/usePageClassifications";
 import { usePermissions } from "@/composables/usePermissions";
+import { useVerifiedPages } from "@/composables/useVerifiedPages";
 import { useViewerValidation, type Decidable, type Rect, type ResultVersion } from "@/composables/useViewerValidation";
 import { entitiesOfPage, type PageEntity } from "@/composables/viewerEntities";
 import type { DossierDocument } from "@/types/dossier";
@@ -45,11 +47,14 @@ onMounted(() => {
   void loadAskedZones();
 });
 const pageLabels = computed(() => labels.value?.get(page.value?.pageNumber ?? 0) ?? []);
-const optionLabel = (p: { pageNumber: number; content: string }) => {
+const optionLabel = (p: { id: string; pageNumber: number; content: string }) => {
   const names = [...new Set((labels.value?.get(p.pageNumber) ?? []).map((l) => l.label))].join(", ");
-  return `Page ${p.pageNumber}${names ? ` — ${names}` : ""}${p.content.trim() ? "" : " (sans texte)"}`;
+  const done = verification.verified.value.has(p.id) ? "✓ " : "";
+  return `${done}Page ${p.pageNumber}${names ? ` — ${names}` : ""}${p.content.trim() ? "" : " (sans texte)"}`;
 };
 
+const verification = useVerifiedPages(props.dossierId);
+onMounted(verification.load);
 const entities = computed(() => (page.value ? entitiesOfPage(page.value, props.document.id, elements.value) : []));
 const zones = computed(() => entities.value.map((entity, i) => ({ label: String(i + 1), boxes: entity.boxes })));
 const showZones = ref(true);
@@ -261,6 +266,13 @@ const pending = computed(() =>
       .map((e) => ({ pageIndex, label: null as string | null, entity: e.id })),
   ]),
 );
+// --- Pages vérifiées en entier ---
+const pendingOnPage = (pageIndex: number) => pending.value.filter((item) => item.pageIndex === pageIndex).length;
+const markable = computed(() =>
+  analysis.value ? pages.value.filter((p, i) => !verification.verified.value.has(p.id) && !pendingOnPage(i)) : [],
+);
+const verifiedCount = computed(() => pages.value.filter((p) => verification.verified.value.has(p.id)).length);
+
 async function nextToReview() {
   const current = selectedLabelId.value ?? selectedId.value;
   const at = pending.value.findIndex((item) => (item.label ?? item.entity) === current);
@@ -325,6 +337,18 @@ const actions = computed(() => [
           <input v-model="showAsked" type="checkbox" /> Zones demandées
         </label>
       </nav>
+      <PageVerification
+        v-if="analysis && !readOnly"
+        :verified="verification.verified.value.has(page.id)"
+        :pending="pendingOnPage(index)"
+        :done="verifiedCount"
+        :total="pages.length"
+        :markable="markable.length > 1 ? markable.length : 0"
+        :busy="verification.busy.value"
+        @toggle="verification.set([page.id], $event)"
+        @all="verification.set(markable.map((p) => p.id), true)"
+      />
+      <p v-if="verification.error.value" class="dv__warning" role="alert">{{ verification.error.value }}</p>
       <p v-if="analysis?.frozen" class="dv__muted">Analyse figée : les résultats sont en lecture seule.</p>
       <p v-if="validation.error.value" class="dv__warning" role="alert">{{ validation.error.value }}</p>
       <PageClassification v-if="labels" :labels="pageLabels" :selected="selectedLabelId" @select="selectLabel" />
