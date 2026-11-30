@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.agent.chat.research import research
 from app.agent.tools import AgentTools, NotIndexedError, SearchHit
 
 pytestmark = pytest.mark.anyio
@@ -284,3 +285,59 @@ def test_the_documents_overview_says_which_text_is_missing() -> None:
         "- CNI.pdf : 1 page(s), texte disponible",
         "- Justificatif.pdf : 0 page(s), extraction du texte en cours",
     ]
+
+
+# --- Un numéro de page n'a de sens que dans son fichier (#727) ---
+
+
+def _two_files(second_name: str = "cni.pdf", first_name: str = "contrat.pdf") -> dict:
+    def document(document_id: str, name: str, count: int) -> dict:
+        pages = [
+            {"id": f"{document_id}-{n}", "page_number": n, "content": f"texte {document_id} {n}", "predictions": []}
+            for n in range(1, count + 1)
+        ]
+        return {"id": document_id, "name": name, "pages": pages}
+
+    return {"id": "d", "documents": [document("a", first_name, 3), document("b", second_name, 2)]}
+
+
+def test_every_page_of_every_file_can_be_read() -> None:
+    tools = AgentTools(_two_files())
+    assert "texte a 1" in tools.read_page(1, "contrat.pdf")
+    assert "texte b 1" in tools.read_page(1, "CNI.pdf")
+    assert "texte a 3" in tools.read_page(3)  # un seul fichier a une page 3
+
+
+def test_a_shared_page_number_is_never_picked_at_random() -> None:
+    tools = AgentTools(_two_files())
+    answer = tools.read_page(1)
+    assert "« contrat.pdf »" in answer and "« cni.pdf »" in answer and "texte" not in answer
+    assert tools.consulted_sources() == []
+
+
+def test_an_unknown_file_lists_the_known_ones() -> None:
+    answer = AgentTools(_two_files()).read_page(1, "bail.pdf")
+    assert "introuvable" in answer and "contrat.pdf, cni.pdf" in answer
+
+
+def test_two_files_of_the_same_name_stay_apart() -> None:
+    tools = AgentTools(_two_files(second_name="scan.pdf", first_name="scan.pdf"))
+    assert tools.documents_with_page(1) == ["scan.pdf", "scan.pdf (2)"]
+    assert "texte b 1" in tools.read_page(1, "scan.pdf (2)")
+    # Le nom seul désigne les deux : on ne choisit pas.
+    assert "texte" not in tools.read_page(1, "scan.pdf")
+    assert "scan.pdf (2)" in tools.documents_overview()
+
+
+async def test_the_dispatched_tool_takes_the_file() -> None:
+    assert "texte a 2" in await AgentTools(_two_files()).dispatch_tool(
+        "read_page", {"page_number": 2, "document": "contrat.pdf"}
+    )
+
+
+async def test_a_page_named_without_its_file_is_read_in_each_file_that_has_it() -> None:
+    evidence = await research(AgentTools(_two_files(), searcher=FakeSearcher([])), ["x"], [1, 2])
+
+    assert evidence.pages_read == 3
+    assert "texte a 1" in evidence.text and "texte b 1" in evidence.text and "texte a 2" in evidence.text
+    assert "Non lues faute de place : page 2 de « cni.pdf »" in evidence.text

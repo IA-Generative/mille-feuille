@@ -99,6 +99,17 @@ _TEXT_STATES = {
 _REJECTED = "rejeté"
 
 
+def _unique_names(documents: list[dict]) -> dict[str, str]:
+    """Le nom affiché de chaque fichier, par identifiant ; les homonymes prennent leur rang (« cni.pdf (2) »)."""
+    names: dict[str, str] = {}
+    seen: dict[str, int] = {}
+    for document in documents:
+        label = document_label(document)
+        seen[label] = seen.get(label, 0) + 1
+        names[document["id"]] = label if seen[label] == 1 else f"{label} ({seen[label]})"
+    return names
+
+
 def _retained(prediction: dict) -> str | None:
     """La valeur à retenir d'une prédiction : la dernière correction d'un instructeur, sinon celle du modèle ; None si
     elle a été rejetée."""
@@ -145,16 +156,18 @@ class AgentTools:
         # La recherche dans le dossier ; sans index, l'agent lit les pages avec read_page.
         self._searcher = searcher
         self._pages_by_id: dict[str, dict] = {}
-        self._pages_by_number: dict[int, dict] = {}
+        # Un numéro de page n'a de sens que dans son fichier : pages rangées par numéro, une par fichier qui l'a.
+        self._pages_by_number: dict[int, list[dict]] = {}
         self._documents_by_id: dict[str, dict] = {}
+        self._document_names = _unique_names(dossier.get("documents", []))
         for document in dossier.get("documents", []):
             self._documents_by_id[document["id"]] = document
             for page in document.get("pages", []):
-                page["_document_name"] = document_label(document)
+                page["_document_name"] = self._document_names[document["id"]]
                 page["_document_source"] = document.get("source")
                 page["_document_id"] = document.get("id")
                 self._pages_by_id[page["id"]] = page
-                self._pages_by_number[page["page_number"]] = page
+                self._pages_by_number.setdefault(page["page_number"], []).append(page)
         self._consulted_sources: list[ConsultedSource] = []
         self._assistant_question: str | None = None
         # Les appels du tour qui attend la personne (voir chat_graph) ; vide si le chat a répondu.
@@ -307,9 +320,8 @@ class AgentTools:
             ]
             number = self._record_source(page_id=page_id, excerpt=excerpt, char_ranges=ranges)
             label = f"[{number}] " if number else ""
-            lines.append(
-                f"{label}📄 Page {best.page_number} ({best.document_name}) [score: {best.score:.2f}]\n   {excerpt}\n"
-            )
+            name = self._pages_by_id.get(page_id, {}).get("_document_name") or best.document_name
+            lines.append(f"{label}📄 Page {best.page_number} ({name}) [score: {best.score:.2f}]\n   {excerpt}\n")
         return "\n".join(lines)
 
     async def search_documents(self, query: str) -> str:
@@ -324,11 +336,31 @@ class AgentTools:
             return "La recherche est momentanément indisponible. Utilise read_page pour lire les pages."
         return self.format_hits(hits)
 
-    def read_page(self, page_number: int) -> str:
-        """Lit le contenu complet d'une page spécifique par son numéro."""
-        page = self._pages_by_number.get(page_number)
-        if page is None:
+    def documents_with_page(self, page_number: int) -> list[str]:
+        """Les fichiers qui ont une page de ce numéro, sous le nom que `read_page` attend."""
+        return [page["_document_name"] for page in self._pages_by_number.get(page_number, [])]
+
+    def _is_called(self, document_id: str, wanted: str) -> bool:
+        """`wanted` désigne-t-il ce fichier ? Son nom affiché, ou son nom seul (sans la source ni le rang)."""
+        names = {self._document_names[document_id], str(self._documents_by_id[document_id].get("name", ""))}
+        return wanted.strip().casefold() in {name.casefold() for name in names}
+
+    def read_page(self, page_number: int, document: str | None = None) -> str:
+        """Lit le contenu complet d'une page d'un fichier. Sans `document`, seulement si un seul fichier a ce numéro :
+        on n'en choisit jamais un au hasard."""
+        candidates = self._pages_by_number.get(page_number, [])
+        if document and document.strip():
+            files = [i for i in self._documents_by_id if self._is_called(i, document)]
+            if not files:
+                known = ", ".join(self._document_names.values())
+                return f"Fichier « {document} » introuvable. Fichiers du dossier : {known}."
+            candidates = [page for page in candidates if page["_document_id"] in files]
+        if not candidates:
             return f"Page {page_number} introuvable."
+        if len(candidates) > 1:
+            names = ", ".join(f"« {page['_document_name']} »" for page in candidates)
+            return f"Plusieurs fichiers ont une page {page_number} : {names}. Rappelle read_page avec `document`."
+        page = candidates[0]
         doc_name = page.get("_document_name", "")
         content = page.get("content") or "(page vide)"
         # Enregistre la page lue comme source consultée, avec un extrait
@@ -398,10 +430,10 @@ class AgentTools:
     def documents_overview(self) -> str:
         """Les fichiers du dossier et l'état de leur texte, à connaître avant de dire qu'il n'y a rien."""
         lines = []
-        for document in self._documents_by_id.values():
+        for document_id, document in self._documents_by_id.items():
             state = _TEXT_STATES.get(document.get("text_extraction_status"), "")
             pages = len(document.get("pages", []))
-            lines.append(f"- {document_label(document)} : {pages} page(s){f', {state}' if state else ''}")
+            lines.append(f"- {self._document_names[document_id]} : {pages} page(s){f', {state}' if state else ''}")
         return "\n".join(lines) or "(aucun fichier dans ce dossier)"
 
     def analysis_definition(self) -> str:
@@ -461,7 +493,8 @@ class AgentTools:
                 "function": {
                     "name": "read_page",
                     "description": (
-                        "Lit le contenu complet d'une page par son numéro. "
+                        "Lit le contenu complet d'une page. Les numéros de page sont propres à chaque "
+                        "fichier : précise `document` dès que le dossier en a plusieurs. "
                         "Utilise cet outil après une recherche pour lire le "
                         "détail d'une page pertinente."
                     ),
@@ -470,8 +503,12 @@ class AgentTools:
                         "properties": {
                             "page_number": {
                                 "type": "integer",
-                                "description": "Numéro de la page à lire",
-                            }
+                                "description": "Numéro de la page à lire, dans son fichier",
+                            },
+                            "document": {
+                                "type": "string",
+                                "description": "Nom du fichier, tel qu'écrit dans la liste et les résultats de recherche",
+                            },
                         },
                         "required": ["page_number"],
                     },
@@ -624,7 +661,7 @@ class AgentTools:
         if name == "search_documents":
             return await self.search_documents(arguments.get("query", ""))
         if name == "read_page":
-            return self.read_page(arguments.get("page_number", 0))
+            return self.read_page(arguments.get("page_number", 0), arguments.get("document"))
         if name == "view_classifications":
             return self.view_classifications()
         if name == "view_entities":

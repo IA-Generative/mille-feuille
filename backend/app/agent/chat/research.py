@@ -6,6 +6,7 @@ import asyncio
 import logging
 from dataclasses import dataclass
 
+from app.agent.chat.planner import MAX_PAGES
 from app.agent.tools import AgentTools, NotIndexedError, SearchHit
 
 logger = logging.getLogger(__name__)
@@ -66,5 +67,11 @@ async def research(
     indisponible (dossier non indexé, index injoignable) pour que l'appelant se replie sur les outils."""
     hits = await search_all(tools, queries, speculative)
     parts = [tools.format_hits(hits)] if hits else []
-    parts.extend(tools.read_page(number) for number in pages)
-    return Evidence(text="\n\n".join(parts), hits=len(hits), pages_read=len(pages))
+    # « La page 3 » sans dire de quel fichier : celle de chaque fichier qui en a une, dans la limite prévue.
+    wanted = [(number, name) for number in pages for name in tools.documents_with_page(number) or [None]]
+    read = wanted[:MAX_PAGES]
+    parts.extend(tools.read_page(number, name) for number, name in read)
+    left_out = [f"page {number} de « {name} »" for number, name in wanted[MAX_PAGES:]]
+    if left_out:
+        parts.append(f"Non lues faute de place : {', '.join(left_out)}.")
+    return Evidence(text="\n\n".join(parts), hits=len(hits), pages_read=len(read))
