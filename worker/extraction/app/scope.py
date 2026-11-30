@@ -2,6 +2,8 @@
 
 Fonctions pures, sauf `scoped_dossier` qui lit le texte positionné des pages (API interne).
 
+- La portée dit où une valeur est **attendue**, pas le seul endroit où on la cherche : le reste du dossier est lu aussi
+  (`elsewhere_dossier`), et ce qu'on y trouve est signalé comme tel.
 - Une définition d'entité porte `label_ids` (aucun : tout le dossier ; plusieurs : les pages classées dans l'un d'eux)
   et `zones` (rectangles en fractions de la page : x0, y0, x1, y1 ; absentes : la page entière). Les définitions de
   **même portée** sont extraites ensemble.
@@ -104,6 +106,49 @@ def mask(content: str, ranges: list[tuple[int, int]]) -> str:
         for i in range(max(0, start), min(len(content), end)):
             keep[i] = 1
     return "".join(ch if keep[i] or ch == "\n" else " " for i, ch in enumerate(content))
+
+
+def mask_out(content: str, ranges: list[tuple[int, int]]) -> str:
+    """Le texte de la page où ce qui est **dans** `ranges` devient une espace : le complément de `mask`."""
+    drop = bytearray(len(content))
+    for start, end in ranges:
+        for i in range(max(0, start), min(len(content), end)):
+            drop[i] = 1
+    return "".join(" " if drop[i] and ch != "\n" else ch for i, ch in enumerate(content))
+
+
+def elsewhere_dossier(
+    client,
+    dossier: dict,
+    scope: Scope,
+    page_labels: dict[str, list[str]],
+    matches: dict[str, dict] | None = None,
+    locate: Locate | None = None,
+) -> tuple[dict, int]:
+    """Tout ce que `scoped_dossier` n'a pas lu : les pages hors des labels, et sur celles des labels le texte hors des
+    zones. Une page dont la zone ne peut pas s'appliquer (texte non positionné) est lue entière. Les deux vues ne se
+    recouvrent pas. Renvoie (dossier, pages à lire)."""
+    label_ids, zones_json = scope
+    rects = json.loads(zones_json)
+    kept = 0
+    documents = []
+    for document in dossier["documents"]:
+        pages = []
+        for page in document.get("pages", []):
+            wanted = not label_ids or bool(set(label_ids) & set(page_labels.get(page["id"], [])))
+            if wanted:
+                if not rects:
+                    continue
+                here = carried_zones(page, rects, (matches or {}).get(page["id"]), locate) or rects
+                ranges = kept_ranges(api_client.get_text_boxes(client, page["id"]), here)
+                if ranges is not None:
+                    page = {**page, "content": mask_out(page.get("content") or "", ranges)}
+            if not (page.get("content") or "").strip():
+                continue
+            pages.append(page)
+            kept += 1
+        documents.append({**document, "pages": pages})
+    return {**dossier, "documents": documents}, kept
 
 
 def scoped_dossier(

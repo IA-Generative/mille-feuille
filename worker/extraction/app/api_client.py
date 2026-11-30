@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from app import asked
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -99,6 +100,7 @@ def add_prediction(
     unit_id: str | None = None,
     passages: list[dict] | None = None,
 ) -> dict:
+    in_scope = asked.in_scope()
     body = {
         "kind": kind,
         "name": name,
@@ -115,6 +117,8 @@ def add_prediction(
     # backend en déduit l'élément d'analyse correspondant à la prédiction.
     if unit_id is not None:
         body["unit_id"] = unit_id
+    if in_scope is not None:
+        body["in_scope"] = in_scope
     response = client.post(f"/pages/{page_id}/predictions", json=body)
     response.raise_for_status()
     return response.json()

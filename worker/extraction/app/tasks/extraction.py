@@ -21,7 +21,7 @@ import logging
 import time
 from functools import partial
 
-from app import api_client, gliner, llm, scope, usage
+from app import api_client, asked, gliner, llm, scope, usage
 from app.celery_app import celery_app
 from app.config import settings
 from app.extraction_planner import group_definitions, new_entities, normalize_value, plan_lots, text_budget
@@ -509,35 +509,53 @@ def _extract_scoped(
     notes: list[str] = []
     for key, defs in scope.partition(entity_defs):
         names = ", ".join(d["name"] for d in defs)
-        if key == scope.UNSCOPED:
-            view = dossier
-        else:
+        # Une définition sans portée lit tout le dossier. Les autres le lisent en deux fois : là où la valeur est
+        # attendue, puis tout le reste, pour dire où elle a été trouvée.
+        passes: list[tuple[bool | None, dict]] = [(None, dossier)]
+        if key != scope.UNSCOPED:
             view, kept, unreadable = scope.scoped_dossier(client, dossier, key, page_labels, matches)
             if unreadable:
                 notes.append(f"{names} : {unreadable} page(s) sans texte positionné, zone non appliquée")
             if kept == 0:
-                notes.append(f"{names} : aucune page à lire dans ces labels")
+                notes.append(f"{names} : aucune page là où c'était demandé, cherché dans le reste du dossier")
+            other, _ = scope.elsewhere_dossier(client, dossier, key, page_labels, matches)
+            passes = [(True, view), (False, other)]
+        group_pages: set[str] = set()
+        elsewhere = 0
+        for in_scope, view in passes:
+            all_pages, page_id_by_number = _collect_pages(view)
+            if not all_pages:
                 continue
-        all_pages, page_id_by_number = _collect_pages(view)
-        if not all_pages:
-            continue
-        pages_read = max(pages_read, len(all_pages))
-        api_client.journal(client, step_id, f"{names} : lecture de {len(all_pages)} page(s)")
-        started = time.monotonic()
-        semantic = _extract_semantic(client, dossier_id, view, all_pages, page_id_by_number, defs, extraction_prompt)
-        llm_total += semantic
-        api_client.journal(
-            client, step_id, f"{names} : {semantic} entité(s) par le LLM en {time.monotonic() - started:.1f} s"
-        )
-        if settings.GLINER_ENABLED:
-            started = time.monotonic()
-            found, failed = _extract_with_gliner(client, dossier_id, view, defs, step_id)
-            gliner_total += found
-            api_client.journal(
-                client, step_id, f"{names} : {found} entité(s) par GLiNER en {time.monotonic() - started:.1f} s"
-            )
-            if failed:
-                notes.append(f"{names} : GLiNER en échec sur {failed} document(s)")
+            group_pages.update(page["id"] for page in all_pages)
+            where = {True: " (là où c'est demandé)", False: " (reste du dossier)", None: ""}[in_scope]
+            api_client.journal(client, step_id, f"{names}{where} : lecture de {len(all_pages)} page(s)")
+            with asked.searching(in_scope):
+                started = time.monotonic()
+                semantic = _extract_semantic(
+                    client, dossier_id, view, all_pages, page_id_by_number, defs, extraction_prompt
+                )
+                llm_total += semantic
+                elsewhere += semantic if in_scope is False else 0
+                api_client.journal(
+                    client,
+                    step_id,
+                    f"{names}{where} : {semantic} entité(s) par le LLM en {time.monotonic() - started:.1f} s",
+                )
+                if settings.GLINER_ENABLED:
+                    started = time.monotonic()
+                    found, failed = _extract_with_gliner(client, dossier_id, view, defs, step_id)
+                    gliner_total += found
+                    elsewhere += found if in_scope is False else 0
+                    api_client.journal(
+                        client,
+                        step_id,
+                        f"{names}{where} : {found} entité(s) par GLiNER en {time.monotonic() - started:.1f} s",
+                    )
+                    if failed:
+                        notes.append(f"{names} : GLiNER en échec sur {failed} document(s)")
+        pages_read = max(pages_read, len(group_pages))
+        if elsewhere:
+            notes.append(f"{names} : {elsewhere} valeur(s) trouvée(s) hors de l'endroit demandé")
     return llm_total, gliner_total, pages_read, notes
 
 
