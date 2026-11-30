@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import AnalyseReferenceTab from "@/pages/analyse/AnalyseReferenceTab.vue";
 
+import { usePageSize } from "@/composables/usePageSize";
 import type { DefinitionScore } from "@/types/referenceSet";
 
 import { commonTotals, compareRows } from "./compare";
@@ -73,4 +74,25 @@ describe("jeu de référence", () => {
     expect(text).toContain("1 résolue, 1 nouvelle");
     expect(text).toContain("ancienne référence : retirée dans v4.");
   });
+
+  it("pagine les tableaux et revient à la première page quand on filtre", async () => {
+    const size = usePageSize();
+    const before = size.value;
+    size.value = 5;
+    try {
+      const view = mount(AnalyseReferenceTab, { global: { stubs: { DsfrPagination: true } } });
+      expect(view.findAll("tbody tr")).toHaveLength(5);
+      expect(view.text()).toContain("1–5 sur 6");
+      await view.find('input[name="reference-compare"][value="v3"]').setValue();
+      expect(view.text()).toContain("1–5 sur 7");
+      view.findAllComponents({ name: "DsfrPagination" })[0].vm.$emit("update:currentPage", 1);
+      await view.vm.$nextTick();
+      expect(view.findAll("tbody tr")).toHaveLength(2);
+      await view.find(".rc__only input").setValue(true);
+      expect(view.text()).toContain("1–5 sur 6");
+    } finally {
+      size.value = before;
+    }
+  });
 });
+

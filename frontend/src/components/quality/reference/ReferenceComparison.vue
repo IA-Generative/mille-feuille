@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Deux versions côte à côte : ce qui a changé dans l'analyse, puis l'effet sur les résultats.
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
+import PaginationBar from "@/components/PaginationBar.vue";
 import { commonTotals, compareRows, differs, type ComparedRow } from "@/components/quality/reference/compare";
 import ReferenceDelta from "@/components/quality/reference/ReferenceDelta.vue";
 import { percent, scores } from "@/components/quality/reference/scores";
+import { useListView } from "@/composables/useListView";
 import type { Measure } from "@/types/referenceSet";
 
 const props = defineProps<{ before: Measure; after: Measure }>();
@@ -12,6 +14,10 @@ const props = defineProps<{ before: Measure; after: Measure }>();
 const rows = computed(() => compareRows(props.before.scores, props.after.scores));
 const onlyDifferences = ref(false);
 const shown = computed(() => (onlyDifferences.value ? rows.value.filter(differs) : rows.value));
+
+const { pageIndex, pageSize, paged } = useListView(shown, (row) => row.name);
+// Un autre filtre ou une autre comparaison repart de la première page.
+watch([onlyDifferences, () => props.before], () => (pageIndex.value = 0));
 
 const CHANGES = { added: "Ajoutée", removed: "Retirée", modified: "Définition modifiée" } as const;
 const changes = computed(() =>
@@ -89,7 +95,7 @@ const counts = (row: ComparedRow, key: "right" | "extra" | "missed") => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in shown" :key="row.id" :class="{ 'rc__row--same': !differs(row) }">
+            <tr v-for="row in paged" :key="row.id" :class="{ 'rc__row--same': !differs(row) }">
               <th scope="row">
                 {{ row.name }}
                 <span class="rf-kind">
@@ -107,6 +113,7 @@ const counts = (row: ComparedRow, key: "right" | "extra" | "missed") => {
           </tbody>
         </table>
       </div>
+      <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="shown.length" />
     </div>
   </div>
 </template>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // Les erreurs une par une. L'ouverture de la page dans la liseuse viendra avec les vraies données.
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
+import PaginationBar from "@/components/PaginationBar.vue";
+import { useListView } from "@/composables/useListView";
 import type { ReferenceError } from "@/types/referenceSet";
 
 const props = defineProps<{ errors: (ReferenceError & { status?: "new" | "solved" | "still" })[] }>();
@@ -13,6 +15,8 @@ const count = (status: keyof typeof STATUSES) => props.errors.filter((e) => e.st
 const TYPES = { missed: "Manqué", wrong: "Faux", extra: "En trop" } as const;
 const type = ref<"" | ReferenceError["type"]>("");
 const shown = computed(() => props.errors.filter((e) => !type.value || e.type === type.value));
+const { pageIndex, pageSize, paged } = useListView(shown, (e) => e.name);
+watch([type, () => props.errors], () => (pageIndex.value = 0));
 </script>
 
 <template>
@@ -30,7 +34,7 @@ const shown = computed(() => props.errors.filter((e) => !type.value || e.type ==
     </div>
     <p v-if="!shown.length" class="re__hint">Aucune erreur de ce type.</p>
     <ul v-else class="re__list">
-      <li v-for="error in shown" :key="error.id" class="re__item">
+      <li v-for="error in paged" :key="error.id" class="re__item">
         <span>
           <span v-if="error.status" class="re__status" :class="`re__status--${error.status}`">{{ STATUSES[error.status] }}</span>
           <strong>{{ TYPES[error.type] }}</strong> · {{ error.name }}
@@ -40,6 +44,7 @@ const shown = computed(() => props.errors.filter((e) => !type.value || e.type ==
         <span class="re__hint">{{ error.documentName }}, page {{ error.page }}</span>
       </li>
     </ul>
+    <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="shown.length" label="Erreurs par page" />
   </details>
 </template>
 
