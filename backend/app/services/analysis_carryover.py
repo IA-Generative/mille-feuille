@@ -116,6 +116,7 @@ async def copy_element(
         definition_name=source.definition_name,
         document_id=source.document_id,
         first_page_number=source.first_page_number,
+        passage=source.passage,
         origin_element_id=source.id,
         needs_review=flagged,
         review_reason=(review_reason if needs_review is not None else source.review_reason) if flagged else None,

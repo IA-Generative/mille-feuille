@@ -156,6 +156,8 @@ class AnalysisElement(UUIDMixin, TimestampMixin, Base):
         PG_UUID(as_uuid=True), ForeignKey("dossier_documents.id", ondelete="SET NULL"), nullable=True, index=True
     )
     first_page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Annotation faite à la main : le passage de la page d'où vient la valeur ({char_start, char_end}).
+    passage: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     # Une prédiction ne produit qu'un élément : rend la génération idempotente.
     source_prediction_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),

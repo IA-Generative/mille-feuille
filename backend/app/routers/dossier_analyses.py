@@ -39,6 +39,7 @@ from app.schemas.dossier_analysis import (
     RevisionItemOut,
 )
 from app.schemas.element_verdict import ReviewCardOut, VerdictIn, VerdictOut
+from app.services.manual_annotation import InvalidAnchorError, anchor
 
 router = APIRouter(
     prefix="/dossiers",
@@ -188,13 +189,14 @@ async def create_element(
             kind=body.kind,
             value=body.value,
             origin=ElementVersionOrigin.INSTRUCTOR,
-            definition_name=body.definition_name,
+            **{"definition_name": body.definition_name, **await anchor(db, dossier_id, body)},
             author_id=user.user_id,
             reason=body.reason,
             source_type=body.source_type,
             source_id=body.source_id,
         )
-    except InvalidElementValueError as error:
+    except (InvalidElementValueError, InvalidAnchorError) as error:
+        await db.rollback()
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
     return await repository.element_out(element)
 
@@ -236,6 +238,7 @@ async def add_element_version(
             source_id=body.source_id,
             # Changer la valeur ne défait pas une zone corrigée.
             bounding_box_id=await repository.retained_bounding_box_id(element),
+            validation_status=body.validation_status,
         )
     except InvalidElementValueError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error

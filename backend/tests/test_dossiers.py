@@ -1221,3 +1221,71 @@ def test_a_corrected_zone_stays_on_its_page_through_later_decisions(client: Test
     original = client.get(f"{element_url}/versions").json()[0]
     restored = client.post(f"{element_url}/restore", json={"version_id": original["id"]}).json()
     assert restored["bounding_box_id"] is None
+
+
+def test_a_value_annotated_on_a_page_keeps_its_place_and_can_be_withdrawn(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse annotation")
+    client.put(
+        f"/api/analyses/{analyse_id}/extraction/entities",
+        json={"entities": [{"name": "loyer", "definition": "montant", "type": "nombre"}]},
+    )
+    entity_id = client.get(f"/api/analyses/{analyse_id}").json()["extraction"]["entities"][0]["id"]
+    dossier = client.post("/api/dossiers", json={"name": "Dossier annoté", "analyse_id": analyse_id}).json()
+    base = f"/api/dossiers/{dossier['id']}"
+    uploaded = client.post(f"{base}/documents", files=[("files", ("bail.pdf", b"x", "application/pdf"))]).json()
+    document_id = uploaded["documents"][0]["id"]
+    page = client.post(
+        f"/api/internal/documents/{document_id}/pages",
+        json={"page_number": 3, "content": "Loyer : 800 euros"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    client.post(f"{base}/launch")
+    client.post(f"{base}/stop")
+    [analysis] = client.get(f"{base}/analyses-dossier").json()
+    elements = f"{base}/analyses-dossier/{analysis['id']}/elements"
+    body = {
+        "kind": "entity",
+        "value": {"value": "800"},
+        "definition_id": entity_id,
+        "page_id": page["id"],
+        "passage": {"char_start": 8, "char_end": 11},
+        "bounding_box": {"x_min": 0.1, "y_min": 0.1, "x_max": 0.3, "y_max": 0.2},
+    }
+
+    for wrong in (
+        {"page_id": str(uuid.uuid4())},
+        {"definition_id": str(uuid.uuid4())},
+        {"passage": {"char_start": 8, "char_end": 99}},
+        {"page_id": None},
+    ):
+        assert client.post(elements, json={**body, **wrong}).status_code == 422
+
+    created = client.post(elements, json=body)
+    assert created.status_code == 201, created.text
+    element = created.json()
+    assert (element["definition_name"], element["document_id"], element["first_page_number"]) == (
+        "loyer",
+        document_id,
+        3,
+    )
+    assert element["passage"] == body["passage"] and element["retained_version"]["bounding_box_id"]
+    shown = client.get(base).json()["documents"][0]["pages"][0]
+    assert element["retained_version"]["bounding_box_id"] in [b["id"] for b in shown["bounding_boxes"]]
+
+    versions = f"{elements}/{element['id']}/versions"
+    withdrawn = client.post(
+        versions, json={"value": {"value": "800"}, "reason": "erreur", "validation_status": "rejeté"}
+    ).json()
+    assert withdrawn["validation_status"] == "rejeté"
+    assert withdrawn["bounding_box_id"] == element["retained_version"]["bounding_box_id"]
+
+    # Une relance reprend l'annotation, à sa place.
+    client.post(f"{base}/launch")
+    for step in client.get(base).json()["execution_steps"]:
+        client.post(
+            f"/api/internal/execution-steps/{step['id']}/complete", json={"status": "terminé"}, headers=INTERNAL_HEADERS
+        )
+    latest = client.get(f"{base}/analyses-dossier").json()[0]["id"]
+    [copy] = client.get(f"{base}/analyses-dossier/{latest}").json()["elements"]
+    assert (copy["passage"], copy["first_page_number"], copy["definition_name"]) == (body["passage"], 3, "loyer")
+    assert copy["retained_version"]["validation_status"] == "rejeté"
