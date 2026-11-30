@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.86.0](https://github.com/IA-Generative/mille-feuille/compare/v0.85.2...v0.86.0) (2026-11-30)
+
+
+### Features
+
+* **backend:** découper les pdf d'exemple en pages et garder la page d'exemple reconnue ([ee04128](https://github.com/IA-Generative/mille-feuille/commit/ee04128512b2ad44afb57453d52f5b92a0206a8b))
+* **classification:** remplacer clip par la comparaison aux pages d'exemple des labels ([04f9a40](https://github.com/IA-Generative/mille-feuille/commit/04f9a400df04a23fd94ded4657989f33da792693))
+* **extraction:** reporter les zones d'une entité sur la page reconnue visuellement ([54817d8](https://github.com/IA-Generative/mille-feuille/commit/54817d8d01813d9b854259922b916516ad1e8d02))
+* **frontend:** tracer les zones d'une entité sur chaque page d'un pdf d'exemple ([9611475](https://github.com/IA-Generative/mille-feuille/commit/9611475e800ae3e9578e91800d3d7aad4d1f7b0d))
+* **worker:** ajouter le worker template_matching (classification par exemples, report des zones) ([f975c18](https://github.com/IA-Generative/mille-feuille/commit/f975c1838a0cb5299bd87a9dea41ca44a74fbd3b))
+
+
+### Bug Fixes
+
+* **backend:** oublier la page d'une zone quand son exemple est supprimé ([b4ed521](https://github.com/IA-Generative/mille-feuille/commit/b4ed521ec4c27daa2ae1563ac3a77c4bce46b196))
+* **sdk:** régénérer l'openapi et aligner les modèles sur l'api ([eb80578](https://github.com/IA-Generative/mille-feuille/commit/eb80578fd54cb6ea15e0a8a18cb165f7e5cbd944))
+
 ## [0.85.2](https://github.com/IA-Generative/mille-feuille/compare/v0.85.1...v0.85.2) (2026-11-28)
 
 
