@@ -55,6 +55,12 @@ describe("classification par page", () => {
     ]);
   });
 
+  it("reconnaît un label ajouté à la main", () => {
+    const manual = element("m", { value: { label: "Annexe" }, origin: "instructor", confidence: null }, { latest_model_version: null });
+    const [label] = labelsByPage([manual], "doc-1", pages).get(1)!;
+    expect([label.manual, label.state, label.method]).toEqual([true, "modèle", undefined]);
+  });
+
   it("ignore les autres documents et les entités", () => {
     const others = [element("a", {}, { document_id: "doc-2" }), element("b", {}, { kind: "entity" })];
     expect(labelsByPage(others, "doc-1", pages).size).toBe(0);

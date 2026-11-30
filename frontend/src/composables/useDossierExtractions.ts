@@ -1,5 +1,6 @@
 import { ref } from "vue";
 
+import { reviseExtractions } from "@/composables/reviseExtractions";
 import type { ExtractedDocument } from "@/types/dossierExtraction";
 import { apiFetch, userMessage } from "@/utils/api";
 
@@ -26,6 +27,17 @@ function mapDocument(api: any): ExtractedDocument {
   };
 }
 
+/** Les éléments de l'analyse courante ; aucun si le dossier n'en a pas ou qu'elle ne répond pas. */
+async function currentElements(dossierId: string): Promise<any[]> {
+  try {
+    const base = `/api/dossiers/${dossierId}/analyses-dossier`;
+    const [latest] = await apiFetch<any[]>(base);
+    return latest ? ((await apiFetch<any>(`${base}/${latest.id}`)).elements ?? []) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Entités d'un dossier, document par document puis page par page, avec leurs zones. */
 export function useDossierExtractions(dossierId: string) {
   const documents = ref<ExtractedDocument[]>([]);
@@ -37,7 +49,7 @@ export function useDossierExtractions(dossierId: string) {
     error.value = undefined;
     try {
       const data = await apiFetch<any[]>(`/api/dossiers/${dossierId}/extractions`);
-      documents.value = data.map(mapDocument);
+      documents.value = reviseExtractions(data.map(mapDocument), await currentElements(dossierId));
     } catch (e) {
       error.value = userMessage(e, "Impossible de charger les documents extraits.");
     } finally {

@@ -101,13 +101,15 @@ const validation = useViewerValidation(props.dossierId, () => props.document.id,
 
 // Les labels et les types d'entités de l'analyse, pour proposer la bonne saisie.
 const labelNames = ref<string[]>([]);
+const labelDefinitions = ref<{ id: string; name: string }[]>([]);
 const entityDefinitions = ref<{ id: string; name: string }[]>([]);
 const entityTypes = ref<Record<string, ValueType>>({});
 onMounted(async () => {
   if (!props.analyseId) return;
   try {
     const definition = await apiFetch<any>(`/api/analyses/${props.analyseId}`);
-    labelNames.value = definition.classification.labels.map((l: any) => l.name);
+    labelDefinitions.value = definition.classification.labels.map((l: any) => ({ id: l.id, name: l.name }));
+    labelNames.value = labelDefinitions.value.map((l) => l.name);
     entityDefinitions.value = definition.extraction.entities.map((e: any) => ({ id: e.id, name: e.name }));
     entityTypes.value = Object.fromEntries(definition.extraction.entities.map((e: any) => [e.name, e.type]));
   } catch {
@@ -196,10 +198,23 @@ watch(
   () => page.value?.id,
   () => ((adding.value = null), (textSelection.value = null)),
 );
-const reviseSelected = (value: string, reason: string, status?: "rejeté") => {
+const reviseSelected = (value: string, reason: string, status?: "rejeté", field: "value" | "label" = "value") => {
   const target = currentTarget();
-  return target?.elementId && canAnnotate.value ? after(validation.revise(target, value, reason, status)) : Promise.resolve(false);
+  const allowed = field === "label" ? canClassify.value : canAnnotate.value;
+  return target?.elementId && allowed ? after(validation.revise(target, value, reason, status, field)) : Promise.resolve(false);
 };
+
+// Classer la page à la main : les labels de l'analyse qu'elle n'a pas déjà.
+const canClassify = computed(() => can("dossier.edit") && !!analysis.value && !analysis.value.frozen);
+const freeLabels = computed(() =>
+  labelDefinitions.value.filter((d) => !pageLabels.value.some((l) => l.label === d.name && l.state !== "rejeté")),
+);
+async function classifyPage(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const label = freeLabels.value.find((l) => l.id === select.value);
+  select.value = "";
+  if (label && canClassify.value && !validation.busy.value) await after(validation.classify(label, page.value!.id));
+}
 
 // --- Redessiner la zone d'une valeur, directement sur l'image ---
 const drawing = ref<Rect | null>(null);
@@ -313,6 +328,13 @@ const actions = computed(() => [
       <p v-if="analysis?.frozen" class="dv__muted">Analyse figée : les résultats sont en lecture seule.</p>
       <p v-if="validation.error.value" class="dv__warning" role="alert">{{ validation.error.value }}</p>
       <PageClassification v-if="labels" :labels="pageLabels" :selected="selectedLabelId" @select="selectLabel" />
+      <label v-if="canClassify && freeLabels.length" class="dv__classify">
+        <span class="fr-sr-only">Classer la page</span>
+        <select class="fr-select" :disabled="validation.busy.value" @change="classifyPage">
+          <option value="">{{ pageLabels.length ? "Ajouter un label…" : "Classer la page…" }}</option>
+          <option v-for="label in freeLabels" :key="label.id" :value="label.id">{{ label.name }}</option>
+        </select>
+      </label>
       <ResultActions
         v-if="selectedLabel"
         ref="labelActions"
@@ -322,13 +344,15 @@ const actions = computed(() => [
         :options="labelNames"
         :state="selectedLabel.state"
         :decidable="!!selectedLabel.predictionId"
-        :read-only="readOnly"
+        :manual="selectedLabel.manual"
+        :read-only="selectedLabel.manual ? !canClassify : readOnly"
         :busy="validation.busy.value"
         :versions="versions"
         :start-correction="startCorrection"
-        :correct="(value: string) => decide('corrigé', value)"
+        :correct="(value: string) => (selectedLabel?.manual ? reviseSelected(value, 'Corrigée depuis la liseuse', undefined, 'label') : decide('corrigé', value))"
         @validate="decide('validé')"
         @reject="decide('rejeté')"
+        @withdraw="reviseSelected(selectedLabel.label, 'Retiré depuis la liseuse', 'rejeté', 'label')"
         @cancel="cancelCorrection"
         @history="loadHistory"
         @restore="restore"
@@ -564,6 +588,17 @@ const actions = computed(() => [
   margin-bottom: 0.5rem;
   font-size: 0.8125rem;
   text-align: left;
+}
+
+.dv__classify {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+}
+
+.dv__classify .fr-select {
+  width: auto;
+  margin: 0;
+  font-size: 0.8125rem;
 }
 
 .dv__add {

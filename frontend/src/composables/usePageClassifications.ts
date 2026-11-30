@@ -17,6 +17,8 @@ export interface PageLabel {
   /** De quoi décider : la prédiction (absente pour un label ajouté à la main) et la version lue. */
   predictionId?: string;
   versionId?: string;
+  /** Ajouté à la main : se corrige et se retire, sans prédiction à juger. */
+  manual?: boolean;
   /** La page d'exemple reconnue, pour un label obtenu à l'image. */
   example?: NonNullable<DocumentPage["predictions"]>[number]["example"];
 }
@@ -31,12 +33,13 @@ export function labelsByPage(elements: any[], documentId: string, pages: Documen
     if (!retained.value?.label) continue;
     const prediction = predictions.get(element.latest_model_version?.prediction_id ?? retained.prediction_id);
     const source = prediction?.source;
+    const manual = !element.latest_model_version && !retained.prediction_id;
     const state =
       retained.validation_status === "rejeté"
         ? "rejeté"
         : retained.validation_status === "validé"
           ? "validé"
-          : retained.origin === "instructor"
+          : retained.origin === "instructor" && !manual
             ? "corrigé"
             : "modèle";
     const list = result.get(element.first_page_number) ?? [];
@@ -50,6 +53,7 @@ export function labelsByPage(elements: any[], documentId: string, pages: Documen
       state,
       predictionId: prediction?.id,
       versionId: retained.id,
+      manual: manual || undefined,
       example: state !== "corrigé" ? prediction?.example : undefined,
     });
     result.set(element.first_page_number, list);
