@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.87.1](https://github.com/IA-Generative/mille-feuille/compare/v0.87.0...v0.87.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **frontend:** afficher les résultats au fil du traitement ([2b81ba6](https://github.com/IA-Generative/mille-feuille/commit/2b81ba6fa29480d35bf6ae346befce7e7497717c))
+
 ## [0.87.0](https://github.com/IA-Generative/mille-feuille/compare/v0.86.1...v0.87.0) (2026-11-30)
 
 
