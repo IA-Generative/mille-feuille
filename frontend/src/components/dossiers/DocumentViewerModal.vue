@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import AppModal from "@/components/AppModal.vue";
+import AddValueForm from "@/components/dossiers/viewer/AddValueForm.vue";
 import ExtractionPageViewer from "@/components/dossiers/extraction/ExtractionPageViewer.vue";
 import PageEntities from "@/components/dossiers/viewer/PageEntities.vue";
 import PageText from "@/components/dossiers/viewer/PageText.vue";
@@ -11,6 +12,8 @@ import ResultActions, { type ValueType } from "@/components/dossiers/viewer/Resu
 import ZoneEditor from "@/components/dossiers/viewer/ZoneEditor.vue";
 import { useAskedZones } from "@/composables/useAskedZones";
 import { useDossierPageImage } from "@/composables/useDossierPageImage";
+import { useDossiers } from "@/composables/useDossiers";
+import type { Selected } from "@/composables/textSegments";
 import { usePageClassifications } from "@/composables/usePageClassifications";
 import { usePermissions } from "@/composables/usePermissions";
 import { useViewerValidation, type Decidable, type Rect, type ResultVersion } from "@/composables/useViewerValidation";
@@ -98,12 +101,14 @@ const validation = useViewerValidation(props.dossierId, () => props.document.id,
 
 // Les labels et les types d'entités de l'analyse, pour proposer la bonne saisie.
 const labelNames = ref<string[]>([]);
+const entityDefinitions = ref<{ id: string; name: string }[]>([]);
 const entityTypes = ref<Record<string, ValueType>>({});
 onMounted(async () => {
   if (!props.analyseId) return;
   try {
     const definition = await apiFetch<any>(`/api/analyses/${props.analyseId}`);
     labelNames.value = definition.classification.labels.map((l: any) => l.name);
+    entityDefinitions.value = definition.extraction.entities.map((e: any) => ({ id: e.id, name: e.name }));
     entityTypes.value = Object.fromEntries(definition.extraction.entities.map((e: any) => [e.name, e.type]));
   } catch {
     // Analyse non visible : la correction reste en saisie libre.
@@ -160,8 +165,50 @@ const restore = (versionId: string) => {
   if (elementId) void after(validation.restore(elementId, versionId));
 };
 
+// --- Annoter : ajouter une valeur que le modèle a manquée (droit de modifier le dossier) ---
+const canAnnotate = computed(
+  () => can("dossier.edit") && !!analysis.value && !analysis.value.frozen && entityDefinitions.value.length > 0,
+);
+const { fetchDossier } = useDossiers();
+const adding = ref<{ passage?: { start: number; end: number }; value: string; zone?: Rect } | null>(null);
+const textSelection = ref<Selected | null>(null);
+function startAdding(selection: Selected | null = null) {
+  if (!canAnnotate.value) return;
+  selectedId.value = null;
+  selectedLabelId.value = null;
+  adding.value = selection
+    ? { passage: { start: selection.start, end: selection.end }, value: selection.text }
+    : { value: "" };
+  chosenPanel.value = "values";
+  textSelection.value = null;
+}
+async function saveAnnotation(definitionId: string, value: string) {
+  const draft = adding.value;
+  if (!draft || validation.busy.value) return;
+  const saved = await validation.annotate({ definitionId, value, pageId: page.value!.id, passage: draft.passage, zone: draft.zone });
+  if (!saved) return; // la saisie reste
+  adding.value = null;
+  // La zone créée fait partie de la page : on relit le dossier puis l'analyse.
+  await fetchDossier(props.dossierId).catch(() => undefined);
+  await loadLabels(props.document.id, pages.value);
+}
+watch(
+  () => page.value?.id,
+  () => ((adding.value = null), (textSelection.value = null)),
+);
+const reviseSelected = (value: string, reason: string, status?: "rejeté") => {
+  const target = currentTarget();
+  return target?.elementId && canAnnotate.value ? after(validation.revise(target, value, reason, status)) : Promise.resolve(false);
+};
+
 // --- Redessiner la zone d'une valeur, directement sur l'image ---
 const drawing = ref<Rect | null>(null);
+// Le tracé sert à corriger la zone d'un résultat, ou à situer une valeur qu'on ajoute.
+const drawingNew = ref(false);
+function startNewZone() {
+  drawingNew.value = true;
+  drawing.value = adding.value?.zone ? { ...adding.value.zone } : { xMin: 0.35, yMin: 0.45, xMax: 0.65, yMax: 0.5 };
+}
 async function startZone(entity: PageEntity) {
   if (readOnly.value || !(await startCorrection())) return;
   const box = entity.boxes[0];
@@ -170,9 +217,16 @@ async function startZone(entity: PageEntity) {
 function cancelZone() {
   if (!drawing.value) return;
   drawing.value = null;
-  cancelCorrection();
+  if (!drawingNew.value) cancelCorrection();
+  drawingNew.value = false;
 }
 async function saveZone() {
+  if (drawingNew.value) {
+    if (adding.value && drawing.value) adding.value = { ...adding.value, zone: drawing.value };
+    drawing.value = null;
+    drawingNew.value = false;
+    return;
+  }
   const target = currentTarget();
   const zone = drawing.value;
   if (!target?.predictionId || !zone || validation.busy.value) return;
@@ -298,7 +352,7 @@ const actions = computed(() => [
         <figure class="dv__image">
           <div v-if="drawing" class="dv__drawing" role="status">
             Tracez la zone sur l'image.
-            <button type="button" class="dv__review" :disabled="validation.busy.value" @click="saveZone">Enregistrer la zone</button>
+            <button type="button" class="dv__review" :disabled="validation.busy.value" @click="saveZone">{{ drawingNew ? "Garder cette zone" : "Enregistrer la zone" }}</button>
             <button type="button" class="dv__review" @click="cancelZone">Annuler</button>
           </div>
           <ExtractionPageViewer
@@ -319,6 +373,24 @@ const actions = computed(() => [
             <button type="button" :aria-pressed="panel === 'values'" @click="chosenPanel = 'values'">Valeurs ({{ entities.length }})</button>
             <button type="button" :aria-pressed="panel === 'text'" @click="chosenPanel = 'text'">Texte extrait</button>
           </div>
+          <template v-if="panel === 'values' && canAnnotate">
+            <AddValueForm
+              v-if="adding"
+              :entities="entityDefinitions"
+              :initial-value="adding.value"
+              :from-text="!!adding.passage"
+              :has-zone="!!adding.zone"
+              :zone-available="page.hasScreenshot && !!url"
+              :busy="validation.busy.value"
+              @save="saveAnnotation"
+              @cancel="adding = null"
+              @zone="startNewZone"
+            />
+            <button v-else type="button" class="dv__review dv__add" @click="startAdding()">Ajouter une valeur</button>
+          </template>
+          <button v-if="panel === 'text' && canAnnotate && textSelection" type="button" class="dv__review dv__add" @click="startAdding(textSelection)">
+            Ajouter « {{ textSelection.text.length > 40 ? `${textSelection.text.slice(0, 40)}…` : textSelection.text }} » comme valeur
+          </button>
           <PageEntities v-if="panel === 'values'" :entities="entities" :selected="selected" @hover="hovered = $event" @select="selected = $event">
             <template #actions="{ entity }">
               <ResultActions
@@ -328,14 +400,16 @@ const actions = computed(() => [
                 :type="entityTypes[entity.name] ?? 'texte'"
                 :state="entity.state"
                 :decidable="!!entity.predictionId"
-                :zone-editable="page.hasScreenshot && !!url"
-                :read-only="readOnly"
+                :manual="entity.manual"
+                :zone-editable="!entity.manual && page.hasScreenshot && !!url"
+                :read-only="entity.manual ? !canAnnotate : readOnly"
                 :busy="validation.busy.value"
                 :versions="versions"
                 :start-correction="startCorrection"
-                :correct="(value: string) => decide('corrigé', value)"
+                :correct="(value: string) => (entity.manual ? reviseSelected(value, 'Corrigée depuis la liseuse') : decide('corrigé', value))"
                 @validate="decide('validé')"
                 @reject="decide('rejeté')"
+                @withdraw="reviseSelected(entity.value, 'Retirée depuis la liseuse', 'rejeté')"
                 @cancel="cancelCorrection"
                 @history="loadHistory"
                 @restore="restore"
@@ -344,7 +418,7 @@ const actions = computed(() => [
             </template>
           </PageEntities>
           <template v-else>
-            <PageText v-if="hasText" :content="page.content" :ranges="ranges" :active="active" :selected="selected" @select="selected = $event" />
+            <PageText v-if="hasText" :content="page.content" :ranges="ranges" :active="active" :selected="selected" @select="selected = $event" @selection="textSelection = $event" />
             <p v-else class="dv__muted">Aucun texte extrait de cette page.</p>
           </template>
         </section>
@@ -490,6 +564,11 @@ const actions = computed(() => [
   margin-bottom: 0.5rem;
   font-size: 0.8125rem;
   text-align: left;
+}
+
+.dv__add {
+  display: block;
+  margin-bottom: 0.5rem;
 }
 
 .dv__tabs {

@@ -68,7 +68,7 @@ const mapPagePrediction = (p: any, pageId: string) => ({
 function mapDocument(api: any): DossierDocument {
   return {
     pages: (api.pages ?? [])
-      .map((page: any) => ({ id: page.id, pageNumber: page.page_number, content: page.content ?? "", hasScreenshot: page.has_screenshot, predictions: (page.predictions ?? []).map((p: any) => mapPagePrediction(p, page.id)) }))
+      .map((page: any) => ({ id: page.id, pageNumber: page.page_number, content: page.content ?? "", hasScreenshot: page.has_screenshot, boundingBoxes: (page.bounding_boxes ?? []).map((b: any) => ({ id: b.id, xMin: b.x_min, yMin: b.y_min, xMax: b.x_max, yMax: b.y_max })), predictions: (page.predictions ?? []).map((p: any) => mapPagePrediction(p, page.id)) }))
       .sort((a: { pageNumber: number }, b: { pageNumber: number }) => a.pageNumber - b.pageNumber),
     id: api.id,
     name: api.name,

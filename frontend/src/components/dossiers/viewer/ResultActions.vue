@@ -15,6 +15,8 @@ const props = defineProps<{
   state: string;
   /** Faux pour un résultat ajouté à la main : il n'a pas de prédiction à juger, seulement son historique. */
   decidable: boolean;
+  /** Ajouté à la main : se corrige et se retire. */
+  manual?: boolean;
   /** La page a une image sur laquelle redessiner la zone. */
   zoneEditable?: boolean;
   readOnly: boolean;
@@ -23,7 +25,7 @@ const props = defineProps<{
   startCorrection: () => Promise<boolean>;
   correct: (value: string) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ validate: []; reject: []; cancel: []; history: []; restore: [versionId: string]; zone: [] }>();
+const emit = defineEmits<{ validate: []; reject: []; withdraw: []; cancel: []; history: []; restore: [versionId: string]; zone: [] }>();
 
 const editing = ref(false);
 const draft = ref("");
@@ -37,7 +39,7 @@ const inputType = computed(() => {
 });
 
 async function edit() {
-  if (props.readOnly || !props.decidable || editing.value || !(await props.startCorrection())) return;
+  if (props.readOnly || !(props.decidable || props.manual) || editing.value || !(await props.startCorrection())) return;
   draft.value = props.value;
   editing.value = true;
 }
@@ -98,6 +100,10 @@ const dateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateSt
         <button type="button" class="ra__button" :disabled="busy" aria-keyshortcuts="c" @click="edit">Corriger</button>
         <button type="button" class="ra__button" :disabled="busy || state === 'rejeté'" aria-keyshortcuts="r" @click="emit('reject')">Rejeter</button>
         <button v-if="zoneEditable" type="button" class="ra__button" :disabled="busy" @click="emit('zone')">Corriger la zone</button>
+      </template>
+      <template v-if="!readOnly && manual">
+        <button type="button" class="ra__button" :disabled="busy" aria-keyshortcuts="c" @click="edit">Corriger</button>
+        <button type="button" class="ra__button" :disabled="busy || state === 'rejeté'" @click="emit('withdraw')">Retirer</button>
       </template>
       <button type="button" class="ra__button" :aria-expanded="showHistory" @click="toggleHistory">Historique</button>
     </div>

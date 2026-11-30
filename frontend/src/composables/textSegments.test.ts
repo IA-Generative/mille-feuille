@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { segments } from "./textSegments";
+import { segments, selectionIn } from "./textSegments";
 
 const shown = (content: string, ranges: Parameters<typeof segments>[1]) =>
   segments(content, ranges).map((s) => [s.text, s.indexes, s.starts]);
@@ -29,5 +29,25 @@ describe("découpage du texte en passages", () => {
 
   it("ignore un intervalle hors du texte", () => {
     expect(shown("abc", [{ start: 2, end: 9, index: 0 }, { start: -1, end: 1, index: 1 }])).toEqual([["abc", [], []]]);
+  });
+});
+
+describe("sélection dans le texte", () => {
+  it("compte les caractères comme le serveur, à travers les surlignages, sans les espaces autour", () => {
+    const pre = document.createElement("pre");
+    pre.innerHTML = "é 😀 <mark>loyer</mark> : 800 euros";
+    document.body.append(pre);
+    const range = document.createRange();
+    range.setStart(pre.lastChild!, 2); // « 800  » après « : »
+    range.setEnd(pre.lastChild!, 7);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    const found = selectionIn(pre, selection)!;
+
+    expect(found.text).toBe("800");
+    expect(Array.from(pre.textContent!).slice(found.start, found.end).join("")).toBe("800");
+    pre.remove();
   });
 });

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 
-import { segments, type Range } from "@/composables/textSegments";
+import { segments, selectionIn, type Range, type Selected } from "@/composables/textSegments";
 
 // Le texte extrait d'une page, avec les passages d'où viennent les valeurs, numérotés comme leurs zones. Les numéros
 // sont dessinés par le style : une sélection copiée ne les emporte pas.
 const props = defineProps<{ content: string; ranges: Range[]; active: number | null; selected: number | null }>();
-const emit = defineEmits<{ select: [index: number] }>();
+const emit = defineEmits<{ select: [index: number]; selection: [selected: Selected | null] }>();
+const readSelection = () => root.value && emit("selection", selectionIn(root.value, window.getSelection()));
 
 const parts = computed(() => segments(props.content, props.ranges));
 const root = ref<HTMLElement | null>(null);
@@ -24,7 +25,7 @@ watch(
 
 <template>
   <!-- Pas d'espace entre les balises : le <pre> les afficherait. -->
-  <pre ref="root" class="pt"><template v-for="(part, i) in parts" :key="i"><mark
+  <pre ref="root" class="pt" tabindex="0" @mouseup="readSelection" @keyup="readSelection"><template v-for="(part, i) in parts" :key="i"><mark
     v-if="part.indexes.length"
     class="pt__mark"
     :class="{ 'pt__mark--active': active !== null && part.indexes.includes(active), 'pt__mark--overlap': part.indexes.length > 1 }"
