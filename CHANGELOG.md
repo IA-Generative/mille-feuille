@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.90.1](https://github.com/IA-Generative/mille-feuille/compare/v0.90.0...v0.90.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **frontend:** page blanche du dossier et colonnes de la liseuse coupées ([5ff5126](https://github.com/IA-Generative/mille-feuille/commit/5ff5126963ebb27c2cbced5c9b5f7889ccf2563c))
+
 ## [0.90.0](https://github.com/IA-Generative/mille-feuille/compare/v0.89.2...v0.90.0) (2026-11-30)
 
 
