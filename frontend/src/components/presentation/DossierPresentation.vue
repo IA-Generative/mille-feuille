@@ -13,6 +13,8 @@ import type { DossierPresentation, SuggestedQuestion } from "@/types/dossierPres
 // dans des blocs repliés, puis les questions dont la réponse est déjà prête. Chaque bloc est un composant séparé.
 defineProps<{
   presentation: DossierPresentation;
+  /** Pour le lien vers les résultats pendant le traitement. */
+  dossierId?: string;
   /** Les vues de détail existent (classification par fichier et par page, explorateur des entités). */
   detailable?: boolean;
   /** Le résumé peut être (re)généré depuis cette présentation. */
@@ -27,7 +29,11 @@ const emit = defineEmits<{
 
 <template>
   <article class="dossier-presentation" aria-label="Présentation du dossier">
-    <PresentationPending v-if="presentation.status === 'pending'" :dossier-name="presentation.dossierName" />
+    <PresentationPending
+      v-if="presentation.status === 'pending'"
+      :dossier-name="presentation.dossierName"
+      :dossier-id="dossierId"
+    />
 
     <DsfrAlert
       v-else-if="presentation.status === 'failed'"

@@ -22,6 +22,7 @@ import { usePermissions } from "@/composables/usePermissions";
 import { useAnalysisLive, type PresenceEntry } from "@/composables/useAnalysisLive";
 import { useDossierAnalysis } from "@/composables/useDossierAnalysis";
 import { useDossiers } from "@/composables/useDossiers";
+import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { usePageSize } from "@/composables/usePageSize";
 import {
   ELEMENT_KIND_LABELS,
@@ -53,6 +54,7 @@ const {
   load,
   select,
   refresh,
+  poll,
   fetchVersions,
   addVersion,
   restoreVersion,
@@ -261,6 +263,15 @@ async function submitNew() {
   }
 }
 
+// Les résultats arrivent au fil du traitement : on les relit tant que le dossier est en cours, sauf pendant une saisie
+// (la version sous les yeux sert à refuser un écrasement).
+const isRunning = computed(() => dossier.value?.status === "en_cours");
+useLiveRefresh(
+  () => isRunning.value,
+  () => Promise.all([poll(), fetchDossier(dossierId)]),
+  () => editingId.value !== null || busy.value,
+);
+
 const statusLabel: Record<string, string> = { brouillon: "Brouillon", validée: "Validée", figée: "Figée" };
 </script>
 
@@ -291,6 +302,11 @@ const statusLabel: Record<string, string> = { brouillon: "Brouillon", validée: 
         </label>
       </div>
     </header>
+
+    <p v-if="isRunning" class="analysis-page__running" role="status">
+      <VIcon name="ri-loader-4-line" animation="spin" />
+      Traitement en cours : les résultats s'ajoutent au fur et à mesure.
+    </p>
 
     <DsfrAlert v-if="error" alert type="error" :title="error" />
     <p v-else-if="isLoading">Chargement de l'analyse…</p>
@@ -491,6 +507,13 @@ const statusLabel: Record<string, string> = { brouillon: "Brouillon", validée: 
 </template>
 
 <style scoped>
+.analysis-page__running {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-mention-grey);
+}
+
 .analysis-page {
   display: flex;
   flex-direction: column;

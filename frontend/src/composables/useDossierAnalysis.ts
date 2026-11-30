@@ -142,6 +142,23 @@ export function useDossierAnalysis(dossierId: string) {
     if (analysis.value) await select(analysis.value.id);
   }
 
+  /**
+   * Relecture silencieuse pendant un traitement : ni indicateur de chargement ni erreur. Suit la nouvelle exécution si
+   * l'on regardait la dernière, et n'écrase pas un autre choix fait pendant la requête.
+   */
+  async function poll() {
+    const shown = analysis.value?.id;
+    const followLatest = !shown || analyses.value[0]?.id === shown;
+    const list = (await apiFetch<any[]>(`${base}/analyses-dossier`)).map(mapSummary);
+    const target = followLatest ? list[0]?.id : shown;
+    if (!target) return;
+    const next = mapAnalysis(await apiFetch<any>(analysisBase(target)));
+    if (analysis.value?.id !== shown) return;
+    analyses.value = list;
+    analysis.value = next;
+    await loadProposals();
+  }
+
   async function fetchVersions(elementId: string): Promise<ElementVersion[]> {
     if (!analysis.value) return [];
     const api = await apiFetch<any[]>(`${analysisBase(analysis.value.id)}/elements/${elementId}/versions`);
@@ -206,6 +223,7 @@ export function useDossierAnalysis(dossierId: string) {
     load,
     select,
     refresh,
+    poll,
     fetchVersions,
     addVersion,
     restoreVersion,
