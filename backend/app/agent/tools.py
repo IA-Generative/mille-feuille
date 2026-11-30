@@ -507,7 +507,7 @@ class AgentTools:
                             },
                             "document": {
                                 "type": "string",
-                                "description": "Nom du fichier, tel qu'écrit dans la liste et les résultats de recherche",
+                                "description": "Nom du fichier, tel qu'écrit dans la liste et la recherche",
                             },
                         },
                         "required": ["page_number"],
