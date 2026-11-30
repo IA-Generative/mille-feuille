@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import AppModal from "@/components/AppModal.vue";
 import ExtractionPageViewer from "@/components/dossiers/extraction/ExtractionPageViewer.vue";
@@ -7,11 +7,15 @@ import PageEntities from "@/components/dossiers/viewer/PageEntities.vue";
 import PageText from "@/components/dossiers/viewer/PageText.vue";
 import ExampleMatch from "@/components/dossiers/viewer/ExampleMatch.vue";
 import PageClassification from "@/components/dossiers/viewer/PageClassification.vue";
+import ResultActions, { type ValueType } from "@/components/dossiers/viewer/ResultActions.vue";
 import { useAskedZones } from "@/composables/useAskedZones";
 import { useDossierPageImage } from "@/composables/useDossierPageImage";
 import { usePageClassifications } from "@/composables/usePageClassifications";
-import { entitiesOfPage } from "@/composables/viewerEntities";
+import { usePermissions } from "@/composables/usePermissions";
+import { useViewerValidation, type Decidable, type ResultVersion } from "@/composables/useViewerValidation";
+import { entitiesOfPage, type PageEntity } from "@/composables/viewerEntities";
 import type { DossierDocument } from "@/types/dossier";
+import { apiFetch } from "@/utils/api";
 
 // Un document du dossier page par page : son image à gauche, à droite le texte extrait — exactement ce que lisent la
 // classification, l'extraction, les agents et le chat. Une page sans texte se voit ici.
@@ -30,7 +34,7 @@ const { url } = useDossierPageImage(
   () => (page.value?.hasScreenshot ? page.value.id : undefined),
 );
 
-const { labels, elements, error: labelsError, load: loadLabels } = usePageClassifications(props.dossierId);
+const { labels, elements, analysis, error: labelsError, load: loadLabels } = usePageClassifications(props.dossierId);
 const { zones: askedZones, load: loadAskedZones } = useAskedZones(props.dossierId);
 onMounted(() => {
   void loadLabels(props.document.id, pages.value);
@@ -46,12 +50,30 @@ const entities = computed(() => (page.value ? entitiesOfPage(page.value, props.d
 const zones = computed(() => entities.value.map((entity, i) => ({ label: String(i + 1), boxes: entity.boxes })));
 const showZones = ref(true);
 const hovered = ref<number | null>(null);
-const selected = ref<number | null>(null);
+const selectedId = ref<string | null>(null);
+const selected = computed({
+  get: () => {
+    const at = entities.value.findIndex((e) => e.id === selectedId.value);
+    return at < 0 ? null : at;
+  },
+  set: (at: number | null) => {
+    selectedId.value = at === null ? null : (entities.value[at]?.id ?? null);
+    if (at !== null) selectedLabelId.value = null;
+  },
+});
+const selectedLabelId = ref<string | null>(null);
+function selectLabel(id: string | null) {
+  selectedLabelId.value = id;
+  if (id) selectedId.value = null;
+}
 const active = computed(() => hovered.value ?? selected.value);
 // Le panneau de droite : les valeurs de la page quand elle en a, sinon son texte ; un choix explicite reste.
 const chosenPanel = ref<"values" | "text" | null>(null);
 const panel = computed(() => chosenPanel.value ?? (entities.value.length ? "values" : "text"));
-watch(page, () => ((hovered.value = null), (selected.value = null)));
+watch(
+  () => page.value?.id,
+  () => ((hovered.value = null), (selectedId.value = null), (selectedLabelId.value = null)),
+);
 const ranges = computed(() =>
   entities.value.flatMap((entity, index) => entity.passages.map((passage) => ({ ...passage, index }))),
 );
@@ -67,6 +89,112 @@ const pageAsked = computed(() => askedZones.value.filter((z) => z.pageId === pag
 const askedOverlay = computed(() =>
   showAsked.value ? pageAsked.value.map((z) => ({ label: `${z.name}${z.carried ? "" : " (telle que tracée)"}`, boxes: z.boxes })) : [],
 );
+
+// --- Décider : valider, corriger, rejeter (droit « valider », analyse non figée) ---
+const { can } = usePermissions("dossiers", () => props.dossierId);
+const readOnly = computed(() => !can("dossier.validate") || !!analysis.value?.frozen);
+const validation = useViewerValidation(props.dossierId, () => props.document.id, () => analysis.value?.id);
+
+// Les labels et les types d'entités de l'analyse, pour proposer la bonne saisie.
+const labelNames = ref<string[]>([]);
+const entityTypes = ref<Record<string, ValueType>>({});
+onMounted(async () => {
+  if (!props.analyseId) return;
+  try {
+    const definition = await apiFetch<any>(`/api/analyses/${props.analyseId}`);
+    labelNames.value = definition.classification.labels.map((l: any) => l.name);
+    entityTypes.value = Object.fromEntries(definition.extraction.entities.map((e: any) => [e.name, e.type]));
+  } catch {
+    // Analyse non visible : la correction reste en saisie libre.
+  }
+});
+
+const selectedLabel = computed(() => pageLabels.value.find((l) => l.id === selectedLabelId.value) ?? null);
+const selectedEntity = computed<PageEntity | null>(() => (selected.value === null ? null : entities.value[selected.value]));
+const labelTarget = computed(() =>
+  selectedLabel.value
+    ? { predictionId: selectedLabel.value.predictionId, elementId: selectedLabel.value.id, versionId: selectedLabel.value.versionId, pageId: page.value!.id }
+    : null,
+);
+const entityTarget = (entity: PageEntity) => ({
+  predictionId: entity.predictionId,
+  elementId: entity.elementId ?? "",
+  versionId: entity.versionId,
+  pageId: page.value!.id,
+});
+const currentTarget = (): Decidable | null => labelTarget.value ?? (selectedEntity.value ? entityTarget(selectedEntity.value) : null);
+
+const versions = ref<ResultVersion[] | null>(null);
+watch([selectedId, selectedLabelId], () => ((versions.value = null), (validation.error.value = "")));
+async function loadHistory() {
+  const elementId = currentTarget()?.elementId;
+  try {
+    versions.value = elementId ? await validation.versions(elementId) : [];
+  } catch {
+    versions.value = [];
+  }
+}
+
+async function after(done: Promise<boolean>): Promise<boolean> {
+  const ok = await done;
+  // Relu aussi après un refus : on montre ce que l'autre personne a décidé.
+  await loadLabels(props.document.id, pages.value);
+  if (ok && versions.value) await loadHistory();
+  return ok;
+}
+const decide = (status: "validé" | "corrigé" | "rejeté", value?: string) => {
+  const target = currentTarget();
+  return target?.predictionId && !readOnly.value ? after(validation.decide(target, status, value)) : Promise.resolve(false);
+};
+const startCorrection = () => {
+  const elementId = currentTarget()?.elementId;
+  return elementId ? validation.lock(elementId) : Promise.resolve(true);
+};
+const cancelCorrection = () => {
+  const elementId = currentTarget()?.elementId;
+  if (elementId) void validation.unlock(elementId);
+};
+const restore = (versionId: string) => {
+  const elementId = currentTarget()?.elementId;
+  if (elementId) void after(validation.restore(elementId, versionId));
+};
+
+// Ce qui reste à vérifier : les résultats du modèle sur lesquels personne n'a décidé, dans l'ordre des pages.
+const pending = computed(() =>
+  pages.value.flatMap((p, pageIndex) => [
+    ...(labels.value?.get(p.pageNumber) ?? [])
+      .filter((l) => l.state === "modèle" && l.predictionId)
+      .map((l) => ({ pageIndex, label: l.id, entity: null as string | null })),
+    ...entitiesOfPage(p, props.document.id, elements.value)
+      .filter((e) => e.state === "modèle" && e.predictionId)
+      .map((e) => ({ pageIndex, label: null as string | null, entity: e.id })),
+  ]),
+);
+async function nextToReview() {
+  const current = selectedLabelId.value ?? selectedId.value;
+  const at = pending.value.findIndex((item) => (item.label ?? item.entity) === current);
+  const next = pending.value[at + 1] ?? pending.value.find((item) => item.pageIndex >= index.value) ?? pending.value[0];
+  if (!next) return;
+  index.value = next.pageIndex;
+  await nextTick();
+  selectedLabelId.value = next.label;
+  selectedId.value = next.entity;
+  if (next.entity) chosenPanel.value = "values";
+}
+
+const entityActions = ref<InstanceType<typeof ResultActions> | null>(null);
+const labelActions = ref<InstanceType<typeof ResultActions> | null>(null);
+function onKey(event: KeyboardEvent) {
+  const target = event.target as HTMLElement;
+  if (event.ctrlKey || event.metaKey || event.altKey || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
+  if (event.key === "n") void nextToReview();
+  else if (event.key === "v") void decide("validé");
+  else if (event.key === "r") void decide("rejeté");
+  else if (event.key === "c") {
+    event.preventDefault();
+    void (selectedLabel.value ? labelActions.value : entityActions.value)?.edit();
+  }
+}
 
 const hasText = computed(() => !!page.value?.content.trim());
 const emptyCount = computed(() => pages.value.filter((p) => !p.content.trim()).length);
@@ -85,7 +213,7 @@ const actions = computed(() => [
 <template>
   <AppModal :opened="true" :title="document.name" icon="ri-file-text-line" size="xl" :actions="actions" @close="emit('close')">
     <p v-if="!page" class="dv__muted">Aucune page extraite pour ce document.</p>
-    <template v-else>
+    <div v-else @keydown="onKey">
       <nav class="dv__nav" aria-label="Pages du document">
         <DsfrButton label="Précédente" size="sm" tertiary :disabled="index === 0" @click="index -= 1" />
         <label class="dv__select">
@@ -96,6 +224,9 @@ const actions = computed(() => [
         </label>
         <span class="dv__muted">sur {{ pages.length }}</span>
         <DsfrButton label="Suivante" size="sm" tertiary :disabled="index >= pages.length - 1" @click="index += 1" />
+        <button v-if="!readOnly && pending.length" type="button" class="dv__review" aria-keyshortcuts="n" @click="nextToReview">
+          Suivant à vérifier ({{ pending.length }})
+        </button>
         <label v-if="zones.some((z) => z.boxes.length)" class="dv__toggle">
           <input v-model="showZones" type="checkbox" /> Afficher les zones
         </label>
@@ -103,7 +234,29 @@ const actions = computed(() => [
           <input v-model="showAsked" type="checkbox" /> Zones demandées
         </label>
       </nav>
-      <PageClassification v-if="labels" :labels="pageLabels" />
+      <p v-if="analysis?.frozen" class="dv__muted">Analyse figée : les résultats sont en lecture seule.</p>
+      <p v-if="validation.error.value" class="dv__warning" role="alert">{{ validation.error.value }}</p>
+      <PageClassification v-if="labels" :labels="pageLabels" :selected="selectedLabelId" @select="selectLabel" />
+      <ResultActions
+        v-if="selectedLabel"
+        ref="labelActions"
+        :result-id="selectedLabel.id"
+        :value="selectedLabel.label"
+        type="label"
+        :options="labelNames"
+        :state="selectedLabel.state"
+        :decidable="!!selectedLabel.predictionId"
+        :read-only="readOnly"
+        :busy="validation.busy.value"
+        :versions="versions"
+        :start-correction="startCorrection"
+        :correct="(value: string) => decide('corrigé', value)"
+        @validate="decide('validé')"
+        @reject="decide('rejeté')"
+        @cancel="cancelCorrection"
+        @history="loadHistory"
+        @restore="restore"
+      />
       <template v-if="analyseId">
         <ExampleMatch
           v-for="match in examples"
@@ -114,7 +267,7 @@ const actions = computed(() => [
           :page-number="match.pageNumber"
         />
       </template>
-      <p v-else-if="labelsError" class="dv__warning" role="alert">{{ labelsError }}</p>
+      <p v-if="labelsError" class="dv__warning" role="alert">{{ labelsError }}</p>
       <p v-if="emptyCount" class="dv__warning" role="status">
         {{ emptyCount }} page(s) sans texte : les modèles ne peuvent rien y lire.
       </p>
@@ -137,14 +290,35 @@ const actions = computed(() => [
             <button type="button" :aria-pressed="panel === 'values'" @click="chosenPanel = 'values'">Valeurs ({{ entities.length }})</button>
             <button type="button" :aria-pressed="panel === 'text'" @click="chosenPanel = 'text'">Texte extrait</button>
           </div>
-          <PageEntities v-if="panel === 'values'" :entities="entities" :selected="selected" @hover="hovered = $event" @select="selected = $event" />
+          <PageEntities v-if="panel === 'values'" :entities="entities" :selected="selected" @hover="hovered = $event" @select="selected = $event">
+            <template #actions="{ entity }">
+              <ResultActions
+                ref="entityActions"
+                :result-id="entity.id"
+                :value="entity.value"
+                :type="entityTypes[entity.name] ?? 'texte'"
+                :state="entity.state"
+                :decidable="!!entity.predictionId"
+                :read-only="readOnly"
+                :busy="validation.busy.value"
+                :versions="versions"
+                :start-correction="startCorrection"
+                :correct="(value: string) => decide('corrigé', value)"
+                @validate="decide('validé')"
+                @reject="decide('rejeté')"
+                @cancel="cancelCorrection"
+                @history="loadHistory"
+                @restore="restore"
+              />
+            </template>
+          </PageEntities>
           <template v-else>
             <PageText v-if="hasText" :content="page.content" :ranges="ranges" :active="active" :selected="selected" @select="selected = $event" />
             <p v-else class="dv__muted">Aucun texte extrait de cette page.</p>
           </template>
         </section>
       </div>
-    </template>
+    </div>
   </AppModal>
 </template>
 
@@ -205,6 +379,14 @@ const actions = computed(() => [
   gap: 0.375rem;
   margin-left: auto;
   font-size: 0.875rem;
+}
+
+.dv__review {
+  padding: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
+  border: 1px solid var(--border-action-high-blue-france);
+  border-radius: 999px;
+  color: var(--text-action-high-blue-france);
 }
 
 .dv__tabs {

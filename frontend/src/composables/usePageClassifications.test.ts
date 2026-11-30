@@ -38,7 +38,7 @@ describe("classification par page", () => {
     ]);
   });
 
-  it("fait primer l'instructeur et tait les labels rejetés", () => {
+  it("fait primer l'instructeur et garde les labels rejetés comme tels", () => {
     const labels = labelsByPage(
       [
         element("a", { value: { label: "Avenant" }, origin: "instructor", validation_status: "corrigé" }),
@@ -50,6 +50,7 @@ describe("classification par page", () => {
     );
     expect(labels.get(1)!.map((l) => [l.label, l.state, l.confidence, l.method])).toEqual([
       ["Avenant", "corrigé", undefined, undefined],
+      ["Contrat", "rejeté", 0.9, "texte"],
       ["Contrat", "validé", 0.9, "texte"],
     ]);
   });
