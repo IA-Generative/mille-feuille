@@ -74,6 +74,13 @@ repos:
         files: ^worker/classification/
         pass_filenames: false
 
+      - id: worker-template-matching-tests
+        name: worker/template_matching - pytest
+        entry: bash -c 'cd worker/template_matching && uv run pytest -q'
+        language: system
+        files: ^worker/template_matching/
+        pass_filenames: false
+
       - id: worker-extraction-tests
         name: worker/extraction - pytest
         entry: bash -c 'cd worker/extraction && uv run pytest -q'
