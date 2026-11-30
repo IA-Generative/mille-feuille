@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.89.0](https://github.com/IA-Generative/mille-feuille/compare/v0.88.0...v0.89.0) (2026-11-30)
+
+
+### Features
+
+* **backend:** dire si une entité a été trouvée là où elle était demandée ([bc9e770](https://github.com/IA-Generative/mille-feuille/commit/bc9e77016c3e00ba4c8aab65be525dfef0c39040))
+* **frontend:** signaler les valeurs trouvées hors de l'endroit demandé ([927ba98](https://github.com/IA-Generative/mille-feuille/commit/927ba98e35bc8e81f7d4b5c2433042090263e926))
+* **worker:** chercher les entités dans tout le dossier, portée comprise ([2cf0c8f](https://github.com/IA-Generative/mille-feuille/commit/2cf0c8ff7ad715a2f12f809a53907f12744bae4c))
+
 ## [0.88.0](https://github.com/IA-Generative/mille-feuille/compare/v0.87.2...v0.88.0) (2026-11-30)
 
 
