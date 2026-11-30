@@ -412,6 +412,12 @@ class DossierAnalysisRepository:
         except Exception:
             logger.warning("Réponses prêtes non rafraîchies après la correction de %s", element.id, exc_info=True)
 
+    async def retained_bounding_box_id(self, element: AnalysisElement) -> uuid.UUID | None:
+        if element.retained_version_id is None:
+            return None
+        retained = await self.db.get(AnalysisElementVersion, element.retained_version_id)
+        return retained.bounding_box_id if retained is not None else None
+
     async def restore_version(
         self,
         element: AnalysisElement,
@@ -430,6 +436,8 @@ class DossierAnalysisRepository:
             author_id=author_id,
             reason=reason,
             restored_from_version_id=version.id,
+            # La zone fait partie de ce qu'on restaure (aucune : celle du modèle).
+            bounding_box_id=version.bounding_box_id,
         )
 
     async def _flag_stale_syntheses(self, element: AnalysisElement) -> None:

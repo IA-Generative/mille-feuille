@@ -234,6 +234,8 @@ async def add_element_version(
             reason=body.reason,
             source_type=body.source_type,
             source_id=body.source_id,
+            # Changer la valeur ne défait pas une zone corrigée.
+            bounding_box_id=await repository.retained_bounding_box_id(element),
         )
     except InvalidElementValueError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error

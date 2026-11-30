@@ -100,7 +100,8 @@ async def record_validation(
       (le modèle d'analyse n'a pas d'état « rejeté »).
 
     Une zone corrigée crée toujours une nouvelle BoundingBox (jamais de mutation
-    de celle de la prédiction), rattachée à la première page de la prédiction."""
+    de celle de la prédiction), rattachée à la page sur laquelle on décide. Sans
+    nouvelle zone, celle déjà corrigée reste."""
     element = await ensure_element(repository, prediction, page)
     # Un autre instructeur est en train de modifier cet élément (#118) : ElementLockedError.
     ensure_not_locked_by_other(element, user_id)
@@ -115,11 +116,12 @@ async def record_validation(
     if status == PredictionValidationStatus.CORRECTED and corrected_value is not None:
         value = {"label" if element.kind == AnalysisElementKind.CLASSIFICATION else "value": corrected_value}
 
-    bbox = None
+    box_id = retained.bounding_box_id if retained is not None else None
     if bounding_box:
-        bbox = BoundingBox(document_page_id=prediction.pages[0].id, **bounding_box)
+        bbox = BoundingBox(document_page_id=page.id, **bounding_box)
         repository.db.add(bbox)
         await repository.db.flush()
+        box_id = bbox.id
 
     version = await repository.add_version(
         element,
@@ -128,7 +130,7 @@ async def record_validation(
         author_id=user_id,
         reason=_REASON[status],
         validation_status=status.value,
-        bounding_box_id=bbox.id if bbox else None,
+        bounding_box_id=box_id,
         commit=False,
     )
     if status == PredictionValidationStatus.REJECTED:
