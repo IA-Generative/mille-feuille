@@ -25,8 +25,8 @@ describe("jeu de référence", () => {
     const view = open();
     expect(view.text()).toContain("ces chiffres sont inventés");
     await view.findAll("button").find((b) => b.text() === "Figer une nouvelle version")!.trigger("click");
-    expect(view.find("#reference-version").findAll("option")).toHaveLength(3);
-    expect(view.text()).toContain("Version 3 figée");
+    expect(view.find("#reference-version").findAll("option")).toHaveLength(5);
+    expect(view.text()).toContain("Version 5 figée");
   });
 
   it("montre l'écart quand on compare, et filtre les erreurs", async () => {
@@ -36,5 +36,17 @@ describe("jeu de référence", () => {
     expect(view.text()).toContain("Écart de F1");
     await view.find("#reference-error-type").setValue("missed");
     expect(view.findAll(".re__item")).toHaveLength(1);
+  });
+
+  it("trace l'évolution, la lit au clavier et la donne en tableau", async () => {
+    const view = open();
+    expect(view.findAll("path.chart__line")).toHaveLength(3);
+    expect(view.findAll("circle.chart__dot")).toHaveLength(12);
+    await view.find("svg").trigger("keydown", { key: "ArrowRight" });
+    expect(view.find(".chart__tip").text()).toContain("n° 1");
+    expect(view.findAll(".ev__table tbody tr")).toHaveLength(4);
+    // Une entité absente d'une version n'y a pas de point, au lieu d'un zéro.
+    await view.find("#reference-evolution-of").setValue("loyer");
+    expect(view.findAll("circle.chart__dot")).toHaveLength(12);
   });
 });

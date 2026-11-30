@@ -34,6 +34,11 @@ export interface ReferenceError {
   page: number;
 }
 
+export interface HistoryPoint {
+  version: ReferenceVersion;
+  scores: DefinitionScore[];
+}
+
 export interface Configuration {
   id: string;
   label: string;
