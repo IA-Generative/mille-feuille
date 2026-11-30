@@ -30,8 +30,12 @@ export interface LabelExample {
   size: number;
   /** Où le serveur sert le fichier (avec la session). */
   fileUrl: string;
-  /** Aperçu (URL d'objet) chargé depuis le serveur : n'existe que pour une image. */
+  /** Nombre de pages : un PDF est découpé en une capture par page, une image est sa seule page. */
+  pageCount: number;
+  /** Aperçu de la première page (URL d'objet) chargé depuis le serveur. */
   previewUrl: string | null;
+  /** Aperçu de chaque page (URL d'objet, `null` tant qu'il n'est pas chargé) : on y trace les zones. */
+  pagePreviews: (string | null)[];
 }
 
 /** Un rectangle, en fractions (0 à 1) de la page. */
@@ -42,9 +46,12 @@ export interface ZoneRect {
   y1: number;
 }
 
-/** Zone où chercher une entité, tracée sur un exemple d'un label (absent : valable pour toutes les pages lues). */
+/** Zone où chercher une entité, tracée sur une page d'un exemple d'un label (absent : valable pour toutes les pages
+ * lues). Sur une page du dossier reconnue comme cette page d'exemple, la zone y est reportée. */
 export interface EntityZone extends ZoneRect {
   exampleId: string | null;
+  /** La page de l'exemple (un PDF en a plusieurs) ; `null` : la première. */
+  pageNumber: number | null;
 }
 
 export interface EntityDefinition {

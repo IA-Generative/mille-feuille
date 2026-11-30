@@ -4,8 +4,9 @@ import type { LabelExample } from "@/types/analyse";
 import { API_BASE_URL, ApiError, apiFetch, userMessage } from "@/utils/api";
 
 // Documents d'exemple d'un label (PDF ou image), conservés côté serveur : `GET|POST /api/analyses/{id}/classification/
-// labels/{label}/examples`, `DELETE …/{example}` et `GET …/{example}/file`. Ils servent à reconnaître le label et à
-// tracer les zones où chercher une entité (EntityLocation). Le serveur les renvoie avec l'analyse : `seedExamples`
+// labels/{label}/examples`, `DELETE …/{example}`, `GET …/{example}/file` et `GET …/{example}/pages/{n}` (la capture
+// d'une page : un PDF est découpé à l'envoi). Ils servent à reconnaître le label (classification visuelle) et à tracer,
+// page par page, les zones où chercher une entité (EntityLocation). Le serveur les renvoie avec l'analyse : `seedExamples`
 // remplit ce magasin à chaque chargement, qui fait foi pour l'affichage.
 
 export const MAX_EXAMPLES_PER_LABEL = 10;
@@ -28,24 +29,41 @@ function mapExample(analyseId: string, labelId: string, api: any): LabelExample 
     name: api.name,
     kind: api.kind,
     size: api.size,
+    // Un exemple déposé avant le découpage en pages n'a pas encore de nombre : une image en a une, un PDF aucune
+    // tant que le serveur ne l'a pas découpé.
+    pageCount: api.page_count ?? (api.kind === "image" ? 1 : 0),
     previewUrl: null,
+    pagePreviews: [],
     fileUrl: `${baseOf(analyseId, labelId)}/${api.id}/file`,
   };
 }
 
-/** L'aperçu d'une image : le fichier est servi avec la session, on le charge donc nous-mêmes (URL d'objet). */
+const pageUrl = (example: LabelExample, pageNumber: number) => example.fileUrl.replace(/\/file$/, `/pages/${pageNumber}`);
+
+/** Les aperçus des pages : servis avec la session, on les charge donc nous-mêmes (URL d'objet). */
 async function loadPreview(labelId: string, example: LabelExample) {
-  if (example.kind !== "image" || example.previewUrl) return;
-  try {
-    const response = await fetch(`${API_BASE_URL}${example.fileUrl}`, { credentials: "include" });
-    if (!response.ok) return;
-    const url = URL.createObjectURL(await response.blob());
-    const target = examplesByLabel.value[labelId]?.find((candidate) => candidate.id === example.id);
-    if (target) target.previewUrl = url;
-    else URL.revokeObjectURL(url);
-  } catch {
-    // Pas d'aperçu : l'exemple reste utilisable.
+  if (example.pagePreviews.length > 0) return;
+  const urls = await Promise.all(
+    Array.from({ length: example.pageCount }, async (_, index) => {
+      try {
+        const response = await fetch(`${API_BASE_URL}${pageUrl(example, index + 1)}`, { credentials: "include" });
+        return response.ok ? URL.createObjectURL(await response.blob()) : null;
+      } catch {
+        return null; // Pas d'aperçu : l'exemple reste utilisable.
+      }
+    }),
+  );
+  const target = examplesByLabel.value[labelId]?.find((candidate) => candidate.id === example.id);
+  if (!target) {
+    for (const url of urls) if (url) URL.revokeObjectURL(url);
+    return;
   }
+  target.pagePreviews = urls;
+  target.previewUrl = urls[0] ?? null;
+}
+
+function revokePreviews(example: LabelExample | undefined) {
+  for (const url of example?.pagePreviews ?? []) if (url) URL.revokeObjectURL(url);
 }
 
 /** Remplit le magasin avec les exemples que le serveur vient de renvoyer (à chaque chargement d'une analyse). */
@@ -56,7 +74,10 @@ export function seedExamples(analyseId: string, apiLabels: any[]) {
     next[label.id] = (label.examples ?? []).map((api: any) => {
       const example = mapExample(analyseId, label.id, api);
       // Un aperçu déjà chargé est gardé : rien à retélécharger.
-      return { ...example, previewUrl: previous.find((p) => p.id === example.id)?.previewUrl ?? null };
+      const loaded = previous.find((p) => p.id === example.id);
+      return loaded && loaded.pageCount === example.pageCount
+        ? { ...example, previewUrl: loaded.previewUrl, pagePreviews: loaded.pagePreviews }
+        : example;
     });
   }
   examplesByLabel.value = next;
@@ -107,7 +128,7 @@ export function useLabelExamples() {
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) return userMessage(error, "L'exemple n'a pas pu être retiré.");
     }
-    if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+    revokePreviews(target);
     examplesByLabel.value = { ...examplesByLabel.value, [labelId]: list.filter((example) => example.id !== exampleId) };
     return null;
   }

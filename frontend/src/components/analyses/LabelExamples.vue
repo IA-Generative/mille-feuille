@@ -49,7 +49,8 @@ function onDrop(event: DragEvent) {
   <div class="label-examples">
     <p class="label-examples__title">Documents d'exemple</p>
     <p class="fr-hint-text label-examples__hint">
-      Ajoutez des PDF ou des images qui ressemblent aux pages de ce label. Dans l'onglet Extraction, vous pourrez y tracer les
+      Ajoutez des PDF ou des images qui ressemblent aux pages de ce label : les pages des dossiers leur sont aussi comparées
+      à l'image. Sans exemple, le label n'est reconnu que par son texte. Dans l'onglet Extraction, vous pourrez y tracer les
       zones où chercher une entité.
     </p>
 
@@ -86,7 +87,7 @@ function onDrop(event: DragEvent) {
         </span>
         <span class="label-examples__meta">
           <span class="label-examples__name" :title="example.name">{{ example.name }}</span>
-          <span class="label-examples__size">{{ example.kind === "pdf" ? "PDF" : "Image" }} · {{ formatSize(example.size) }}</span>
+          <span class="label-examples__size">{{ example.kind === "pdf" ? "PDF" : "Image" }}<template v-if="example.pageCount > 1"> · {{ example.pageCount }} pages</template> · {{ formatSize(example.size) }}</span>
         </span>
         <DsfrButton
           :label="`Retirer ${example.name}`"
