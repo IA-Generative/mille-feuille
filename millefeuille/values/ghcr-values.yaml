@@ -25,6 +25,8 @@ worker_classification:
   image: {registry: "ghcr.io", repository: "worker-classification"}
 worker_extraction:
   image: {registry: "ghcr.io", repository: "worker-extraction"}
+worker_template_matching:
+  image: {registry: "ghcr.io", repository: "worker-template-matching"}
 worker_ocr_layout:
   image: {registry: "ghcr.io", repository: "worker-ocr-layout"}
 worker_ocr:

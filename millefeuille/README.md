@@ -2855,6 +2855,249 @@ Kubernetes: `>=1.25.0-0`
 | worker_render.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
 | worker_render.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
 
+### WorkerTemplateMatching
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.affinity | object | `{}` | Affinity used for app pod. |
+| worker_template_matching.args | list | `[]` | Worker_template_matching container command args. |
+| worker_template_matching.automountServiceAccountToken | bool | `false` | Mount the ServiceAccount token into the app pods. Defaults to false so a compromised container holds no API credentials; the API server does not need the token unless the app actually talks to the Kubernetes API. Applied at pod level so it holds even when `serviceAccount.name` points at an SA that automounts. |
+| worker_template_matching.command | list | `[]` | Worker_template_matching container command. |
+| worker_template_matching.containerPort | int | `8080` | Worker_template_matching container port number. Set to `null`/`0` (and disable `service`/probes) for components that don't listen on any port (e.g. a queue consumer). |
+| worker_template_matching.containerPortName | string | `"http"` | Worker_template_matching container port name. |
+| worker_template_matching.deploymentType | string | `"Deployment"` | Workload kind to deploy the app as. One of "Deployment", "StatefulSet" or "DaemonSet" (validated at render time - an unknown value fails instead of producing a release with no workload). Use the top-level `jobs` / `cronjobs` maps for one-off or scheduled workloads. Some values only apply to certain kinds: `replicaCount`/`autoscaling` and `strategy` are Deployment-only (`autoscaling` also works on a StatefulSet), `volumeClaims`/`extraVolumeClaims` are StatefulSet-only, and `updateStrategy` covers StatefulSet and DaemonSet. |
+| worker_template_matching.dnsConfig | object | `{}` | Pod DNS configuration, merged with `dnsPolicy` by the kubelet. |
+| worker_template_matching.dnsPolicy | string | `""` (`ClusterFirstWithHostNet` when `hostNetwork` is true) | Pod DNS policy. Left empty, it defaults to `ClusterFirstWithHostNet` when `hostNetwork` is true (otherwise a hostNetwork pod silently stops resolving cluster DNS) and to the Kubernetes default `ClusterFirst` when it isn't. |
+| worker_template_matching.enableServiceLinks | bool | `false` | Inject the legacy `{SVC}_SERVICE_HOST`/`_PORT` environment variables for every Service in the namespace. Defaults to false: the variables are rarely used, leak the namespace's topology into every container, and can collide with the app's own configuration. Set to true only for an app that genuinely reads them. |
+| worker_template_matching.env | object | `{}` | Map or array of environment variables to inject into the app container (`valueFrom` supported). |
+| worker_template_matching.envCm | object | `{}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
+| worker_template_matching.envFrom | list | `[]` | Worker_template_matching container env variables loaded from configmap or secret reference. List or map (merged with `global.envFrom` above, global entries first); see `global.envFrom` for both forms. |
+| worker_template_matching.envSecret | object | `{}` | Map of environment variables to inject into a secret loaded by the app container (`valueFrom` not supported). Values placed here are stored in plain text in the values file AND in the Helm release secret, so use it for non-sensitive-but-secret-shaped config only. For real credentials prefer referencing a Secret you manage elsewhere via `envFrom`, or have an operator materialise it (see the `VaultStaticSecret` example under `extraObjects`). |
+| worker_template_matching.extraContainers | list | `[]` | Extra containers to add to the app pod as sidecars. |
+| worker_template_matching.extraPorts | list | `[]` | Worker_template_matching extra container ports. |
+| worker_template_matching.extraVolumeClaims | list | `[]` | Additional volumeClaims to add, concatenated with `volumeClaims` above at render time. |
+| worker_template_matching.extraVolumeMounts | list | `[]` | Additional volumeMounts to add, concatenated with `volumeMounts` above at render time. |
+| worker_template_matching.extraVolumes | list | `[]` | Additional volumes to add, concatenated with `volumes` above at render time (e.g. to mount a cert or config from a values override without repeating the chart's own volumes). |
+| worker_template_matching.hostAliases | list | `[]` | Host aliases that will be injected at pod-level into /etc/hosts. |
+| worker_template_matching.hostNetwork | bool | `false` | Share the host network namespace. Container ports then bind directly on the node, so they must not collide with anything else running there. |
+| worker_template_matching.hostPID | bool | `false` | Share the host PID namespace (lets the container see and signal host processes). |
+| worker_template_matching.imagePullSecrets | list | `[]` | Image credentials configuration. |
+| worker_template_matching.initContainers | list | `[]` | Init containers to add to the app pod. |
+| worker_template_matching.nodeSelector | object | `{}` | Default node selector for app. |
+| worker_template_matching.podAnnotations | object | `{}` | Annotations for the app deployed pods. |
+| worker_template_matching.podLabels | object | `{}` | Labels for the app deployed pods. |
+| worker_template_matching.podSecurityContext | object | `{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard. Rendered via `toYaml`, so any `PodSecurityContext` field is accepted. Adjust the UID/GID to whatever your image actually ships with - `runAsNonRoot` makes the kubelet refuse to start a container that would run as root, which is the intended failure mode rather than something to switch off. Set to `null` to omit the block entirely. |
+| worker_template_matching.priorityClassName | string | `""` | PriorityClass to schedule the pods with (e.g. `system-node-critical` for a node agent that must not be evicted under pressure). |
+| worker_template_matching.replicaCount | int | `1` | The number of application controller pods to run. Ignored when `deploymentType` is "DaemonSet" (one pod per node) or when `autoscaling.enabled` is true. |
+| worker_template_matching.revisionHistoryLimit | int | `10` | Revision history limit for the app. |
+| worker_template_matching.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000}` | Container-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard: no privilege escalation, no capabilities, immutable root filesystem. Rendered via `toYaml`, so any `SecurityContext` field is accepted. Note `readOnlyRootFilesystem` requires the app to write only to mounted volumes - the default `volumes`/`volumeMounts` below provide an `emptyDir` on /tmp for that reason. Set to `null` to omit the block entirely. |
+| worker_template_matching.terminationGracePeriodSeconds | int | `null` (Kubernetes default of 30) | Grace period, in seconds, given to the pod to shut down cleanly before it is killed. |
+| worker_template_matching.tolerations | list | `[]` | Default tolerations for app. |
+| worker_template_matching.topologySpreadConstraints | list | `[]` | Topology spread constraints used to spread the pods across failure domains. |
+| worker_template_matching.updateStrategy | object | `{}` | Update strategy applied when `deploymentType` is "StatefulSet" or "DaemonSet" (ignored for a Deployment, which uses `strategy` above). Rendered verbatim via `toYaml`, so it takes the native `StatefulSetUpdateStrategy`/`DaemonSetUpdateStrategy` shape of the selected kind; left empty, Kubernetes applies its own default (`RollingUpdate` for both). |
+| worker_template_matching.volumeClaims | list | `[]` | List of volumeClaims to add, rendered as the StatefulSet's `volumeClaimTemplates`. Requires `deploymentType: "StatefulSet"` - setting it on a Deployment or DaemonSet fails at render time rather than being silently dropped (use `volumes`/`extraVolumes` there instead). |
+| worker_template_matching.volumeMounts | list | `[{"mountPath":"/tmp","name":"tmp"}]` | List of mounts to add (normally used with `volumes` or `volumeClaims`). Prefer this for mounts the chart itself always needs; use `extraVolumeMounts` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to the `/tmp` mount backing the hardened `readOnlyRootFilesystem` default (see `volumes` above). |
+| worker_template_matching.volumes | list | `[{"emptyDir":{},"name":"tmp"}]` | List of volumes to add. Prefer this for volumes the chart itself always needs (e.g. security-hardening `emptyDir`s); use `extraVolumes` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to a `/tmp` `emptyDir`, which is what makes the default `securityContext.readOnlyRootFilesystem: true` usable - drop it only if you also relax that. Helm replaces lists wholesale rather than merging them, so overriding this key means restating the entries you want to keep. |
+
+#### Autoscaling
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.autoscaling.enabled | bool | `false` | Enable Horizontal Pod Autoscaler for the app. |
+| worker_template_matching.autoscaling.maxReplicas | int | `3` | Maximum number of replicas for the app. |
+| worker_template_matching.autoscaling.minReplicas | int | `1` | Minimum number of replicas for the app. |
+| worker_template_matching.autoscaling.targetCPUUtilizationPercentage | int | `80` | Average CPU utilization percentage for the app. |
+| worker_template_matching.autoscaling.targetMemoryUtilizationPercentage | int | `80` | Average memory utilization percentage for the app. |
+
+#### GrpcRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.grpcRoute.annotations | object | `{}` | Additional GRPCRoute annotations. |
+| worker_template_matching.grpcRoute.enabled | bool | `false` | Enable a GRPCRoute resource for this service. |
+| worker_template_matching.grpcRoute.hostnames | list | `[]` | Hostnames for the GRPCRoute to match. |
+| worker_template_matching.grpcRoute.labels | object | `{}` | Additional GRPCRoute labels. |
+| worker_template_matching.grpcRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the GRPCRoute to. |
+| worker_template_matching.grpcRoute.rules | list | `[]` | Routing rules for the GRPCRoute. |
+
+#### HttpRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.httpRoute.annotations | object | `{}` | Additional HTTPRoute annotations. |
+| worker_template_matching.httpRoute.enabled | bool | `false` | Enable an HTTPRoute resource for this service. |
+| worker_template_matching.httpRoute.hostnames | list | `[]` | Hostnames for the HTTPRoute to match. |
+| worker_template_matching.httpRoute.labels | object | `{}` | Additional HTTPRoute labels. |
+| worker_template_matching.httpRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the HTTPRoute to. |
+| worker_template_matching.httpRoute.rules | list | `[]` | Routing rules for the HTTPRoute. |
+
+#### Image
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.image.digest | string | `""` | Image digest (`sha256:...`). When set it takes precedence over `tag`, pinning the exact image content so the same release can never resolve to a different build - preferred over a mutable tag for anything you deploy to production. |
+| worker_template_matching.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy for the app. |
+| worker_template_matching.image.registry | string | `"ghcr.io"` | Registry to use for the app. |
+| worker_template_matching.image.repository | string | `"ia-generative/mille-feuille/worker-template-matching"` | Repository to use for the app. |
+| worker_template_matching.image.tag | string | `""` | Tag to use for the app. Overrides the image tag whose default is the chart appVersion. |
+
+#### Ingress
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.ingress.annotations | object | `{}` | Additional ingress annotations. |
+| worker_template_matching.ingress.className | string | `""` | Defines which ingress controller will implement the resource. |
+| worker_template_matching.ingress.enabled | bool | `false` | Whether or not ingress should be enabled. |
+| worker_template_matching.ingress.hosts[0].name | string | `"domain.local"` | Name of the host record. |
+| worker_template_matching.ingress.hosts[0].paths | list | `[{"backend":{"portNumber":null,"serviceName":""},"path":"/","pathType":"Prefix"}]` | Paths of the host record to manage routing (avoids repeating the same host for multiple paths/backends). |
+| worker_template_matching.ingress.hosts[0].paths[0].backend.portNumber | string | `nil` | Port used by the backend service linked to the path (leave null to use the app service port). |
+| worker_template_matching.ingress.hosts[0].paths[0].backend.serviceName | string | `""` | Name of the backend service linked to the path (leave empty to use the app service). |
+| worker_template_matching.ingress.hosts[0].paths[0].path | string | `"/"` | Path of the host record to manage routing. |
+| worker_template_matching.ingress.hosts[0].paths[0].pathType | string | `"Prefix"` | Path type of the host record. |
+| worker_template_matching.ingress.labels | object | `{}` | Additional ingress labels. |
+| worker_template_matching.ingress.tls | list | `[]` | Enable TLS configuration. |
+
+#### KedaAutoscaler
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.kedaAutoscaler.behavior.scaleDown.stabilizationWindowSeconds | int | `300` | Stabilization window for scaling down (in seconds). |
+| worker_template_matching.kedaAutoscaler.behavior.scaleUp.stabilizationWindowSeconds | int | `30` | Stabilization window for scaling up (in seconds). |
+| worker_template_matching.kedaAutoscaler.cooldownPeriod | int | `300` | Cooldown period before scaling down (in seconds). |
+| worker_template_matching.kedaAutoscaler.enabled | bool | `false` | Enable KEDA autoscaling on the Celery Redis queue (ScaledObject + TriggerAuthentication). Mutually exclusive with `autoscaling.enabled` (KEDA manages its own HPA). |
+| worker_template_matching.kedaAutoscaler.fallback.failureThreshold | int | `3` | Failure threshold to activate fallback. |
+| worker_template_matching.kedaAutoscaler.fallback.replicas | int | `1` | Number of replicas during fallback. |
+| worker_template_matching.kedaAutoscaler.maxReplicaCount | int | `4` | Maximum number of replicas. |
+| worker_template_matching.kedaAutoscaler.minReplicaCount | int | `1` | Minimum number of replicas. |
+| worker_template_matching.kedaAutoscaler.pollingInterval | int | `30` | Interval between trigger checks (in seconds). |
+| worker_template_matching.kedaAutoscaler.redis.address | string | `""` | Redis address. KEDA runs in its own namespace, so it must be a FQDN. Leave empty to use `<redis.fullnameOverride>.<namespace>.svc.cluster.local:6379` (KEDA is not Sentinel-aware). |
+| worker_template_matching.kedaAutoscaler.redis.authenticationRef | string | `""` | Name of the KEDA `TriggerAuthentication` created when `secretRef`/`secretKey` are set. Defaults to the component full name. |
+| worker_template_matching.kedaAutoscaler.redis.listLength | string | `"5"` | Target list length per replica. |
+| worker_template_matching.kedaAutoscaler.redis.listName | string | `"template_matching"` | Redis list (Celery queue) to monitor. |
+| worker_template_matching.kedaAutoscaler.redis.password | string | `""` | Redis password (optional, prefer `secretRef`). |
+| worker_template_matching.kedaAutoscaler.redis.secretKey | string | `""` | Key of the Redis password in that Secret. |
+| worker_template_matching.kedaAutoscaler.redis.secretRef | string | `""` | Name of the Secret holding the Redis password (templated). |
+
+#### Metrics
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.metrics.enabled | bool | `false` | Deploy metrics service. |
+| worker_template_matching.metrics.service.annotations | object | `{}` | Metrics service annotations. |
+| worker_template_matching.metrics.service.labels | object | `{}` | Metrics service labels. |
+| worker_template_matching.metrics.service.port | int | `9000` | Metrics service port. |
+| worker_template_matching.metrics.service.portName | string | `"metrics"` | Metrics service port name. |
+| worker_template_matching.metrics.service.targetPort | int | `9000` | Metrics service target port. |
+| worker_template_matching.metrics.service.type | string | `"ClusterIP"` | Type of metrics service to create. |
+| worker_template_matching.metrics.serviceMonitor.annotations | object | `{}` | Prometheus ServiceMonitor annotations. |
+| worker_template_matching.metrics.serviceMonitor.enabled | bool | `false` | Enable a prometheus ServiceMonitor. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].basicAuth.password | string | `""` | The secret in the service monitor namespace that contains the password for authentication. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].basicAuth.username | string | `""` | The secret in the service monitor namespace that contains the username for authentication. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.key | string | `""` | Secret key to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.name | string | `""` | Secret name to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].honorLabels | bool | `false` | When true, honorLabels preserves the metric’s labels when they collide with the target’s labels. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].interval | string | `"30s"` | Prometheus ServiceMonitor interval. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].metricRelabelings | list | `[]` | Prometheus MetricRelabelConfigs to apply to samples before ingestion. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].path | string | `"/metrics"` | Path used by the Prometheus ServiceMonitor to scrape metrics. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].relabelings | list | `[]` | Prometheus RelabelConfigs to apply to samples before scraping. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].scheme | string | `""` | Prometheus ServiceMonitor scheme. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].scrapeTimeout | string | `"10s"` | Prometheus ServiceMonitor scrapeTimeout. If empty, Prometheus uses the global scrape timeout unless it is less than the target's scrape interval value in which the latter is used. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].selector | object | `{}` | Prometheus ServiceMonitor selector. |
+| worker_template_matching.metrics.serviceMonitor.endpoints[0].tlsConfig | object | `{}` | Prometheus ServiceMonitor tlsConfig. |
+| worker_template_matching.metrics.serviceMonitor.labels | object | `{}` | Prometheus ServiceMonitor labels. |
+
+#### NetworkPolicy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.networkPolicy.annotations | object | `{}` | Annotations to be added to the app NetworkPolicy. |
+| worker_template_matching.networkPolicy.create | bool | `false` | Create NetworkPolicy object for the app. The policy always selects this component's pods only (via its selector labels), never the whole namespace. |
+| worker_template_matching.networkPolicy.egress | list | `[]` | Egress rules for the NetworkPolicy object. |
+| worker_template_matching.networkPolicy.ingress | list | `[]` | Ingress rules for the NetworkPolicy object. |
+| worker_template_matching.networkPolicy.labels | object | `{}` | Labels to be added to the app NetworkPolicy. |
+| worker_template_matching.networkPolicy.policyTypes | list | `["Ingress"]` | Policy types used in the NetworkPolicy object. |
+
+#### Pdb
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.pdb.annotations | object | `{}` | Annotations to be added to app pdb. |
+| worker_template_matching.pdb.enabled | bool | `false` | Deploy a PodDisruptionBudget for the app |
+| worker_template_matching.pdb.labels | object | `{}` | Labels to be added to app pdb. |
+| worker_template_matching.pdb.maxUnavailable | string | `""` | Number of pods that are unavailable after eviction as number or percentage (eg.: 50%). Has higher precedence over `worker_template_matching.pdb.minAvailable`. |
+| worker_template_matching.pdb.minAvailable | string | `""` | Number of pods that are available after eviction as number or percentage (eg.: 50%). One of `minAvailable` / `maxUnavailable` must be set when `pdb.enabled` is true - a budget of 0 is the same as having no budget at all, so leaving both empty fails at render time. |
+
+#### Probes
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.probes.livenessProbe.failureThreshold | int | `3` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| worker_template_matching.probes.livenessProbe.httpGet.path | string | `"/"` | Worker_template_matching container healthcheck endpoint (livenessProbe is defined using `toYaml` so it is possible to override it completely). |
+| worker_template_matching.probes.livenessProbe.httpGet.port | int | `8080` | Port to use for healthcheck (defaults to container port). |
+| worker_template_matching.probes.livenessProbe.initialDelaySeconds | int | `30` | Number of seconds after the container has started before probe is initiated. |
+| worker_template_matching.probes.livenessProbe.periodSeconds | int | `30` | How often (in seconds) to perform the probe. |
+| worker_template_matching.probes.livenessProbe.successThreshold | int | `1` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| worker_template_matching.probes.livenessProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+| worker_template_matching.probes.readinessProbe.failureThreshold | int | `2` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| worker_template_matching.probes.readinessProbe.httpGet.path | string | `"/"` | Worker_template_matching container healthcheck endpoint (readinessProbe is defined using `toYaml` so it is possible to override it completely). |
+| worker_template_matching.probes.readinessProbe.httpGet.port | int | `8080` | Port to use for healthcheck (defaults to container port). |
+| worker_template_matching.probes.readinessProbe.initialDelaySeconds | int | `10` | Number of seconds after the container has started before probe is initiated. |
+| worker_template_matching.probes.readinessProbe.periodSeconds | int | `10` | How often (in seconds) to perform the probe. |
+| worker_template_matching.probes.readinessProbe.successThreshold | int | `2` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| worker_template_matching.probes.readinessProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+| worker_template_matching.probes.startupProbe.failureThreshold | int | `10` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| worker_template_matching.probes.startupProbe.httpGet.path | string | `"/"` | Worker_template_matching container healthcheck endpoint (startupProbe is defined using `toYaml` so it is possible to override it completely). |
+| worker_template_matching.probes.startupProbe.httpGet.port | int | `8080` | Port to use for healthcheck (defaults to container port). |
+| worker_template_matching.probes.startupProbe.initialDelaySeconds | int | `0` | Number of seconds after the container has started before probe is initiated. |
+| worker_template_matching.probes.startupProbe.periodSeconds | int | `10` | How often (in seconds) to perform the probe. |
+| worker_template_matching.probes.startupProbe.successThreshold | int | `1` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| worker_template_matching.probes.startupProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+
+#### Resources
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.resources.limits.cpu | string | `"500m"` | CPU limit for the app. |
+| worker_template_matching.resources.limits.memory | string | `"2Gi"` | Memory limit for the app. |
+| worker_template_matching.resources.requests.cpu | string | `"100m"` | CPU request for the app. |
+| worker_template_matching.resources.requests.memory | string | `"256Mi"` | Memory request for the app. |
+
+#### Service
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.service.enabled | bool | `true` | Whether or not to create a Service for the app. Set to `false` for components that don't accept traffic (e.g. a queue consumer with no `containerPort`). |
+| worker_template_matching.service.extraPorts | list | `[]` | Extra service ports. |
+| worker_template_matching.service.nodePort | int | `null` (allocated by Kubernetes) | Port used when type is `NodePort` to expose the service on the given node port. Left empty, Kubernetes allocates one from the configured node-port range, which avoids two releases of this chart colliding on the same hardcoded port. |
+| worker_template_matching.service.port | int | `80` | Port used by the service. |
+| worker_template_matching.service.portName | string | `"http"` | Port name used by the service. |
+| worker_template_matching.service.protocol | string | `"TCP"` | Protocol used by the service. |
+| worker_template_matching.service.type | string | `"ClusterIP"` | Type of service to create for the app. |
+
+#### ServiceAccount
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.serviceAccount.annotations | object | `{}` | Annotations applied to created service account. |
+| worker_template_matching.serviceAccount.automountServiceAccountToken | bool | `false` | Should the service account access token be automount in the pod. |
+| worker_template_matching.serviceAccount.clusterRole.create | bool | `false` | Should the clusterRole be created. |
+| worker_template_matching.serviceAccount.clusterRole.rules | list | `[]` | ClusterRole rules associated with the service account. |
+| worker_template_matching.serviceAccount.create | bool | `false` | Create a service account. |
+| worker_template_matching.serviceAccount.enabled | bool | `false` | Enable the service account. |
+| worker_template_matching.serviceAccount.name | string | `""` | Service account name. |
+| worker_template_matching.serviceAccount.role.create | bool | `false` | Should the role be created. |
+| worker_template_matching.serviceAccount.role.rules | list | `[]` | Role rules associated with the service account. |
+
+#### Strategy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_template_matching.strategy.rollingUpdate.maxSurge | int | `1` | The maximum number of pods that can be scheduled above the desired number of pods. |
+| worker_template_matching.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
+| worker_template_matching.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
+
 ## Sources
 
 **Source code:**

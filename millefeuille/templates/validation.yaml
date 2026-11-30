@@ -11,6 +11,7 @@ Add one `include` line per component when you add components to this chart.
 {{- include "helper.component.validate" (dict "root" . "name" "backend" "component" .Values.backend) }}
 {{- include "helper.component.validate" (dict "root" . "name" "worker_classification" "component" .Values.worker_classification) }}
 {{- include "helper.component.validate" (dict "root" . "name" "worker_extraction" "component" .Values.worker_extraction) }}
+{{- include "helper.component.validate" (dict "root" . "name" "worker_template_matching" "component" .Values.worker_template_matching) }}
 {{- include "helper.component.validate" (dict "root" . "name" "worker_document" "component" .Values.worker_document) }}
 {{- include "helper.component.validate" (dict "root" . "name" "worker_render" "component" .Values.worker_render) }}
 {{- end }}

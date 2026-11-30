@@ -197,7 +197,7 @@ worker_render:
     # Full endpoint (with scheme), same as the other workers.
     AWS_ENDPOINT_URL: "https://s3.fr-par.scw.cloud"
 
-# Celery worker - page classification (worker/classification): page screenshot read from S3, described by a VLM, then classified by an LLM.
+# Celery worker - page classification (worker/classification): page screenshot read from S3, described by a VLM, then classified by an LLM; and, for the labels with examples, compared to them by worker_template_matching.
 worker_classification:
   image:
     registry: "harbor.sdid.cpin.numerique-interieur.com"
@@ -219,14 +219,14 @@ worker_classification:
     startupProbe: null
     readinessProbe: null
     livenessProbe: null
-  # CLIP (visual classification, CPU) is loaded in memory by each Celery process: torch + the model weigh ~1.5 Gi.
+  # No model in memory: the visual classification is done by worker_template_matching.
   resources:
     requests:
-      memory: "1536Mi"
-      cpu: "500m"
+      memory: "384Mi"
+      cpu: "250m"
     limits:
-      memory: "3Gi"
-      cpu: "2"
+      memory: "1Gi"
+      cpu: "1"
   envFrom:
   - secretRef:
       name: "millefeuille-s3"
@@ -240,6 +240,52 @@ worker_classification:
     SSL_VERIFY: "true"
     CELERY_QUEUE_NAME: "classification"
     BACKEND_INTERNAL_URL: "http://millefeuille-backend:8000"
+    AWS_ENDPOINT_URL: "https://s3.fr-par.scw.cloud"
+
+# Celery worker - visual classification and zone location (worker/template_matching): the page screenshots are compared to
+# the pages of the label examples (SigLIP2 in ONNX, vectors in Qdrant), and the zones drawn on an example page are
+# carried onto a recognised page (SIFT + homography). Called by worker_classification and worker_extraction, which wait
+# for its answer: it never scales to zero.
+worker_template_matching:
+  image:
+    registry: "harbor.sdid.cpin.numerique-interieur.com"
+    repository: "mille-feuille-worker-template-matching"
+    pullPolicy: "Always"
+  serviceAccount:
+    enabled: true
+    create: true
+  # KEDA ScaledObject on the Celery Redis queue (`template_matching`) - see document_process above.
+  # Probes disabled - see document_process above for rationale.
+  kedaAutoscaler:
+    enabled: true
+    minReplicaCount: 1
+    maxReplicaCount: 4
+    redis:
+      secretRef: "millefeuille-redis"
+      secretKey: "REDIS_PASSWORD"
+  probes:
+    startupProbe: null
+    readinessProbe: null
+    livenessProbe: null
+  # Each of the two Celery processes loads the image model (ONNX Runtime, ~0.4 Gi of weights).
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2560Mi"
+      cpu: "2"
+  envFrom:
+  - secretRef:
+      name: "millefeuille-s3"
+  - secretRef:
+      name: "millefeuille-qdrant"
+  - secretRef:
+      name: "millefeuille-redis"
+  env:
+    SSL_VERIFY: "true"
+    CELERY_QUEUE_NAME: "template_matching"
+    QDRANT_URL: "http://millefeuille-qdrant:6333"
     AWS_ENDPOINT_URL: "https://s3.fr-par.scw.cloud"
 
 # Celery worker - entity extraction (worker/extraction): LLM structured output over the page text, no S3.

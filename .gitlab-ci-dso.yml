@@ -178,6 +178,29 @@ docker-build-worker-extraction:
       export IMAGE_NAMES="$TAGS"
       echo "Building with tags: $IMAGE_NAMES"
 
+docker-build-worker-template-matching:
+  extends:
+    - .docker-build-common
+  variables:
+    DOCKERFILE: "worker/template_matching/Dockerfile"
+    WORKING_DIR: "worker/template_matching"
+  before_script:
+    - |
+      SHORT_SHA=$(echo $CI_COMMIT_SHA | cut -c1-7)
+      APP_VERSION=$(grep '^version' backend/pyproject.toml | head -1 | cut -d'"' -f2)
+      if [ -z "$APP_VERSION" ]; then
+        echo "Error: Could not extract version from backend/pyproject.toml"
+        exit 1
+      fi
+      TAGS="mille-feuille/worker-template-matching:$SHORT_SHA"
+      TAGS="$TAGS mille-feuille/worker-template-matching:$CI_COMMIT_REF_SLUG"
+      TAGS="$TAGS mille-feuille/worker-template-matching:$APP_VERSION"
+      if echo "$APP_VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+        TAGS="$TAGS mille-feuille/worker-template-matching:latest"
+      fi
+      export IMAGE_NAMES="$TAGS"
+      echo "Building with tags: $IMAGE_NAMES"
+
 docker-build-worker-ocr-layout:
   extends:
     - .docker-build-common

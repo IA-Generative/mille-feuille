@@ -207,6 +207,32 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Classification visuelle par les exemples des labels et report des zones (file `template_matching`) : SigLIP2 en
+  # ONNX, vecteurs dans Qdrant, SIFT pour les zones. Appelé par worker-classification et worker-extraction, qui
+  # attendent sa réponse. Voir worker/template_matching/README.md.
+  worker-template-matching:
+    build:
+      context: ./worker/template_matching
+      dockerfile: Dockerfile
+      target: runtime
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      AWS_ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:-dev-only-rustfs-key-not-for-prod}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:-dev-only-rustfs-key-not-for-prod}
+      AWS_S3_BUCKET_NAME: mille-feuille
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-dev-only-qdrant-key-not-for-prod}
+    depends_on:
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    restart: unless-stopped
+
   # Extraction des entités (file `entity_extraction`) : LLM en structured output sur le texte des pages, sans S3.
   worker-extraction:
     build:
