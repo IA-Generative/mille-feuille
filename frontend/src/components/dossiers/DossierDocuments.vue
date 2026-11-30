@@ -25,6 +25,7 @@ const emit = defineEmits<{
   regenerateSummary: [documentId: string];
   add: [];
   changeSource: [documentId: string, sourceId: string | null];
+  view: [documentId: string];
 }>();
 
 // Un seul document en cours de changement de source à la fois.
@@ -108,6 +109,15 @@ function toggleSummary(docId: string) {
           <div class="dossier-documents__info">
             <span class="dossier-documents__name">{{ document.name }}</span>
             <span class="fr-text--xs dossier-documents__meta">{{ formatSize(document.size) }}</span>
+            <button
+              v-if="document.pages?.length"
+              type="button"
+              class="fr-link fr-text--xs dossier-documents__view"
+              :aria-label="`Voir les pages de ${document.name}`"
+              @click="emit('view', document.id)"
+            >
+              Voir {{ document.pages.length > 1 ? `les ${document.pages.length} pages` : "la page" }}
+            </button>
             <DsfrBadge
               v-if="document.label"
               :label="document.label"

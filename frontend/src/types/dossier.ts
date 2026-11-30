@@ -79,7 +79,17 @@ export interface Summary {
   createdAt: string;
 }
 
+/** Une page d'un document : son texte extrait (ce que lisent les modèles) et la présence d'une image. */
+export interface DocumentPage {
+  id: string;
+  pageNumber: number;
+  content: string;
+  hasScreenshot: boolean;
+}
+
 export interface DossierDocument {
+  /** Pages extraites, dans l'ordre ; vide tant que l'extraction de texte n'a rien produit. */
+  pages?: DocumentPage[];
   id: string;
   name: string;
   size: number;
