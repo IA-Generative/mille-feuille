@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.89.2](https://github.com/IA-Generative/mille-feuille/compare/v0.89.1...v0.89.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **backend:** lire la page d'un fichier précis avec read_page ([60678f9](https://github.com/IA-Generative/mille-feuille/commit/60678f967bb08e4d0c34ea3ea6fa9149d82eef38)), closes [#727](https://github.com/IA-Generative/mille-feuille/issues/727)
+
 ## [0.89.1](https://github.com/IA-Generative/mille-feuille/compare/v0.89.0...v0.89.1) (2026-11-30)
 
 
