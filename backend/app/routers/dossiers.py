@@ -937,6 +937,7 @@ async def list_results(
                 name=prediction.name,
                 value=prediction.value,
                 confidence=prediction.confidence,
+                in_scope=prediction.in_scope,
                 document_id=document.id,
                 document_name=document.name,
                 pages=pages,

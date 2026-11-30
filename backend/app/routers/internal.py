@@ -230,6 +230,7 @@ async def add_document_prediction(
         entity_definition_id=body.entity_definition_id,
         example_id=body.example_id,
         example_page_number=body.example_page_number,
+        in_scope=body.in_scope,
         page_ids=body.page_ids,
         bounding_box_ids=body.bounding_box_ids,
         passages=[PredictionPassage(**passage.model_dump()) for passage in body.passages],

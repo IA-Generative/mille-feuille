@@ -94,6 +94,9 @@ async def record_prediction(unit_id: uuid.UUID, prediction_id: uuid.UUID, page_i
         logger.exception("Analyse de dossier : échec de création de l'élément de la prédiction %s", prediction_id)
 
 
+OUT_OF_SCOPE_REASON = "Trouvée hors de l'endroit demandé."
+
+
 async def _create_element_from_prediction(
     repository: DossierAnalysisRepository,
     unit: AnalysisUnit,
@@ -110,12 +113,18 @@ async def _create_element_from_prediction(
     analysis = await repository.db.get(DossierAnalysis, unit.analysis_id)
     if analysis is None:
         return None
-    return await repository.create_element(
+    element = await repository.create_element(
         analysis,
         origin=ElementVersionOrigin.MODEL,
         unit=unit,
         **prediction_element_args(prediction, page),
     )
+    # Trouvée ailleurs que là où la définition la demande : à vérifier (la reprise d'une exécution le conserve).
+    if prediction.in_scope is False:
+        element.needs_review = True
+        element.review_reason = OUT_OF_SCOPE_REASON
+        await repository.db.commit()
+    return element
 
 
 async def record_step_result(step_id: uuid.UUID) -> None:

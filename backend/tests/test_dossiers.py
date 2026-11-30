@@ -1020,3 +1020,26 @@ def test_the_text_extraction_of_a_document_is_journalled(client: TestClient) -> 
     assert (logged["label"], logged["status"]) == ("scan.pdf", "échec")
     assert [m for m in messages if m.startswith("essai")] == ["essai 2", "essai 3", "essai 4"]
     assert messages[-1] == "illisible"
+
+
+def test_an_entity_found_elsewhere_than_asked_is_flagged(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse portée")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier portée", "analyse_id": analyse_id}).json()
+    uploaded = client.post(
+        f"/api/dossiers/{dossier['id']}/documents", files=[("files", ("cni.pdf", b"x", "application/pdf"))]
+    ).json()
+    document_id = uploaded["documents"][0]["id"]
+    page = client.post(
+        f"/api/internal/documents/{document_id}/pages",
+        json={"page_number": 1, "content": "Dupont"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    for value, in_scope in (("Dupont", True), ("Durand", False)):
+        client.post(
+            f"/api/internal/pages/{page['id']}/predictions",
+            json={"kind": "entity", "name": "nom", "value": value, "in_scope": in_scope},
+            headers=INTERNAL_HEADERS,
+        )
+
+    [document] = client.get(f"/api/dossiers/{dossier['id']}/extractions").json()
+    assert {e["value"]: e["in_scope"] for e in document["pages"][0]["entities"]} == {"Dupont": True, "Durand": False}
