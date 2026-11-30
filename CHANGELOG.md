@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.87.0](https://github.com/IA-Generative/mille-feuille/compare/v0.86.1...v0.87.0) (2026-11-30)
+
+
+### Features
+
+* **backend:** dossiers personnels et créateur membre de ses groupes ([b710442](https://github.com/IA-Generative/mille-feuille/commit/b71044201fffa8446478563a978007615080e8f3))
+* **frontend:** choisir « moi uniquement » à la création d'un dossier ([23f77c7](https://github.com/IA-Generative/mille-feuille/commit/23f77c74a4cf31302cf1e67603fbcbc243dd7b58))
+* **sdk:** accepter la visibilité personnelle d'un dossier ([42c0cee](https://github.com/IA-Generative/mille-feuille/commit/42c0cee0d102a516a35777b57ad17ae2b163f0f5))
+
 ## [0.86.1](https://github.com/IA-Generative/mille-feuille/compare/v0.86.0...v0.86.1) (2026-11-30)
 
 
