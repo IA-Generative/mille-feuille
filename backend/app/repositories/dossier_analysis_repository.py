@@ -124,6 +124,7 @@ class DossierAnalysisRepository:
             definition_name=element.definition_name,
             document_id=element.document_id,
             first_page_number=element.first_page_number,
+            passage=element.passage,
             source_prediction_id=element.source_prediction_id,
             origin_element_id=element.origin_element_id,
             needs_review=element.needs_review,
@@ -280,6 +281,8 @@ class DossierAnalysisRepository:
         reason: str | None = None,
         source_type: str | None = None,
         source_id: uuid.UUID | None = None,
+        passage: dict | None = None,
+        bounding_box_id: uuid.UUID | None = None,
         commit: bool = True,
     ) -> AnalysisElement:
         """Crée un élément et sa première version. Lève
@@ -296,6 +299,7 @@ class DossierAnalysisRepository:
             document_id=document_id,
             first_page_number=first_page_number,
             source_prediction_id=source_prediction_id,
+            passage=passage,
         )
         self.db.add(element)
         await self.db.flush()
@@ -310,6 +314,7 @@ class DossierAnalysisRepository:
             reason=reason,
             source_type=source_type,
             source_id=source_id,
+            bounding_box_id=bounding_box_id,
         )
         self.db.add(version)
         await self.db.flush()

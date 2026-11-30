@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.models.dossier_analysis import (
     AnalysisElementKind,
@@ -109,6 +109,8 @@ class AnalysisElementOut(BaseModel):
     definition_name: str | None
     document_id: uuid.UUID | None
     first_page_number: int | None
+    # Annotation faite à la main : le passage de la page d'où vient la valeur.
+    passage: dict | None = None
     source_prediction_id: uuid.UUID | None
     origin_element_id: uuid.UUID | None
     needs_review: bool
@@ -184,6 +186,30 @@ class AnalysisRevisionOut(AnalysisRevisionSummaryOut):
 VersionSource = Literal["chat_message", "note", "proposal"]
 
 
+class ZoneIn(BaseModel):
+    x_min: float = Field(ge=0, le=1)
+    y_min: float = Field(ge=0, le=1)
+    x_max: float = Field(ge=0, le=1)
+    y_max: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.x_max <= self.x_min or self.y_max <= self.y_min:
+            raise ValueError("Le rectangle est vide ou inversé")
+        return self
+
+
+class PassageIn(BaseModel):
+    char_start: int = Field(ge=0)
+    char_end: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.char_end <= self.char_start:
+            raise ValueError("Le passage est vide ou inversé")
+        return self
+
+
 class ElementCreateIn(BaseModel):
     """Élément ajouté à la main par un instructeur (y compris une relation)."""
 
@@ -193,6 +219,12 @@ class ElementCreateIn(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
     source_type: VersionSource | None = None
     source_id: uuid.UUID | None = None
+    # Annotation d'un document : la définition renseignée (son nom remplace `definition_name`), la page, la zone
+    # (fractions de la page) et le passage de son texte d'où vient la valeur.
+    definition_id: uuid.UUID | None = None
+    page_id: uuid.UUID | None = None
+    bounding_box: ZoneIn | None = None
+    passage: PassageIn | None = None
 
 
 class ElementVersionCreateIn(BaseModel):
@@ -206,6 +238,8 @@ class ElementVersionCreateIn(BaseModel):
     # Version retenue que l'instructeur avait sous les yeux : si l'élément a changé
     # depuis, l'écriture est refusée (409) au lieu d'écraser le travail d'un autre.
     base_version_id: uuid.UUID | None = None
+    # « rejeté » : retirer le résultat. Rien n'est effacé, une version antérieure se restaure.
+    validation_status: Literal["rejeté"] | None = None
 
 
 # --- API interne (worker) : unités de calcul ---
