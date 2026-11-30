@@ -5,12 +5,17 @@ import { computed, ref } from "vue";
 import { compareErrors } from "@/components/quality/reference/compare";
 import ComparisonRules from "@/components/quality/reference/ComparisonRules.vue";
 import ReferenceComparison from "@/components/quality/reference/ReferenceComparison.vue";
+import { explainComparison, explainMeasure } from "@/components/quality/reference/explain";
 import ReferenceErrors from "@/components/quality/reference/ReferenceErrors.vue";
+import ReferenceExplanation from "@/components/quality/reference/ReferenceExplanation.vue";
 import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue";
 import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
 import { useReferenceSet } from "@/composables/useReferenceSet";
 
 const { versions, available, selected, compared, earlier, measure, comparison, freeze } = useReferenceSet();
+const explanation = computed(() =>
+  comparison.value ? explainComparison(comparison.value, measure.value) : explainMeasure(measure.value),
+);
 const errors = computed(() =>
   comparison.value ? compareErrors(comparison.value.errors, measure.value.errors) : measure.value.errors,
 );
@@ -40,6 +45,7 @@ function onFreeze() {
       </select>
     </div>
 
+    <ReferenceExplanation :explanation="explanation" />
     <ReferenceComparison v-if="comparison" :before="comparison" :after="measure" />
     <ReferenceScores v-else :rows="measure.scores" />
     <ReferenceErrors :errors="errors" />
