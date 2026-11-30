@@ -43,8 +43,6 @@ Le détail d'une réponse (bouton à côté des pouces) dit quel chemin elle a p
 
 ## Reste à faire
 
-- **`read_page` ne distingue pas les fichiers** : il prend un numéro de page seul, et deux fichiers ont chacun une page 1.
-  Seule celle du dernier fichier est lisible. Il faut ajouter le fichier à l'outil.
 - Dans le journal des tâches : choisir une tâche, et noter « en attente de la classification » ou « de l'extraction de
   texte ».
 - Si la recherche reste vide sur un dossier dont le texte est disponible : vérifier son indexation.
