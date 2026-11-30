@@ -18,6 +18,7 @@ from app.repositories.document_draft_repository import (
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
 from app.repositories.dossier_repository import DossierRepository
 from app.repositories.execution_log_repository import ExecutionLogRepository
+from app.repositories.reference_measure_repository import ReferenceMeasureRepository
 from app.schemas.dossier import (
     AskedZoneIn,
     BoundingBoxIn,
@@ -43,6 +44,13 @@ from app.schemas.dossier_analysis import (
     AnalysisUnitCreateIn,
     AnalysisUnitRefOut,
     ReusedEntity,
+)
+from app.schemas.reference_set import (
+    InternalMeasureInputOut,
+    InternalMeasurePredictionIn,
+    InternalMeasureProgressIn,
+    InternalMeasureStageIn,
+    InternalMeasureStopOut,
 )
 from app.schemas.user_task import UserTaskOut, UserTaskUpdateIn
 from app.services import analysis_builder, analysis_carryover
@@ -368,3 +376,60 @@ async def _draft_or_404(db: AsyncSession, draft_id: uuid.UUID):
     if draft is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Brouillon introuvable")
     return draft
+
+
+# --- Mesure du jeu de référence (#763) : rien de ce qui suit n'écrit sur les pages ni dans les dossiers ---
+
+
+async def _measure(db: AsyncSession, measure_id: uuid.UUID):
+    repository = ReferenceMeasureRepository(db)
+    measure = await repository.get(measure_id)
+    if measure is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mesure introuvable")
+    return repository, measure
+
+
+@router.get("/measures/{measure_id}/input", response_model=InternalMeasureInputOut)
+async def get_measure_input(measure_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]):
+    repository, measure = await _measure(db, measure_id)
+    stopped = measure.status != "en_cours"
+    return InternalMeasureInputOut(
+        definitions=measure.definitions,
+        dossiers=[] if stopped else await repository.input_dossiers(measure),
+        stopped=stopped,
+    )
+
+
+@router.post("/measures/{measure_id}/predictions", status_code=status.HTTP_204_NO_CONTENT)
+async def add_measure_prediction(
+    measure_id: uuid.UUID, body: InternalMeasurePredictionIn, db: Annotated[AsyncSession, Depends(get_db)]
+) -> None:
+    repository, measure = await _measure(db, measure_id)
+    await repository.add_prediction(measure, body)
+
+
+@router.get("/measures/{measure_id}/page-labels", response_model=InternalPageLabelsOut)
+async def get_measure_page_labels(measure_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]):
+    repository, measure = await _measure(db, measure_id)
+    pages, matches = await repository.page_labels(measure)
+    return InternalPageLabelsOut(pages=pages, matches=matches)
+
+
+@router.post("/measures/{measure_id}/progress", response_model=InternalMeasureStopOut)
+async def add_measure_progress(
+    measure_id: uuid.UUID, body: InternalMeasureProgressIn, db: Annotated[AsyncSession, Depends(get_db)]
+):
+    repository, measure = await _measure(db, measure_id)
+    stop = await repository.progress(measure, body.stage, body.page_ids, failed=body.failed)
+    return InternalMeasureStopOut(stop=stop)
+
+
+@router.post("/measures/{measure_id}/stages/{stage}/complete", status_code=status.HTTP_204_NO_CONTENT)
+async def complete_measure_stage(
+    measure_id: uuid.UUID,
+    stage: str,
+    body: InternalMeasureStageIn,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    repository, measure = await _measure(db, measure_id)
+    await repository.complete_stage(measure, stage, body.models, body.succeeded)

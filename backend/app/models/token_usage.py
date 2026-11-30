@@ -33,6 +33,8 @@ class TokenUsage(UUIDMixin, TimestampMixin, Base):
     output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     dossier_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    # La mesure du jeu de référence pour laquelle l'appel a été fait (#763) ; même règle que `dossier_id`.
+    measure_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
 
     # Redéfini pour l'indexer : chaque rapport filtre sur une période.
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
