@@ -23,6 +23,8 @@ const style = (box: ExtractionBox) => ({
 <template>
   <div class="extraction-viewer">
     <img :src="src" :alt="alt" class="extraction-viewer__image" />
+    <!-- Posé par-dessus l'image, à ses dimensions (tracé d'une zone). -->
+    <slot />
     <template v-for="(zone, index) in asked ?? []" :key="`asked-${index}`">
       <span v-for="(box, i) in zone.boxes" :key="i" class="extraction-viewer__asked" :style="style(box)" aria-hidden="true">
         <span v-if="i === 0" class="extraction-viewer__asked-tag">{{ zone.label }}</span>

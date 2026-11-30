@@ -49,7 +49,20 @@ const mapPagePrediction = (p: any, pageId: string) => ({
     p.example_id && p.label_definition_id
       ? { labelId: p.label_definition_id, exampleId: p.example_id, pageNumber: p.example_page_number ?? 1 }
       : undefined,
-  validations: (p.validations ?? []).map((v: any) => ({ status: v.status, correctedValue: v.corrected_value ?? undefined })),
+  validations: (p.validations ?? []).map((v: any) => ({
+    status: v.status,
+    correctedValue: v.corrected_value ?? undefined,
+    box: v.bounding_box
+      ? {
+          id: v.bounding_box.id,
+          pageId: v.bounding_box.document_page_id,
+          xMin: v.bounding_box.x_min,
+          yMin: v.bounding_box.y_min,
+          xMax: v.bounding_box.x_max,
+          yMax: v.bounding_box.y_max,
+        }
+      : undefined,
+  })),
 });
 
 function mapDocument(api: any): DossierDocument {

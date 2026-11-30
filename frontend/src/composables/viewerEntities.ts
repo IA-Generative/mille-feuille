@@ -15,6 +15,8 @@ export interface PageEntity {
   predictionId?: string;
   elementId?: string;
   versionId?: string;
+  /** La zone montrée a été redessinée par une personne. */
+  zoneCorrected?: boolean;
   outOfScope: boolean;
   boxes: NonNullable<PagePrediction["boxes"]>;
   passages: NonNullable<PagePrediction["passages"]>;
@@ -45,6 +47,10 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
     // L'analyse fait foi ; sans élément (dossier sans analyse), la dernière décision sur la prédiction.
     const state = retained ? versionState(retained) : decision ? (decision.status as PageEntity["state"]) : "modèle";
     const value = retained?.value?.value ?? decision?.correctedValue ?? prediction.value ?? "";
+    // La zone redessinée de la version retenue remplace celles du modèle, sur la page où elle a été tracée.
+    const boxId = retained ? retained.bounding_box_id : decision?.box?.id;
+    const drawn = prediction.validations?.map((v) => v.box).find((b) => b?.id === boxId && b?.pageId === page.id);
+    const boxes = drawn ? [{ xMin: drawn.xMin, yMin: drawn.yMin, xMax: drawn.xMax, yMax: drawn.yMax }] : (prediction.boxes ?? []);
     result.push({
       id: prediction.id,
       name: prediction.name ?? "",
@@ -57,7 +63,8 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
       versionId: retained?.id,
       outOfScope: prediction.inScope === false,
       // Une valeur rejetée reste dans la liste, sans zone ni surlignage.
-      boxes: state === "rejeté" ? [] : (prediction.boxes ?? []),
+      boxes: state === "rejeté" ? [] : boxes,
+      zoneCorrected: !!drawn && state !== "rejeté",
       passages: state === "rejeté" ? [] : (prediction.passages ?? []),
     });
   }
