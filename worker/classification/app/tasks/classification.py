@@ -20,6 +20,7 @@ Chacune pointe vers le label_definition_id correspondant.
 """
 
 import logging
+import time
 
 from app import api_client, llm, usage, visual
 from app.celery_app import celery_app
@@ -117,7 +118,7 @@ def _classify_page_visually(
     visual_labels: list[dict],
     unit_id: str | None,
     multi_label: bool,
-) -> None:
+) -> int:
     """Compare la capture de la page aux pages d'exemple des labels et dépose les prédictions (source=visual), avec
     la page d'exemple reconnue. Une page qui ne ressemble assez à aucun exemple (« autre ») n'a pas de prédiction."""
     predictions = visual.classify_page(page["screenshot_key"], visual_labels, multi_label)
@@ -145,6 +146,7 @@ def _classify_page_visually(
         )
     if not predictions:
         logger.info("Page %s looks like no example enough: no visual label", page["id"])
+    return len(predictions)
 
 
 # Le flux éphémère dépose l'extraction de texte et cette tâche en même temps : les pages n'existent qu'une fois
@@ -200,9 +202,17 @@ def classify_dossier(self, dossier_id: str) -> None:
             visual_pages = 0
             visual_failed = 0
 
+            api_client.journal(
+                client,
+                step_id,
+                f"{len(label_defs)} label(s), dont {len(visual_labels)} avec exemples. "
+                f"Modèles : {settings.VLM_MODEL} (image), {settings.LLM_MODEL} (texte)",
+            )
+
             for document in dossier["documents"]:
                 for page in document["pages"]:
                     total_pages += 1
+                    where = f"Document {str(document['id'])[:8]}, page {page['page_number']}"
                     # Une unité de calcul par page dans l'analyse de dossier.
                     unit = api_client.declare_unit(
                         client,
@@ -218,8 +228,10 @@ def classify_dossier(self, dossier_id: str) -> None:
                         # déjà repris de l'analyse précédente, ni VLM ni LLM.
                         classified_pages += 1
                         reused_pages += 1
+                        api_client.journal(client, step_id, f"{where} : reprise de l'exécution précédente")
                         continue
                     unit_id = unit.id if unit else None
+                    started = time.monotonic()
                     try:
                         if _classify_page(
                             client,
@@ -232,7 +244,14 @@ def classify_dossier(self, dossier_id: str) -> None:
                             document.get("source"),
                         ):
                             classified_pages += 1
-                    except Exception:
+                            outcome, level = "classée", "info"
+                        else:
+                            outcome, level = "aucun label retenu", "warning"
+                        api_client.journal(
+                            client, step_id, f"{where} : {outcome} en {time.monotonic() - started:.1f} s", level
+                        )
+                    except Exception as error:
+                        api_client.journal(client, step_id, f"{where} : {type(error).__name__} : {error}", "error")
                         api_client.complete_unit(client, unit_id, _STATUS_ECHEC)
                         raise
                     api_client.complete_unit(client, unit_id, _STATUS_TERMINE)
@@ -256,8 +275,12 @@ def classify_dossier(self, dossier_id: str) -> None:
                         continue
                     visual_unit_id = visual_unit.id if visual_unit else None
                     try:
-                        _classify_page_visually(client, page, visual_labels, visual_unit_id, multi_label)
-                    except Exception:
+                        found = _classify_page_visually(client, page, visual_labels, visual_unit_id, multi_label)
+                        api_client.journal(client, step_id, f"{where} : {found or 0} label(s) reconnu(s) à l'image")
+                    except Exception as error:
+                        api_client.journal(
+                            client, step_id, f"{where} : échec visuel, {type(error).__name__} : {error}", "warning"
+                        )
                         # La classification visuelle est un complément : la textuelle de la page est déjà déposée.
                         logger.warning("Visual classification failed for page %s", page["id"], exc_info=True)
                         api_client.complete_unit(client, visual_unit_id, _STATUS_ECHEC)

@@ -18,6 +18,7 @@ entités multi-pages.
 """
 
 import logging
+import time
 from functools import partial
 
 from app import api_client, gliner, llm, scope, usage
@@ -431,7 +432,9 @@ def _process_gliner_document(
     return count
 
 
-def _extract_with_gliner(client, dossier_id: str, dossier: dict, entity_defs: list[dict]) -> tuple[int, int]:
+def _extract_with_gliner(
+    client, dossier_id: str, dossier: dict, entity_defs: list[dict], step_id: str | None = None
+) -> tuple[int, int]:
     """Extraction GLiNER de chaque document, une unité de calcul par document (avec son empreinte). C'est un
     complément du LLM : un échec sur un document est journalisé et ne fait pas échouer l'étape. Renvoie
     (entités déposées, documents en échec)."""
@@ -451,8 +454,14 @@ def _extract_with_gliner(client, dossier_id: str, dossier: dict, entity_defs: li
                 gliner_extraction_fingerprint(pages, defs),
                 partial(_process_gliner_document, client, pages, page_id_by_number, defs),
             )
-        except Exception:
+        except Exception as error:
             logger.warning("GLiNER extraction failed for document %s", document["id"], exc_info=True)
+            api_client.journal(
+                client,
+                step_id,
+                f"Document {str(document['id'])[:8]} : GLiNER en échec, {type(error).__name__} : {error}",
+                "warning",
+            )
             failed += 1
     return total, failed
 
@@ -483,7 +492,12 @@ def _classification_pending(dossier: dict) -> bool:
 
 
 def _extract_scoped(
-    client, dossier_id: str, dossier: dict, entity_defs: list[dict], extraction_prompt: str
+    client,
+    dossier_id: str,
+    dossier: dict,
+    entity_defs: list[dict],
+    extraction_prompt: str,
+    step_id: str | None = None,
 ) -> tuple[int, int, int, list[str]]:
     """Extrait chaque groupe de définitions de même portée (label, zones) dans le dossier tel que ce groupe le voit.
     Renvoie (entités du LLM, entités de GLiNER, pages lues, remarques pour le journal)."""
@@ -508,10 +522,20 @@ def _extract_scoped(
         if not all_pages:
             continue
         pages_read = max(pages_read, len(all_pages))
-        llm_total += _extract_semantic(client, dossier_id, view, all_pages, page_id_by_number, defs, extraction_prompt)
+        api_client.journal(client, step_id, f"{names} : lecture de {len(all_pages)} page(s)")
+        started = time.monotonic()
+        semantic = _extract_semantic(client, dossier_id, view, all_pages, page_id_by_number, defs, extraction_prompt)
+        llm_total += semantic
+        api_client.journal(
+            client, step_id, f"{names} : {semantic} entité(s) par le LLM en {time.monotonic() - started:.1f} s"
+        )
         if settings.GLINER_ENABLED:
-            found, failed = _extract_with_gliner(client, dossier_id, view, defs)
+            started = time.monotonic()
+            found, failed = _extract_with_gliner(client, dossier_id, view, defs, step_id)
             gliner_total += found
+            api_client.journal(
+                client, step_id, f"{names} : {found} entité(s) par GLiNER en {time.monotonic() - started:.1f} s"
+            )
             if failed:
                 notes.append(f"{names} : GLiNER en échec sur {failed} document(s)")
     return llm_total, gliner_total, pages_read, notes
@@ -538,6 +562,12 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
             definitions = api_client.get_analyse_definitions(client, analyse_id)
             entity_defs = definitions["extraction"]["entities"]
             extraction_prompt = definitions["extraction"]["prompt"]
+            gliner = f", {settings.GLINER_MODEL} (entités nommées)" if settings.GLINER_ENABLED else ""
+            api_client.journal(
+                client,
+                step_id,
+                f"{len(entity_defs)} entité(s) définie(s). Modèles : {settings.LLM_MODEL}{gliner}",
+            )
 
             if not entity_defs:
                 logger.warning(
@@ -568,8 +598,10 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
             # Deux extractions de même niveau : les entités nommées vont à GLiNER, le reste (sémantique) au LLM. Les
             # définitions sont groupées par portée : tout le dossier, ou les pages d'un label (et leurs zones).
             llm_entities, gliner_entities, pages_read, notes = _extract_scoped(
-                client, dossier_id, dossier, entity_defs, extraction_prompt
+                client, dossier_id, dossier, entity_defs, extraction_prompt, step_id
             )
+            for note in notes:
+                api_client.journal(client, step_id, note, "warning")
 
             output = f"{llm_entities} entité(s) extraite(s) par le LLM sur {pages_read} page(s)"
             if settings.GLINER_ENABLED:

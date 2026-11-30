@@ -31,6 +31,17 @@ def add_execution_log(client: httpx.Client, step_id: str, *, level: str = "info"
     return response.json()
 
 
+def journal(client: httpx.Client, step_id: str | None, message: str, level: str = "info") -> None:
+    """Une ligne du journal de la tâche, lu par les administrateurs : des identifiants, des numéros de page et des
+    durées, jamais le contenu d'un document. Un journal qui ne passe pas ne fait pas échouer le traitement."""
+    if not step_id:
+        return
+    try:
+        add_execution_log(client, step_id, level=level, message=message[:1000])
+    except Exception:
+        logger.warning("Journal de l'étape %s indisponible", step_id, exc_info=True)
+
+
 def complete_execution_step(client: httpx.Client, step_id: str, *, status: str, output: str | None = None) -> dict:
     response = client.post(
         f"/execution-steps/{step_id}/complete",
