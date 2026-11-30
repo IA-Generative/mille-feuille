@@ -11,7 +11,7 @@ from app.agent.chat import history as chat_history
 from app.agent.chat import job, react
 from app.agent.chat.events import ChatEvents
 from app.agent.chat.history import NO_DECISION, TOOL_GONE
-from app.agent.chat.prompts import assistant_suggestion_marker, build_system_prompt
+from app.agent.chat.prompts import answer_prompt, assistant_suggestion_marker, build_system_prompt
 from app.agent.tools import AgentTools
 from app.services.tools.definitions import ToolDefinition
 from tests.test_agent_tool_set import Backend
@@ -292,6 +292,16 @@ def test_the_chat_system_prompt_carries_the_notice_of_the_chosen_tools() -> None
     prompt = build_system_prompt([], [], tools_notice="NOTICE-OUTILS")
     assert prompt.rstrip().endswith("NOTICE-OUTILS")
     assert "NOTICE-OUTILS" not in build_system_prompt([], [])
+
+
+def test_the_prompts_give_the_files_and_forbid_asking_where_to_look() -> None:
+    prompt = build_system_prompt([], [], documents="- cni.pdf : 1 page(s)", search_problem="Recherche vide.")
+    assert "- cni.pdf : 1 page(s)" in prompt and "Recherche vide." in prompt
+    assert "ne demande jamais à la personne où elles sont" in prompt
+    answer = answer_prompt(
+        evidence="e", overview="", syntheses=[], documents="- cni.pdf : 1 page(s)", definition="- nom : le nom"
+    )
+    assert "- cni.pdf : 1 page(s)" in answer and "- nom : le nom" in answer
 
 
 def test_the_prompt_asks_to_cite_by_number() -> None:

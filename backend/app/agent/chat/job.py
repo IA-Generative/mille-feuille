@@ -143,7 +143,14 @@ async def _answer_from_search(
     await events.emit("tool_result", {"tool_name": "search_documents", "preview": preview, "full": evidence.text})
     if evidence.empty:
         return None
-    system = answer_prompt(evidence=evidence.text, overview=_overview(tools), syntheses=syntheses, notes=notes or None)
+    system = answer_prompt(
+        evidence=evidence.text,
+        overview=_overview(tools),
+        syntheses=syntheses,
+        notes=notes or None,
+        documents=tools.documents_overview(),
+        definition=tools.analysis_definition(),
+    )
     answer = await stream_answer(model=model, system=system, messages=_answer_messages(history), events=events)
     # Rien n'a été écrit : le chat se replie sur les outils plutôt que de déposer des sources sans réponse.
     return answer if answer.strip() else None
@@ -166,6 +173,9 @@ async def _respond(
     syntheses = chat_history.extract_syntheses(dossier)
     messages = conversation.get("messages", [])
 
+    # Pourquoi la recherche n'a rien donné, quand on se replie sur les outils.
+    search_problem = ""
+
     def tool_loop_prompt() -> str:
         return build_system_prompt(
             history,
@@ -175,6 +185,8 @@ async def _respond(
             can_add_notes=tools.can_add_notes,
             tools_notice=tools.extra_notice,
             can_ask_user=tools.can_ask_user,
+            documents=tools.documents_overview(),
+            search_problem=search_problem,
         )
 
     async def with_tools() -> str:
@@ -260,6 +272,11 @@ async def _respond(
     if answer is None:
         if plan.mode == "search":
             events.note("La recherche dans le dossier n'a rien donné : repli sur les outils.")
+            search_problem = (
+                "La recherche dans le dossier n'a rien donné (texte pas encore extrait, dossier pas encore indexé, ou "
+                "information absente). Lis les pages avec read_page ; si tu ne trouves rien, explique pourquoi d'après "
+                "l'état des fichiers, sans interroger la personne."
+            )
         answer = await with_tools()
 
     if not answer.strip():

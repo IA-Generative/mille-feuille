@@ -90,6 +90,27 @@ READ_ELEMENTS_DEFINITION = {
 }
 
 
+_TEXT_STATES = {
+    "en_attente": "texte pas encore extrait",
+    "en_cours": "extraction du texte en cours",
+    "terminé": "texte disponible",
+    "échec": "extraction du texte en échec",
+}
+_REJECTED = "rejeté"
+
+
+def _retained(prediction: dict) -> str | None:
+    """La valeur à retenir d'une prédiction : la dernière correction d'un instructeur, sinon celle du modèle ; None si
+    elle a été rejetée."""
+    validations = sorted(prediction.get("validations") or [], key=lambda v: v.get("created_at") or "")
+    if not validations:
+        return str(prediction.get("value") or "")
+    last = validations[-1]
+    if last.get("status") == _REJECTED:
+        return None
+    return str(last.get("corrected_value") or prediction.get("value") or "")
+
+
 class AgentTools:
     """Conteneur d'outils pour l'agent LangGraph. Construit à partir du
     dossier complet (avec pages et prédictions), tel que le rend `documents.load_dossier`.
@@ -324,45 +345,70 @@ class AgentTools:
         return f"{header}\n{source_note}\n\n{content}"
 
     def view_classifications(self) -> str:
-        """Liste toutes les classifications de pages (labels prédits)."""
+        """Liste toutes les classifications de pages (labels retenus : la correction d'un instructeur prime)."""
         entries: list[str] = []
         for page in self._pages_by_id.values():
             for pred in page.get("predictions", []):
-                if pred.get("kind") == "label":
-                    entries.append(
-                        f"  Page {page['page_number']}: {pred['name']} (confiance: {pred.get('confidence', '?')})"
-                    )
+                value = _retained(pred)
+                if pred.get("kind") != "label" or value is None:
+                    continue
+                label = value if value != pred.get("value") else pred["name"]
+                entries.append(
+                    f"  Page {page['page_number']} ({page.get('_document_name', '')}): {label} "
+                    f"(confiance: {pred.get('confidence', '?')})"
+                )
         if not entries:
             return "Aucune classification disponible."
         return "Classifications des pages :\n" + "\n".join(entries)
 
     def view_entities(self) -> str:
-        """Liste toutes les entités extraites des pages."""
-        seen: dict[str, dict] = {}
+        """Liste toutes les valeurs extraites : chaque valeur distincte d'une entité, avec les pages où elle est. La
+        valeur d'un instructeur prime sur celle du modèle, une valeur rejetée ne compte pas."""
+        seen: dict[tuple[str, str], dict] = {}
         for page in self._pages_by_id.values():
+            where = f"{page.get('_document_name', '')} p.{page['page_number']}"
             for pred in page.get("predictions", []):
-                if pred.get("kind") == "entity":
-                    key = pred["name"]
-                    if key not in seen:
-                        seen[key] = {
-                            "name": pred["name"],
-                            "value": pred["value"],
-                            "confidence": pred.get("confidence"),
-                            "pages": [page["page_number"]],
-                        }
-                    else:
-                        if page["page_number"] not in seen[key]["pages"]:
-                            seen[key]["pages"].append(page["page_number"])
+                value = _retained(pred)
+                if pred.get("kind") != "entity" or value is None:
+                    continue
+                entity = seen.setdefault(
+                    (pred["name"], " ".join(value.split()).casefold()),
+                    {
+                        "name": pred["name"],
+                        "value": value,
+                        "confidence": pred.get("confidence"),
+                        "pages": [],
+                        "out": [],
+                    },
+                )
+                if where not in entity["pages"]:
+                    entity["pages"].append(where)
+                entity["out"].append(pred.get("in_scope") is False)
         if not seen:
             return "Aucune entité extraite."
         lines = ["Entités extraites :"]
-        for entity in seen.values():
-            pages_str = ", ".join(str(p) for p in entity["pages"])
+        for entity in sorted(seen.values(), key=lambda e: e["name"].casefold()):
+            outside = ", trouvée hors de l'endroit demandé" if all(entity["out"]) else ""
             lines.append(
                 f"  {entity['name']}: {entity['value']} "
-                f"(confiance: {entity.get('confidence', '?')}, pages: {pages_str})"
+                f"(confiance: {entity.get('confidence', '?')}, {'; '.join(entity['pages'])}{outside})"
             )
         return "\n".join(lines)
+
+    def documents_overview(self) -> str:
+        """Les fichiers du dossier et l'état de leur texte, à connaître avant de dire qu'il n'y a rien."""
+        lines = []
+        for document in self._documents_by_id.values():
+            state = _TEXT_STATES.get(document.get("text_extraction_status"), "")
+            pages = len(document.get("pages", []))
+            lines.append(f"- {document_label(document)} : {pages} page(s){f', {state}' if state else ''}")
+        return "\n".join(lines) or "(aucun fichier dans ce dossier)"
+
+    def analysis_definition(self) -> str:
+        """Ce que l'analyse définit (labels, entités, consignes) ; vide sans analyse lisible."""
+        if self._reader is None or not self._reader.available:
+            return ""
+        return self._reader.read_analysis()
 
     # --- Métadonnées pour le LLM ---
 

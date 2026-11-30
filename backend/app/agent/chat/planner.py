@@ -32,13 +32,16 @@ _SYSTEM_PROMPT = (
     '- "clarify" : la demande est impossible à traiter sans précision, et seulement alors. Donne "questions" : '
     'un tableau d\'objets avec "question", "header", "multi_select" et "options" (tableau d\'objets avec "label" '
     'et "description", 2 à 4). Dans le doute, cherche : un essai vaut mieux que bloquer la personne.\n'
+    "  Ne clarifie jamais pour savoir où se trouve une information, dans quel fichier ou à quelle page : cela se "
+    "cherche (mode search). Au plus une question.\n"
     '- "assistant" : la demande porte sur l\'application elle-même (créer ou configurer une analyse, créer ou '
     "lancer un dossier, retrouver des analyses, comprendre la plateforme) et non sur le contenu du dossier. "
     'Mets dans "answer" une phrase courte, et dans "standalone_query" la demande reformulée pour l\'assistant de '
     "l'application.\n"
     "- \"act\" : la personne demande d'agir : ajouter une note, corriger ou compléter l'analyse du dossier, ou "
     "utiliser un des outils listés ci-dessous. Seulement si le message le demande explicitement.\n"
-    '- "search" : tout ce qui demande le contenu du dossier (le cas par défaut).\n\n'
+    '- "search" : tout ce qui demande le contenu du dossier (le cas par défaut), y compris la liste des fichiers et '
+    "le sens d'un label ou d'une entité de l'analyse.\n\n"
     'Pour "search", donne aussi :\n'
     '- "standalone_query" : le message réécrit pour se suffire à lui-même (résous « il », « elle », « ce document » '
     "avec la conversation) ; inchangé s'il se suffit déjà.\n"
@@ -66,7 +69,8 @@ def fallback(question: str) -> Plan:
 
 def _overview(dossier: dict) -> str:
     lines = [
-        f"- {document.get('name', '?')} ({len(document.get('pages', []))} page(s))"
+        f"- {document.get('name', '?')} ({len(document.get('pages', []))} page(s), "
+        f"texte : {document.get('text_extraction_status', '?')})"
         for document in dossier.get("documents", [])
     ]
     return "\n".join(lines) or "(aucun document)"
