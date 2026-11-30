@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.87.2](https://github.com/IA-Generative/mille-feuille/compare/v0.87.1...v0.87.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **backend:** suivre les étapes d'un lancement dans les tâches utilisateur ([0032a50](https://github.com/IA-Generative/mille-feuille/commit/0032a50f7aeee2909461f6b9b0b9463736dc00b1))
+* **frontend:** relire les tâches même quand aucune n'était active ([38f7433](https://github.com/IA-Generative/mille-feuille/commit/38f7433c98c22adb5954e4f9102aa382c74fd9ee))
+
 ## [0.87.1](https://github.com/IA-Generative/mille-feuille/compare/v0.87.0...v0.87.1) (2026-11-30)
 
 
