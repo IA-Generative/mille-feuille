@@ -26,7 +26,7 @@ const percent = (value: number) => `${Math.round(value * 100)} %`;
 <template>
   <p v-if="!entities.length" class="pe__none">Aucune valeur trouvée sur cette page.</p>
   <ol v-else ref="list" class="pe" aria-label="Valeurs de la page">
-    <li v-for="(entity, index) in entities" :key="entity.id">
+    <li v-for="(entity, index) in entities" :key="entity.id" :class="{ 'pe--rejected': entity.state === 'rejeté' }">
       <button
         type="button"
         class="pe__item"
@@ -49,9 +49,10 @@ const percent = (value: number) => `${Math.round(value * 100)} %`;
           <span v-if="entity.outOfScope" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">
             Hors de l'endroit demandé
           </span>
-          <DsfrBadge v-if="entity.state !== 'modèle'" :label="entity.state" :type="entity.state === 'validé' ? 'success' : 'info'" small />
+          <DsfrBadge v-if="entity.state !== 'modèle'" :label="entity.state" :type="entity.state === 'validé' ? 'success' : entity.state === 'rejeté' ? 'error' : 'info'" small />
         </span>
       </button>
+      <slot v-if="selected === index" name="actions" :entity="entity" />
     </li>
   </ol>
 </template>
@@ -112,5 +113,10 @@ const percent = (value: number) => `${Math.round(value * 100)} %`;
 
 .pe__value {
   overflow-wrap: anywhere;
+}
+
+.pe--rejected .pe__value {
+  text-decoration: line-through;
+  color: var(--text-mention-grey);
 }
 </style>

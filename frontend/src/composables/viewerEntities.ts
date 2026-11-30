@@ -11,7 +11,10 @@ export interface PageEntity {
   confidence?: number;
   /** « modèle de langage », « GLiNER » ou « ajoutée à la main ». */
   origin: string;
-  state: "modèle" | "validé" | "corrigé";
+  state: "modèle" | "validé" | "corrigé" | "rejeté";
+  predictionId?: string;
+  elementId?: string;
+  versionId?: string;
   outOfScope: boolean;
   boxes: NonNullable<PagePrediction["boxes"]>;
   passages: NonNullable<PagePrediction["passages"]>;
@@ -19,8 +22,11 @@ export interface PageEntity {
 
 const ORIGINS: Record<string, string> = { gliner: "GLiNER", textual: "modèle de langage" };
 
-const versionState = (version: any): PageEntity["state"] =>
-  version?.validation_status === "validé" ? "validé" : version?.origin === "instructor" ? "corrigé" : "modèle";
+const versionState = (version: any): PageEntity["state"] => {
+  if (version?.validation_status === "rejeté") return "rejeté";
+  if (version?.validation_status === "validé") return "validé";
+  return version?.origin === "instructor" ? "corrigé" : "modèle";
+};
 
 export function entitiesOfPage(page: DocumentPage, documentId: string, elements: any[]): PageEntity[] {
   const entityElements = elements.filter((e) => e.kind === "entity" && e.retained_version);
@@ -33,9 +39,9 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
   const result: PageEntity[] = [];
   for (const prediction of page.predictions ?? []) {
     if (prediction.kind !== "entity") continue;
-    const retained = elementOf.get(prediction.id)?.retained_version;
+    const element = elementOf.get(prediction.id);
+    const retained = element?.retained_version;
     const decision = prediction.validations?.at(-1);
-    if ((retained?.validation_status ?? decision?.status) === "rejeté") continue;
     // L'analyse fait foi ; sans élément (dossier sans analyse), la dernière décision sur la prédiction.
     const state = retained ? versionState(retained) : decision ? (decision.status as PageEntity["state"]) : "modèle";
     const value = retained?.value?.value ?? decision?.correctedValue ?? prediction.value ?? "";
@@ -46,22 +52,27 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
       confidence: state === "corrigé" ? undefined : prediction.confidence,
       origin: ORIGINS[prediction.source] ?? prediction.source,
       state,
+      predictionId: prediction.id,
+      elementId: element?.id,
+      versionId: retained?.id,
       outOfScope: prediction.inScope === false,
-      boxes: prediction.boxes ?? [],
-      passages: prediction.passages ?? [],
+      // Une valeur rejetée reste dans la liste, sans zone ni surlignage.
+      boxes: state === "rejeté" ? [] : (prediction.boxes ?? []),
+      passages: state === "rejeté" ? [] : (prediction.passages ?? []),
     });
   }
   for (const element of entityElements) {
     const retained = element.retained_version;
     const byHand = !element.latest_model_version && !retained.prediction_id;
     if (!byHand || element.document_id !== documentId || element.first_page_number !== page.pageNumber) continue;
-    if (retained.validation_status === "rejeté") continue;
     result.push({
       id: element.id,
+      elementId: element.id,
+      versionId: retained.id,
       name: element.definition_name ?? "",
       value: String(retained.value?.value ?? ""),
       origin: "ajoutée à la main",
-      state: "modèle",
+      state: retained.validation_status === "rejeté" ? "rejeté" : "modèle",
       outOfScope: false,
       boxes: [],
       passages: [],

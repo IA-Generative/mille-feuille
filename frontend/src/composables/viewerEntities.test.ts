@@ -36,12 +36,15 @@ describe("valeurs d'une page", () => {
     ]);
   });
 
-  it("fait primer l'instructeur et retire les valeurs rejetées", () => {
+  it("fait primer l'instructeur et garde les valeurs rejetées, sans zone", () => {
     const result = entitiesOfPage(page([entity("a", "800"), entity("b", "900")]), "doc-1", [
       element("a", { value: { value: "850" }, origin: "instructor", validation_status: "corrigé" }),
       element("b", { value: { value: "900" }, origin: "instructor", validation_status: "rejeté" }),
     ]);
-    expect(result.map((e) => [e.value, e.state, e.confidence])).toEqual([["850", "corrigé", undefined]]);
+    expect(result.map((e) => [e.value, e.state, e.boxes.length])).toEqual([
+      ["850", "corrigé", 1],
+      ["900", "rejeté", 0],
+    ]);
   });
 
   it("montre une valeur ajoutée à la main, sans zone", () => {

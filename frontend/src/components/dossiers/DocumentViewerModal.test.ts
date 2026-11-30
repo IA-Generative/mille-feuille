@@ -5,6 +5,7 @@ import { ref } from "vue";
 import DocumentViewerModal from "./DocumentViewerModal.vue";
 
 vi.mock("@/composables/useDossierPageImage", () => ({ useDossierPageImage: () => ({ url: ref(null) }) }));
+vi.mock("@/composables/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
 vi.mock("@/composables/useAskedZones", () => ({
   useAskedZones: () => ({
     zones: ref([{ pageId: "p1", name: "loyer", carried: false, boxes: [{ xMin: 0, yMin: 0, xMax: 1, yMax: 0.2 }] }]),
@@ -15,6 +16,7 @@ vi.mock("@/composables/usePageClassifications", () => ({
   usePageClassifications: () => ({
     labels: ref(new Map([[1, [{ id: "e1", label: "Bail", method: "texte", confidence: 0.92, state: "modèle" }]]])),
     elements: ref([]),
+    analysis: ref(null),
     error: ref(""),
     load: vi.fn(),
   }),
