@@ -133,6 +133,20 @@ class PageVerificationIn(BaseModel):
     verified: bool
 
 
+class CoveredDefinitionsOut(BaseModel):
+    labels: list[uuid.UUID]
+    entities: list[uuid.UUID]
+
+
+class DefinitionToReviewOut(BaseModel):
+    """Une classe ou une entité qu'une vérification ne couvre pas."""
+
+    id: uuid.UUID
+    kind: Literal["label", "entity"]
+    name: str
+    reason: Literal["added", "changed"]
+
+
 class PageVerificationOut(BaseModel):
     """Une décision « vérifiée en entier » (ou son retrait) sur une page."""
 
@@ -143,6 +157,11 @@ class PageVerificationOut(BaseModel):
     user_id: str
     analyse_version: str | None
     created_at: datetime
+    # NULL : retrait, ou vérification faite avant que la couverture soit enregistrée.
+    covered: CoveredDefinitionsOut | None
+    to_review: list[DefinitionToReviewOut]
+    # Vérifiée, et pour toutes les classes et entités en cours de l'analyse.
+    complete: bool
 
 
 class ZoneRectOut(BaseModel):
