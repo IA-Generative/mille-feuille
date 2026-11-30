@@ -25,11 +25,14 @@ import { apiFetch } from "@/utils/api";
 
 // Un document du dossier page par page : son image à gauche, à droite le texte extrait — exactement ce que lisent la
 // classification, l'extraction, les agents et le chat. Une page sans texte se voit ici.
-const props = defineProps<{ dossierId: string; document: DossierDocument; analyseId?: string }>();
+// `initialPage` : numéro de la page à montrer d'abord (liseuse ouverte par l'adresse).
+const props = defineProps<{ dossierId: string; document: DossierDocument; analyseId?: string; initialPage?: number }>();
 const emit = defineEmits<{ close: [] }>();
 
-const index = ref(0);
 const pages = computed(() => props.document.pages ?? []);
+const startAt = pages.value.findIndex((p) => p.pageNumber === props.initialPage);
+const index = ref(Math.max(0, startAt));
+const missingPage = props.initialPage !== undefined && startAt < 0;
 const page = computed(() => pages.value[Math.min(index.value, pages.value.length - 1)]);
 const copied = ref(false);
 watch(page, () => (copied.value = false));
@@ -361,6 +364,7 @@ const actions = computed(() => [
         @toggle="verification.set([page.id], $event)"
         @all="verification.set(markable.map((p) => p.id), true)"
       />
+      <p v-if="missingPage" class="dv__warning" role="alert">La page {{ initialPage }} n'existe plus dans ce document.</p>
       <p v-if="verification.error.value" class="dv__warning" role="alert">{{ verification.error.value }}</p>
       <p v-if="analysis?.frozen" class="dv__muted">Analyse figée : les résultats sont en lecture seule.</p>
       <p v-if="validation.error.value" class="dv__warning" role="alert">{{ validation.error.value }}</p>

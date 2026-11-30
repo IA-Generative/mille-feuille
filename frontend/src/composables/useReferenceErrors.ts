@@ -33,7 +33,13 @@ export function useReferenceErrors(analyseId: () => string, measureId: () => str
       const data = await apiFetch<any>(`/api/analyses/${analyseId()}/reference-set/measures/${id}/errors?${query}`);
       // Une réponse en retard ne remplace pas celle de la demande suivante.
       if (request !== asked) return;
-      items.value = data.items.map((e: any) => ({ ...e, documentName: e.document_name, status: e.status ?? undefined }));
+      items.value = data.items.map((e: any) => ({
+        ...e,
+        dossierId: e.dossier_id,
+        documentId: e.document_id,
+        documentName: e.document_name,
+        status: e.status ?? undefined,
+      }));
       [total.value, hidden.value, counts.value] = [data.total, data.hidden, data.counts];
       error.value = "";
     } catch (e) {

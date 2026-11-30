@@ -1523,6 +1523,7 @@ def test_a_measure_scores_the_model_without_touching_dossiers(client: TestClient
     errors = client.get(f"{reference}/measures/{first['id']}/errors").json()
     [error] = errors["items"]
     assert (error["type"], error["expected"], error["found"], error["page"]) == ("wrong", "800", "850", 1)
+    assert (error["dossier_id"], error["document_id"]) == (dossier["id"], document_id)
 
     second = measure(["800,00 €", "800"])
     assert {s["name"]: (s["right"], s["extra"], s["missed"]) for s in second["scores"]}["loyer"] == (1, 0, 0)

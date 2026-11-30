@@ -15667,8 +15667,18 @@
    },
    "ReferenceErrorOut": {
     "properties": {
+     "document_id": {
+      "format": "uuid",
+      "title": "Document Id",
+      "type": "string"
+     },
      "document_name": {
       "title": "Document Name",
+      "type": "string"
+     },
+     "dossier_id": {
+      "format": "uuid",
+      "title": "Dossier Id",
       "type": "string"
      },
      "expected": {
@@ -15737,6 +15747,8 @@
      "name",
      "expected",
      "found",
+     "dossier_id",
+     "document_id",
      "document_name",
      "page"
     ],

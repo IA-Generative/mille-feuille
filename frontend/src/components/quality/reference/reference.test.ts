@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
 import AnalyseReferenceTab from "@/pages/analyse/AnalyseReferenceTab.vue";
@@ -61,7 +61,10 @@ const version = (number: number) => ({
   pages: 3,
   dossiers: 1,
 });
-vi.mock("vue-router", () => ({ useRoute: () => ({ params: { id: "a1" } }) }));
+vi.mock("vue-router", async () => ({
+  RouterLink: (await import("@vue/test-utils")).RouterLinkStub,
+  useRoute: () => ({ params: { id: "a1" } }),
+}));
 vi.mock("@/utils/api", () => ({
   userMessage: (_: unknown, message: string) => message,
   apiFetch: vi.fn(async (url: string, options?: { method?: string }) => {
@@ -78,6 +81,8 @@ vi.mock("@/utils/api", () => ({
             name: "date de prise d'effet",
             expected: "3 mai 2026",
             found: null,
+            dossier_id: "d9",
+            document_id: "doc9",
             document_name: "bail-exemple.pdf",
             page: 1,
             status: against ? "new" : null,
@@ -164,6 +169,11 @@ describe("jeu de référence", () => {
     await flushPromises();
     expect(server.calls.at(-1)).toContain("type=missed");
     expect(view.findAll(".re__item")).toHaveLength(1);
+    expect(view.findComponent(RouterLinkStub).props("to")).toEqual({
+      name: "dossier-detail",
+      params: { id: "d9" },
+      query: { document: "doc9", page: "1" },
+    });
   });
 
   it("explique en phrases une version seule, puis la comparaison", async () => {
