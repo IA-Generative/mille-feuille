@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.89.1](https://github.com/IA-Generative/mille-feuille/compare/v0.89.0...v0.89.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **backend:** donner au chat les fichiers, les définitions et les vraies valeurs du dossier ([6122519](https://github.com/IA-Generative/mille-feuille/commit/6122519775523603e6636c4d3a698ee15eaa2f2a))
+
 ## [0.89.0](https://github.com/IA-Generative/mille-feuille/compare/v0.88.0...v0.89.0) (2026-11-30)
 
 
