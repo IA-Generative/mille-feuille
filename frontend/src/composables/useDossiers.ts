@@ -34,7 +34,7 @@ export function mapSource(api: any): DocumentSource {
 function mapDocument(api: any): DossierDocument {
   return {
     pages: (api.pages ?? [])
-      .map((page: any) => ({ id: page.id, pageNumber: page.page_number, content: page.content ?? "", hasScreenshot: page.has_screenshot }))
+      .map((page: any) => ({ id: page.id, pageNumber: page.page_number, content: page.content ?? "", hasScreenshot: page.has_screenshot, predictions: (page.predictions ?? []).map((p: any) => ({ id: p.id, source: p.source })) }))
       .sort((a: { pageNumber: number }, b: { pageNumber: number }) => a.pageNumber - b.pageNumber),
     id: api.id,
     name: api.name,

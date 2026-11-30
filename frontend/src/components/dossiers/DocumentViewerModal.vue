@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import AppModal from "@/components/AppModal.vue";
+import PageClassification from "@/components/dossiers/viewer/PageClassification.vue";
 import { useDossierPageImage } from "@/composables/useDossierPageImage";
+import { usePageClassifications } from "@/composables/usePageClassifications";
 import type { DossierDocument } from "@/types/dossier";
 
 // Un document du dossier page par page : son image à gauche, à droite le texte extrait — exactement ce que lisent la
@@ -21,6 +23,14 @@ const { url } = useDossierPageImage(
   () => props.document.id,
   () => (page.value?.hasScreenshot ? page.value.id : undefined),
 );
+
+const { labels, error: labelsError, load: loadLabels } = usePageClassifications(props.dossierId);
+onMounted(() => loadLabels(props.document.id, pages.value));
+const pageLabels = computed(() => labels.value?.get(page.value?.pageNumber ?? 0) ?? []);
+const optionLabel = (p: { pageNumber: number; content: string }) => {
+  const names = [...new Set((labels.value?.get(p.pageNumber) ?? []).map((l) => l.label))].join(", ");
+  return `Page ${p.pageNumber}${names ? ` — ${names}` : ""}${p.content.trim() ? "" : " (sans texte)"}`;
+};
 
 const hasText = computed(() => !!page.value?.content.trim());
 const emptyCount = computed(() => pages.value.filter((p) => !p.content.trim()).length);
@@ -45,12 +55,14 @@ const actions = computed(() => [
         <label class="dv__select">
           <span class="fr-sr-only">Page affichée</span>
           <select v-model.number="index" class="fr-select">
-            <option v-for="(p, i) in pages" :key="p.id" :value="i">Page {{ p.pageNumber }}{{ p.content.trim() ? "" : " (sans texte)" }}</option>
+            <option v-for="(p, i) in pages" :key="p.id" :value="i">{{ optionLabel(p) }}</option>
           </select>
         </label>
         <span class="dv__muted">sur {{ pages.length }}</span>
         <DsfrButton label="Suivante" size="sm" tertiary :disabled="index >= pages.length - 1" @click="index += 1" />
       </nav>
+      <PageClassification v-if="labels" :labels="pageLabels" />
+      <p v-else-if="labelsError" class="dv__warning" role="alert">{{ labelsError }}</p>
       <p v-if="emptyCount" class="dv__warning" role="status">
         {{ emptyCount }} page(s) sans texte : les modèles ne peuvent rien y lire.
       </p>
@@ -104,7 +116,7 @@ const actions = computed(() => [
 .dv__image,
 .dv__text {
   /* La fenêtre doit tenir avec son titre, la navigation et ses boutons : les colonnes défilent, pas elle. */
-  max-height: max(12rem, calc(100vh - 33rem));
+  max-height: max(12rem, calc(100vh - 36rem));
   margin: 0;
   overflow: auto;
   border: 1px solid var(--border-default-grey);
