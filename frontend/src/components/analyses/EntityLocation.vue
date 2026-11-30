@@ -105,7 +105,7 @@ function removeZone(pageId: string, index: number) {
   <div class="entity-location">
     <DsfrCheckboxSet
       :model-value="labelIds"
-      legend="Où chercher"
+      legend="Où elle est attendue"
       :options="labelOptions"
       small
       @update:model-value="setLabels"
@@ -116,7 +116,7 @@ function removeZone(pageId: string, index: number) {
           ? "Aucun label de classification défini : l'entité est cherchée dans toutes les pages."
           : labelIds.length === 0
             ? "Aucun label coché : l'entité est cherchée dans toutes les pages du dossier."
-            : "Seules les pages classées dans l'un des labels cochés sont lues pour cette entité."
+            : "Les pages classées dans les labels cochés sont lues d'abord, puis le reste du dossier : une valeur trouvée ailleurs est signalée."
       }}
     </p>
 
