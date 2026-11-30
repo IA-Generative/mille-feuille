@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { RouterLink } from "vue-router";
+
 // L'analyse n'est pas terminée : un état « en cours », sans résumé partiel. Annoncé aux lecteurs d'écran.
-defineProps<{ dossierName: string }>();
+defineProps<{ dossierName: string; dossierId?: string }>();
 </script>
 
 <template>
@@ -12,6 +14,9 @@ defineProps<{ dossierName: string }>();
         La présentation de « {{ dossierName }} » apparaîtra ici dès que l'analyse sera terminée. Vous pouvez déjà
         poser vos questions.
       </p>
+      <RouterLink v-if="dossierId" :to="`/dossiers/${dossierId}/analyse`" class="fr-link fr-text--sm">
+        Voir les résultats au fur et à mesure
+      </RouterLink>
     </div>
   </div>
 </template>

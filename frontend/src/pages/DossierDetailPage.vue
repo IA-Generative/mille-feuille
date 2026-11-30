@@ -726,6 +726,7 @@ async function onDeleteConversation() {
         <DossierPresentation
           v-if="showPresentation && shownPresentation"
           :presentation="shownPresentation"
+          :dossier-id="dossierId"
           detailable
           regenerable
           @ask="onAskSuggestion"
