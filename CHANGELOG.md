@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.88.0](https://github.com/IA-Generative/mille-feuille/compare/v0.87.2...v0.88.0) (2026-11-30)
+
+
+### Features
+
+* **backend:** garder les journaux des 3 dernières exécutions et ceux de l'extraction de texte ([ffc4733](https://github.com/IA-Generative/mille-feuille/commit/ffc4733c31c443b8f7627ac7702d32de85c2674c))
+* **backend:** réserver le journal des tâches aux administrateurs ([30ca2c1](https://github.com/IA-Generative/mille-feuille/commit/30ca2c1eb12684e3a3d2d63fbd425ea48f8e8ead))
+* **frontend:** afficher le journal des tâches d'un dossier aux administrateurs ([1b22405](https://github.com/IA-Generative/mille-feuille/commit/1b22405840845e1c697efecd61a69c8878dd7674))
+* **frontend:** choisir l'exécution et voir l'extraction de texte dans le journal ([fca0484](https://github.com/IA-Generative/mille-feuille/commit/fca04847d9cf3c32931229d0c7604d132d0cb694))
+* **worker:** journaliser chaque page en classification et chaque portée en extraction ([07ba0a0](https://github.com/IA-Generative/mille-feuille/commit/07ba0a02c39ff626e0b9a6888afc8c6e6f743a96))
+* **worker:** journaliser l'extraction de texte page par page ([dfd69f8](https://github.com/IA-Generative/mille-feuille/commit/dfd69f8ab2ea2a58457298e5d240fcddc9ce008d))
+
 ## [0.87.2](https://github.com/IA-Generative/mille-feuille/compare/v0.87.1...v0.87.2) (2026-11-30)
 
 
