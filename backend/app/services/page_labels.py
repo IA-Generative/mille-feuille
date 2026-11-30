@@ -23,6 +23,7 @@ from app.models.document_page import (
 from app.models.dossier import DossierDocument
 from app.models.dossier_analysis import AnalysisElement, AnalysisElementKind, AnalysisElementVersion
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
+from app.services.current_predictions import current_prediction_clause
 
 REJECTED = "rejeté"
 
@@ -75,6 +76,7 @@ async def page_label_ids(
         .where(
             DocumentPrediction.kind == PredictionKind.LABEL,
             DocumentPrediction.label_definition_id.in_(list(by_id)),
+            current_prediction_clause(),
         )
     )
     for prediction in predictions.scalars().all():
@@ -100,6 +102,7 @@ async def visual_matches(db: AsyncSession, dossier_id: uuid.UUID) -> dict[uuid.U
             DossierDocument.dossier_id == dossier_id,
             DocumentPrediction.kind == PredictionKind.LABEL,
             DocumentPrediction.source == PredictionSource.VISUAL,
+            current_prediction_clause(),
         )
         .order_by(DocumentPrediction.created_at, DocumentPrediction.confidence.nulls_first())
     )

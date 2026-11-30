@@ -229,7 +229,7 @@ class AnalysisElementVersion(UUIDMixin, TimestampMixin, Base):
     )
     # origin == MODEL : prédiction source.
     prediction_id: Mapped[uuid.UUID | None] = mapped_column(
-        PG_UUID(as_uuid=True), ForeignKey("document_predictions.id", ondelete="SET NULL"), nullable=True
+        PG_UUID(as_uuid=True), ForeignKey("document_predictions.id", ondelete="SET NULL"), nullable=True, index=True
     )
     # origin == INSTRUCTOR : auteur, motif et source de la modification
     # (message de chat, note, proposition...).
