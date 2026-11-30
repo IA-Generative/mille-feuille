@@ -269,7 +269,8 @@ const analyse = computed(() =>
 const showPresentation = computed(() => !!presentation.value && presentation.value.status !== "idle");
 watch(() => conversation.value?.id, (id) => id && loadPresentation(), { immediate: true });
 watch(() => dossier.value?.status, () => conversation.value && loadPresentation());
-// Une étape qui se termine ajoute sa carte de relecture (#100).
+// Une étape qui se termine ajoute sa carte de relecture (#100). Déclaré avant la relecture immédiate, qui l'appelle.
+const { cards: reviewCards, load: loadReviewCards } = useReviewCards(dossierId);
 watch(
   () => [dossier.value?.status, dossier.value?.executionSteps?.filter((s) => s.status === "terminé").length],
   () => loadReviewCards(),
@@ -335,7 +336,6 @@ onMounted(async () => {
 
 // Arrivée depuis la recherche dans les conversations (`?message=<id>`) : on remonte jusqu'au message et on le montre.
 // Le paramètre est ensuite retiré, pour qu'un nouveau clic sur le même résultat y ramène.
-const { cards: reviewCards, load: loadReviewCards } = useReviewCards(dossierId);
 const chatRef = ref<InstanceType<typeof ChatWindow> | null>(null);
 watch(
   [() => route.query.message, chatRef],
