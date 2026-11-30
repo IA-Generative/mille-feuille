@@ -7,6 +7,8 @@ defineProps<{
   alt: string;
   groups: { label: string; boxes: ExtractionBox[] }[];
   active: number | null;
+  /** Où les valeurs ont été **demandées** : en pointillés, nommées, derrière les zones trouvées. */
+  asked?: { label: string; boxes: ExtractionBox[] }[];
 }>();
 const emit = defineEmits<{ select: [index: number] }>();
 
@@ -21,6 +23,11 @@ const style = (box: ExtractionBox) => ({
 <template>
   <div class="extraction-viewer">
     <img :src="src" :alt="alt" class="extraction-viewer__image" />
+    <template v-for="(zone, index) in asked ?? []" :key="`asked-${index}`">
+      <span v-for="(box, i) in zone.boxes" :key="i" class="extraction-viewer__asked" :style="style(box)" aria-hidden="true">
+        <span v-if="i === 0" class="extraction-viewer__asked-tag">{{ zone.label }}</span>
+      </span>
+    </template>
     <template v-for="(group, index) in groups" :key="index">
       <span
         v-for="(box, i) in group.boxes"
@@ -86,6 +93,26 @@ const style = (box: ExtractionBox) => ({
   color: var(--text-inverted-blue-france);
   background: var(--background-action-high-blue-france);
   border-radius: 2px;
+}
+
+.extraction-viewer__asked {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed var(--text-default-grey);
+  pointer-events: none;
+}
+
+.extraction-viewer__asked-tag {
+  position: absolute;
+  right: -2px;
+  bottom: -1.2rem;
+  padding: 0 0.3rem;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  white-space: nowrap;
+  color: var(--text-default-grey);
+  background: var(--background-default-grey);
+  border: 1px dashed var(--text-default-grey);
 }
 
 @media (prefers-reduced-motion: reduce) {

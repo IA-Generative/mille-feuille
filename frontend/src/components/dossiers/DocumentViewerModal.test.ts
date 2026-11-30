@@ -5,6 +5,12 @@ import { ref } from "vue";
 import DocumentViewerModal from "./DocumentViewerModal.vue";
 
 vi.mock("@/composables/useDossierPageImage", () => ({ useDossierPageImage: () => ({ url: ref(null) }) }));
+vi.mock("@/composables/useAskedZones", () => ({
+  useAskedZones: () => ({
+    zones: ref([{ pageId: "p1", name: "loyer", carried: false, boxes: [{ xMin: 0, yMin: 0, xMax: 1, yMax: 0.2 }] }]),
+    load: vi.fn(),
+  }),
+}));
 vi.mock("@/composables/usePageClassifications", () => ({
   usePageClassifications: () => ({
     labels: ref(new Map([[1, [{ id: "e1", label: "Bail", method: "texte", confidence: 0.92, state: "modèle" }]]])),
@@ -48,6 +54,13 @@ describe("DocumentViewerModal", () => {
     expect(view.find("option").text()).toBe("Page 1 — Bail");
     await view.findAll("button").find((b) => b.text() === "Suivante")!.trigger("click");
     expect(view.text()).toContain("Page non classée.");
+  });
+
+  it("propose les zones demandées sur les seules pages qui en ont", async () => {
+    const view = open();
+    expect(view.text()).toContain("Zones demandées");
+    await view.findAll("button").find((b) => b.text() === "Suivante")!.trigger("click");
+    expect(view.text()).not.toContain("Zones demandées");
   });
 
   it("passe à la page suivante et dit qu'elle n'a pas de texte", async () => {

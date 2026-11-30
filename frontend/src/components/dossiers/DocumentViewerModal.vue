@@ -5,7 +5,9 @@ import AppModal from "@/components/AppModal.vue";
 import ExtractionPageViewer from "@/components/dossiers/extraction/ExtractionPageViewer.vue";
 import PageEntities from "@/components/dossiers/viewer/PageEntities.vue";
 import PageText from "@/components/dossiers/viewer/PageText.vue";
+import ExampleMatch from "@/components/dossiers/viewer/ExampleMatch.vue";
 import PageClassification from "@/components/dossiers/viewer/PageClassification.vue";
+import { useAskedZones } from "@/composables/useAskedZones";
 import { useDossierPageImage } from "@/composables/useDossierPageImage";
 import { usePageClassifications } from "@/composables/usePageClassifications";
 import { entitiesOfPage } from "@/composables/viewerEntities";
@@ -13,7 +15,7 @@ import type { DossierDocument } from "@/types/dossier";
 
 // Un document du dossier page par page : son image à gauche, à droite le texte extrait — exactement ce que lisent la
 // classification, l'extraction, les agents et le chat. Une page sans texte se voit ici.
-const props = defineProps<{ dossierId: string; document: DossierDocument }>();
+const props = defineProps<{ dossierId: string; document: DossierDocument; analyseId?: string }>();
 const emit = defineEmits<{ close: [] }>();
 
 const index = ref(0);
@@ -29,7 +31,11 @@ const { url } = useDossierPageImage(
 );
 
 const { labels, elements, error: labelsError, load: loadLabels } = usePageClassifications(props.dossierId);
-onMounted(() => loadLabels(props.document.id, pages.value));
+const { zones: askedZones, load: loadAskedZones } = useAskedZones(props.dossierId);
+onMounted(() => {
+  void loadLabels(props.document.id, pages.value);
+  void loadAskedZones();
+});
 const pageLabels = computed(() => labels.value?.get(page.value?.pageNumber ?? 0) ?? []);
 const optionLabel = (p: { pageNumber: number; content: string }) => {
   const names = [...new Set((labels.value?.get(p.pageNumber) ?? []).map((l) => l.label))].join(", ");
@@ -54,6 +60,13 @@ function selectZone(index: number) {
   selected.value = index;
   if (panel.value !== "text" || !entities.value[index]?.passages.length) chosenPanel.value = "values";
 }
+
+const examples = computed(() => pageLabels.value.flatMap((l) => (l.example ? [{ key: l.id, ...l.example }] : [])));
+const showAsked = ref(false);
+const pageAsked = computed(() => askedZones.value.filter((z) => z.pageId === page.value?.id));
+const askedOverlay = computed(() =>
+  showAsked.value ? pageAsked.value.map((z) => ({ label: `${z.name}${z.carried ? "" : " (telle que tracée)"}`, boxes: z.boxes })) : [],
+);
 
 const hasText = computed(() => !!page.value?.content.trim());
 const emptyCount = computed(() => pages.value.filter((p) => !p.content.trim()).length);
@@ -86,8 +99,21 @@ const actions = computed(() => [
         <label v-if="zones.some((z) => z.boxes.length)" class="dv__toggle">
           <input v-model="showZones" type="checkbox" /> Afficher les zones
         </label>
+        <label v-if="pageAsked.length" class="dv__toggle">
+          <input v-model="showAsked" type="checkbox" /> Zones demandées
+        </label>
       </nav>
       <PageClassification v-if="labels" :labels="pageLabels" />
+      <template v-if="analyseId">
+        <ExampleMatch
+          v-for="match in examples"
+          :key="match.key"
+          :analyse-id="analyseId"
+          :label-id="match.labelId"
+          :example-id="match.exampleId"
+          :page-number="match.pageNumber"
+        />
+      </template>
       <p v-else-if="labelsError" class="dv__warning" role="alert">{{ labelsError }}</p>
       <p v-if="emptyCount" class="dv__warning" role="status">
         {{ emptyCount }} page(s) sans texte : les modèles ne peuvent rien y lire.
@@ -101,6 +127,7 @@ const actions = computed(() => [
             :alt="`Image de la page ${page.pageNumber}`"
             :groups="showZones ? zones : []"
             :active="showZones ? active : null"
+            :asked="askedOverlay"
             @select="selectZone"
           />
           <figcaption v-else class="dv__muted">{{ page.hasScreenshot ? "Chargement de l'image…" : "Pas d'image pour cette page." }}</figcaption>
@@ -156,7 +183,7 @@ const actions = computed(() => [
 .dv__image,
 .dv__text {
   /* La fenêtre doit tenir avec son titre, la navigation et ses boutons : les colonnes défilent, pas elle. */
-  max-height: max(12rem, calc(100vh - 36rem));
+  max-height: max(12rem, calc(100vh - 38rem));
   margin: 0;
   overflow: auto;
   border: 1px solid var(--border-default-grey);
@@ -166,6 +193,10 @@ const actions = computed(() => [
 
 .dv__image {
   text-align: center;
+}
+
+.dv__toggle ~ .dv__toggle {
+  margin-left: 0;
 }
 
 .dv__toggle {
