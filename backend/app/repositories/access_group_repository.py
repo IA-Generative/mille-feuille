@@ -98,11 +98,15 @@ class AccessGroupRepository:
         values = {"name": group.name, "description": group.description, version.field: version.content}
         return await self.update_group(group, actor=actor, **values)
 
-    async def is_group_used(self, group_id: uuid.UUID) -> bool:
-        """Des membres, ou un dossier, un serveur d'outils, une source ou un partage qui s'y réfère."""
+    async def is_group_used(self, group_id: uuid.UUID, *, except_user: str | None = None) -> bool:
+        """Des membres, ou un dossier, un serveur d'outils, une source ou un partage qui s'y réfère. ``except_user``
+        ne compte pas comme membre : on peut supprimer un groupe dont on est seul membre."""
         key = str(group_id)
         for query in (
-            select(AppGroupMember.id).where(AppGroupMember.group_id == group_id),
+            select(AppGroupMember.id).where(
+                AppGroupMember.group_id == group_id,
+                or_(AppGroupMember.user_id.is_(None), AppGroupMember.user_id != (except_user or "")),
+            ),
             select(DossierGroupAccess.dossier_id).where(DossierGroupAccess.group_id == key),
             select(ToolServer.id).where(ToolServer.groups.has_any(array([key]))),
             select(KnowledgeSource.id).where(KnowledgeSource.groups.has_any(array([key]))),
@@ -114,10 +118,11 @@ class AccessGroupRepository:
         return False
 
     async def delete_group(self, group: AppGroup, actor: RequestContext) -> None:
-        if await self.is_group_used(group.id):
+        if await self.is_group_used(group.id, except_user=actor.user_id):
             raise InUseError
         self._log(group.id, AppGroupEventType.GROUP_DELETED, actor)
         await self.db.delete(group)
+        await sync_directory_groups(self.db, actor.user_id)
         await self.db.commit()
 
     # --- Rôles ---

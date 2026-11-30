@@ -46,6 +46,12 @@ def test_a_dossier_following_its_analyse_needs_access_to_it() -> None:
     assert can_view(**seen, has_analyse_access=True) is True
 
 
+@pytest.mark.parametrize("is_owner", [True, False])
+def test_a_personal_dossier_follows_only_its_owner(is_owner) -> None:
+    seen = dict(is_admin=False, groups=["/a"], visibility="personal", has_analyse=True, dossier_groups=["/a"])
+    assert can_view(**seen, has_analyse_access=True, is_owner=is_owner) is is_owner
+
+
 def _create(client: TestClient, analyse: dict | None, **body) -> dict:
     payload = {"name": "Dossier d'accès", **body}
     if analyse:
@@ -517,3 +523,52 @@ def test_the_visibility_is_exposed_by_the_dossier_and_the_tracking(
     assert {r["id"]: r["visibility"] for r in rows} == {restricted["id"]: "restricted", open_one["id"]: "analyse"}
     assert [r["id"] for r in only_restricted] == [restricted["id"]] and [r["id"] for r in only_open] == [open_one["id"]]
     assert bad.status_code == 422
+
+
+# --- Dossier personnel ---
+
+
+def test_a_personal_dossier_is_seen_only_by_its_owner_and_administrators(
+    client: TestClient, analyse: dict, world: dict
+) -> None:
+    with As(world["alice"]):
+        dossier = _create(client, analyse, visibility="personal", group_paths=[world["a"]])
+        assert dossier["visibility"] == "personal"
+        assert _access(client, dossier["id"]) == {
+            "visibility": "personal",
+            "groups": [],
+            "can_edit": True,
+            "available_groups": [world["a"]],
+        }
+        assert dossier["id"] in _list_ids(client)
+    # Carol partage le groupe d'Alice : un dossier personnel ne suit pas les groupes.
+    with As(world["carol"]):
+        assert dossier["id"] not in _list_ids(client)
+        assert client.get(f"/api/dossiers/{dossier['id']}").status_code == 404
+    with As(world["root"]):
+        assert client.get(f"/api/dossiers/{dossier['id']}").status_code == 200
+
+
+def test_the_owner_opens_their_personal_dossier_to_their_groups_once(
+    client: TestClient, analyse: dict, world: dict
+) -> None:
+    with As(world["alice"]):
+        dossier = _create(client, analyse, visibility="personal")
+        assert _put_access(client, dossier["id"], "restricted", [world["b"]]).status_code == 422
+        assert _put_access(client, dossier["id"], "restricted", [world["a"]]).status_code == 200
+        # Il n'est plus personnel : l'accès redevient réservé aux administrateurs.
+        assert _put_access(client, dossier["id"], "personal", []).status_code == 403
+    with As(world["carol"]):
+        assert client.get(f"/api/dossiers/{dossier['id']}").status_code == 200
+
+
+def test_making_a_dossier_personal_removes_its_groups(client: TestClient, analyse: dict, world: dict) -> None:
+    with As(world["alice"]):
+        dossier = _create(client, analyse)
+    with As(world["root"]):
+        changed = _put_access(client, dossier["id"], "personal", [world["a"]])
+        assert (changed.status_code, changed.json()["groups"]) == (200, [])
+    with As(world["carol"]):
+        assert client.get(f"/api/dossiers/{dossier['id']}").status_code == 404
+    with As(world["alice"]):
+        assert client.get(f"/api/dossiers/{dossier['id']}").status_code == 200

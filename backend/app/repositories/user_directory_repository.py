@@ -55,15 +55,22 @@ class UserDirectoryRepository:
         return await self.db.get(AppUser, user_id)
 
     async def search(
-        self, query: str | None, limit: int, *, entitled_to: tuple[str, uuid.UUID | None, Sequence[str]] | None = None
+        self,
+        query: str | None,
+        limit: int,
+        *,
+        entitled_to: tuple[str, uuid.UUID | None, Sequence[str], str | None] | None = None,
     ) -> Sequence[AppUser]:
         """Personnes connues, par nom ; ``query`` filtre sur le nom ou l'e-mail (sans casse). ``entitled_to`` =
-        (visibilité, analyse, groupes du dossier) : ne garde que les personnes qui ont accès au dossier, selon
-        l'annuaire (issue #177) ; même règle que `can_view`."""
+        (visibilité, analyse, groupes, propriétaire du dossier) : ne garde que les personnes qui ont accès au dossier,
+        selon l'annuaire (issue #177) ; même règle que `can_view`."""
         statement = select(AppUser)
         if entitled_to is not None:
-            visibility, analyse_id, dossier_groups = entitled_to
-            if visibility == Visibility.ANALYSE.value and analyse_id is not None:
+            visibility, analyse_id, dossier_groups, owner_id = entitled_to
+            if visibility == Visibility.PERSONAL.value:
+                analyse_groups = []
+                allowed = [AppUser.is_admin.is_(True), AppUser.user_id == owner_id]
+            elif visibility == Visibility.ANALYSE.value and analyse_id is not None:
                 analyse_groups = (
                     await self.db.scalars(select(AnalyseGroup.group_id).where(AnalyseGroup.analyse_id == analyse_id))
                 ).all()

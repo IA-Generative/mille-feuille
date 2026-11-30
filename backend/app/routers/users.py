@@ -36,6 +36,7 @@ async def list_users(
             dossier.visibility,
             dossier.analyse_id,
             await DossierAccessRepository(db).group_paths(dossier.id),
+            dossier.owner_id,
         )
     people = await UserDirectoryRepository(db).search(q, limit, entitled_to=entitled_to)
     return [PersonOut.model_validate(person, from_attributes=True) for person in people]
