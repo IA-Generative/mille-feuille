@@ -1,10 +1,11 @@
 """Qui voit un dossier (issue #177). **Une seule règle**, partagée par les dépôts : aucune route ne réécrit la sienne.
 
 - un **administrateur** voit tout ;
+- un dossier **personnel** n'est vu que de son propriétaire ;
 - un dossier **restreint** est vu des membres d'un groupe associé (pas d'héritage entre groupes) ;
 - un dossier **« selon l'analyse »** est vu de qui a accès à son analyse (`services/analyse_access.py`) ;
 - un dossier **« à ranger »** (sans analyse) n'a pas encore d'analyse dont hériter : il suit les groupes associés ;
-- le **créateur** n'a aucun droit propre : son accès vient de ses groupes.
+- hors dossier personnel, le **créateur** n'a aucun droit propre : son accès vient de ses groupes.
 """
 
 from collections.abc import Collection
@@ -28,10 +29,13 @@ def can_view(
     has_analyse: bool,
     dossier_groups: Collection[str],
     has_analyse_access: bool,
+    is_owner: bool = False,
 ) -> bool:
     """Règle d'accès en Python (une personne, un dossier). Doit rester équivalente à `visible_clause`."""
     if is_admin:
         return True
+    if visibility == Visibility.PERSONAL.value:
+        return is_owner
     if visibility == Visibility.ANALYSE.value and has_analyse:
         return has_analyse_access
     return bool(set(groups) & set(dossier_groups))
@@ -56,8 +60,10 @@ def visible_clause(user: "RequestContext") -> ColumnElement[bool]:
         Dossier.analyse_id.is_not(None),
         membership_clause(Dossier.analyse_id, user.user_id, user.groups),
     )
+    by_owner = and_(Dossier.visibility == Visibility.PERSONAL.value, Dossier.owner_id == user.user_id)
     # Un dossier « selon l'analyse » ne suit que son analyse, même s'il a eu des groupes.
-    return or_(
-        by_analyse,
-        and_(or_(Dossier.visibility != Visibility.ANALYSE.value, Dossier.analyse_id.is_(None)), by_group),
+    follows_groups = or_(
+        Dossier.visibility == Visibility.RESTRICTED.value,
+        and_(Dossier.visibility == Visibility.ANALYSE.value, Dossier.analyse_id.is_(None)),
     )
+    return or_(by_owner, by_analyse, and_(follows_groups, by_group))

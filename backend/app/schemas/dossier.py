@@ -540,8 +540,9 @@ class DossierCreate(BaseModel):
     # upload des documents et génération des résumés.
     analyse_id: uuid.UUID | None = None
     # Accès (issue #177). Absent : « restricted » aux groupes de la personne qui crée. « restricted » demande au
-    # moins un groupe, **parmi les siens** ; « analyse » ouvre le dossier à tous ceux qui ont accès à l'analyse.
-    visibility: Literal["restricted", "analyse"] | None = None
+    # moins un groupe, **parmi les siens** ; « analyse » ouvre le dossier à tous ceux qui ont accès à l'analyse ;
+    # « personal » le garde à la personne qui crée (et aux administrateurs).
+    visibility: Literal["restricted", "analyse", "personal"] | None = None
     group_paths: list[str] | None = None
 
 
@@ -554,10 +555,10 @@ class DossierGroupOut(BaseModel):
 
 
 class DossierAccessOut(BaseModel):
-    """Qui voit le dossier : sa visibilité et ses groupes. Lisible par ceux qui voient le dossier ; seuls les
-    administrateurs la modifient (``can_edit``)."""
+    """Qui voit le dossier : sa visibilité et ses groupes. Lisible par ceux qui voient le dossier ; les
+    administrateurs la modifient, et le propriétaire d'un dossier personnel (``can_edit``)."""
 
-    visibility: Literal["restricted", "analyse"]
+    visibility: Literal["restricted", "analyse", "personal"]
     groups: list[DossierGroupOut]
     can_edit: bool
     # Groupes que la personne connectée peut associer : les siens (pas d'appel à Keycloak, pas d'héritage).
@@ -565,7 +566,7 @@ class DossierAccessOut(BaseModel):
 
 
 class DossierAccessUpdate(BaseModel):
-    visibility: Literal["restricted", "analyse"]
+    visibility: Literal["restricted", "analyse", "personal"]
     # Groupes associés, en remplacement. Un groupe déjà associé se garde ou se retire librement ; un nouveau doit
     # faire partie des groupes de la personne qui modifie.
     group_paths: list[str] = Field(default_factory=list, max_length=50)
@@ -867,8 +868,8 @@ class DossierOut(BaseModel):
     # None pour un dossier « à ranger ». `closed_at` : date de clôture (statut final), ou None.
     workflow_status: StatusDefinitionOut | None = None
     closed_at: datetime | None = None
-    # Qui voit le dossier (#177) : « restricted » (groupes associés) ou « analyse ».
-    visibility: Literal["restricted", "analyse"] = "analyse"
+    # Qui voit le dossier (#177) : « restricted » (groupes associés), « analyse » ou « personal ».
+    visibility: Literal["restricted", "analyse", "personal"] = "analyse"
     # Valeurs des colonnes personnalisées du suivi (#173) : {identifiant du champ: valeur}. Les définitions sont sur
     # l'analyse (`GET /api/analyses/{id}`).
     custom_values: dict[str, Any] = {}

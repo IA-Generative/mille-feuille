@@ -42,7 +42,8 @@ async def list_tracking(
     ] = None,
     search: Annotated[str | None, Query(max_length=100, description="Nom ou référence du dossier")] = None,
     access: Annotated[
-        Literal["restricted", "analyse"] | None, Query(description="Visibilité : restreints, ou selon l'analyse")
+        Literal["restricted", "analyse", "personal"] | None,
+        Query(description="Visibilité : restreints, selon l'analyse, ou personnels"),
     ] = None,
     field_filters: Annotated[
         str | None,

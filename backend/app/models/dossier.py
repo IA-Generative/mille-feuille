@@ -74,6 +74,9 @@ class Dossier(UUIDMixin, TimestampMixin, Base):
     # Qui voit le dossier (issue #177). « analyse » est la valeur historique (et celle des créations
     # programmatiques : MCP, runs éphémères) ; l'API des utilisateurs crée des dossiers « restricted ».
     visibility: Mapped[str] = mapped_column(String, nullable=False, default=Visibility.ANALYSE.value)
+    # Qui a créé le dossier (sub Keycloak) ; ne donne un droit que sur un dossier « personal ». NULL pour une création
+    # par jeton ou connecteur, et pour les dossiers antérieurs à la colonne.
+    owner_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     # Numéro d'ordre, strictement croissant, attribué par la base : il fait la référence lisible du dossier
     # (« DOS-2026-0042 », cf. `reference`), que les instructeurs se communiquent (issue #173).
     ref_number: Mapped[int] = mapped_column(BigInteger, Identity(), nullable=False, unique=True)

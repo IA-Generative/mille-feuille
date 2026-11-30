@@ -53,6 +53,14 @@ def test_only_super_admins_manage_groups_and_roles(client: TestClient, group: st
         assert client.delete(f"/api/roles/{READER}").status_code == 403
 
 
+def test_the_creator_of_a_group_is_its_member_and_can_still_delete_it(client: TestClient) -> None:
+    created = client.post("/api/groups", json={"name": _name()}).json()
+    assert (created["member_count"], created["deletable"]) == (1, True)
+    [member] = client.get(f"/api/groups/{created['id']}/members").json()
+    assert (member["user_id"], member["role_id"], member["pending"]) == ("dev-user", ADMIN_ROLE, False)
+    assert client.delete(f"/api/groups/{created['id']}").status_code == 204
+
+
 def test_a_group_is_hidden_from_non_members(client: TestClient, group: str) -> None:
     with as_person("etranger"):
         assert group not in [g["id"] for g in client.get("/api/groups").json()]

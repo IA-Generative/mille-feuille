@@ -15,13 +15,14 @@ Une seule règle, partagée (`app/services/dossier_access.py`) : aucune route ne
 | Toute personne qui a [accès à l'analyse](acces-aux-analyses.md) | **« selon l'analyse »**. |
 | N'importe qui | un dossier **« à ranger »** (sans analyse) suit ses groupes associés : il n'a pas d'analyse dont hériter. |
 
-- Le **créateur n'a aucun droit propre** : son accès vient de ses groupes. S'il quitte le groupe, il perd l'accès.
+- Un dossier **personnel** n'est vu que de son propriétaire (`dossiers.owner_id`) et des administrateurs, sans groupe. Le propriétaire garde les permissions que ses rôles lui donnent, et peut ouvrir le dossier à ses groupes ; ensuite seuls les administrateurs changent l'accès.
+- Hors dossier personnel, le **créateur n'a aucun droit propre** : son accès vient de ses groupes. S'il quitte le groupe, il perd l'accès.
 - Un dossier qu'on ne voit pas répond **404** (jamais 403), pour ne pas révéler son existence.
 - L'**affectation** ne donne pas d'accès : on affecte quelqu'un qui a déjà accès.
 
 ## Modèle
 
-- `dossiers.visibility` : `restricted` ou `analyse`. Les dossiers **existants** sont migrés en `analyse` : personne ne perd d'accès à la mise en production ; ils restent visibles comme avant, sans limite de temps ([#180](https://github.com/IA-Generative/mille-feuille/issues/180)). Seuls les dossiers créés ensuite par un utilisateur sont restreints par défaut.
+- `dossiers.visibility` : `restricted`, `analyse` ou `personal` ; `dossiers.owner_id` : qui l'a créé (vide pour les dossiers antérieurs et les créations par jeton ; rendre un tel dossier personnel le donne à qui le fait). Les dossiers **existants** sont migrés en `analyse` : personne ne perd d'accès à la mise en production ; ils restent visibles comme avant, sans limite de temps ([#180](https://github.com/IA-Generative/mille-feuille/issues/180)). Seuls les dossiers créés ensuite par un utilisateur sont restreints par défaut.
 - `dossier_group_access` (`dossier_id`, `group_id`, `granted_by`, `created_at`) : les groupes associés, supprimés avec le dossier.
 - `app_users.groups` : copie des groupes de la personne, resynchronisée à chaque changement de membre ; `app_users.is_admin` : super admin **vu à la dernière connexion** (annuaire, [affectation](affectation-des-dossiers.md)).
 
@@ -29,7 +30,7 @@ Schéma : [`data-model.png`](data-model.png). Migration : `20261013_0900_d9e0f1a
 
 ## Création
 
-`POST /api/dossiers` accepte `visibility` (`restricted` ou `analyse`) et `group_paths`.
+`POST /api/dossiers` accepte `visibility` (`restricted`, `analyse` ou `personal`) et `group_paths`.
 
 - Sans `visibility` : **restreint**, aux groupes que la personne choisit, **à défaut tous les siens**.
 - Les groupes proposés sont **ceux de la personne**, y compris pour un administrateur (422 `group_not_yours` sinon).
@@ -47,7 +48,7 @@ Schéma : [`data-model.png`](data-model.png). Migration : `20261013_0900_d9e0f1a
 | `PUT /api/dossiers/{id}/access?dry_run=true` | **Simulation** : rien n'est enregistré ni tracé ; la réponse dit si la personne affectée perdrait l'accès (`assignee_unassigned`, `unassigned_person`). L'interface s'en sert pour la confirmation. |
 | `PUT /api/dossiers/bulk-access` | Corps `{"dossier_ids": [...], "visibility": …, "group_paths": […]}` (1 à 200 dossiers). **Administrateurs seulement**, **une transaction** (tout ou rien : 404 avec la liste des dossiers introuvables, 422 pour un groupe qui n'est pas le sien ou un dossier restreint sans groupe). Les groupes **remplacent** ceux de chaque dossier. Renvoie `{updated, unchanged, unassigned}`. |
 | `GET /api/dossiers`, `GET /api/dossiers/{id}` | Ne renvoient que les dossiers visibles ; chaque dossier porte `visibility` (pastille « Restreint »). |
-| `GET /api/tracking?access=restricted\|analyse` | Filtre « Accès » du suivi ; chaque ligne porte `visibility`. |
+| `GET /api/tracking?access=restricted\|analyse\|personal` | Filtre « Accès » du suivi ; chaque ligne porte `visibility`. |
 
 Un changement d'accès est tracé dans le [journal](journal-du-dossier.md) (`access_changed` : visibilité avant et après, groupes ajoutés et retirés). Retirer un groupe **désaffecte** la personne qui perd ainsi l'accès (événement `assignee_changed` avec `reason: access_lost`) ; la réponse l'indique (`assignee_unassigned`). Changer la visibilité vers « selon l'analyse » ne désaffecte personne.
 

@@ -197,6 +197,7 @@ class DossierRepository:
         visibility: Visibility = Visibility.ANALYSE,
         group_paths: Collection[str] = (),
         assignee: AppUser | None = None,
+        owner_id: str | None = None,
     ) -> Dossier:
         """Crée le dossier. ``visibility`` « analyse » par défaut (appels programmatiques : MCP, runs éphémères) ;
         la route des utilisateurs crée des dossiers restreints, avec leurs groupes (issue #177). ``assignee`` : la
@@ -204,6 +205,7 @@ class DossierRepository:
         dossier = Dossier(
             name=name,
             visibility=visibility.value,
+            owner_id=owner_id,
             analyse_id=analyse.id if analyse else None,
             analyse_version=self._analyse_repository.get_version_label(analyse) if analyse else "v1",
             status=DossierStatus.EN_ATTENTE,

@@ -168,8 +168,8 @@ async def _require_may_create(db: AsyncSession, user: RequestContext, analyse: A
 
 def _creation_access(body: DossierCreate, user: RequestContext) -> tuple[Visibility, list[str]]:
     """Accès d'un dossier créé par une personne (issue #177) : **restreint par défaut**, aux groupes qu'elle choisit
-    parmi **les siens** (à défaut, tous les siens). Un dossier restreint a au moins un groupe : le créateur n'a
-    aucun droit propre, il n'y accède que par eux."""
+    parmi **les siens** (à défaut, tous les siens). Un dossier restreint a au moins un groupe : le créateur n'y a
+    aucun droit propre, il n'y accède que par eux. « personal » : le créateur seul, sans groupe."""
     visibility = Visibility(body.visibility or Visibility.RESTRICTED.value)
     mine = list(user.groups)
     paths = list(dict.fromkeys(body.group_paths if body.group_paths is not None else mine))
@@ -214,7 +214,9 @@ async def create_dossier_for(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Analyse introuvable")
 
     if isinstance(actor, RequestContext):
-        await _require_may_create(db, actor, analyse, group_paths or ())
+        # Un dossier personnel n'a pas de groupe : la permission de créer vient de ceux de la personne.
+        granting = actor.groups if visibility is Visibility.PERSONAL else group_paths or ()
+        await _require_may_create(db, actor, analyse, granting)
     dossier_repository = DossierRepository(db)
     # La personne qui crée un dossier en devient responsable (#566) : elle le retrouve dans « Mes dossiers » et peut
     # le réaffecter. Personne pour une création par jeton ou connecteur, ni pour quelqu'un que l'annuaire ne connaît
@@ -227,6 +229,7 @@ async def create_dossier_for(
         visibility=visibility,
         group_paths=group_paths or (),
         assignee=creator,
+        owner_id=actor.user_id if isinstance(actor, RequestContext) else None,
     )
     return await _get_or_404(dossier_repository, dossier.id)
 
@@ -352,7 +355,7 @@ def _access_out(
     return DossierAccessChangeOut(
         visibility=dossier.visibility,
         groups=[DossierGroupOut.model_validate(g) for g in groups],
-        can_edit=user.is_admin,
+        can_edit=_may_change_access(dossier, user),
         available_groups=sorted(user.groups),
         assignee_unassigned=bool(assignee_unassigned),
         unassigned_person=unassigned_person,
@@ -370,18 +373,31 @@ async def get_dossier_access(
     return _access_out(dossier, list(await DossierAccessRepository(db).groups_of(dossier_id)), user)
 
 
+def _may_change_access(dossier: Dossier, user: RequestContext) -> bool:
+    """Les administrateurs, et le propriétaire tant que son dossier est personnel (pour l'ouvrir à des groupes)."""
+    return user.is_admin or (dossier.visibility == Visibility.PERSONAL.value and dossier.owner_id == user.user_id)
+
+
 async def _checked_access_change(
-    access: DossierAccessRepository, dossier_id: uuid.UUID, body: DossierAccessUpdate, user: RequestContext
+    access: DossierAccessRepository, dossier: Dossier, body: DossierAccessUpdate, user: RequestContext
 ) -> tuple[Visibility, list[str]]:
-    """Valide un changement d'accès : seuls les administrateurs (403), un groupe **ajouté** doit être l'un des groupes
-    de la personne (422), un dossier restreint garde au moins un groupe (422)."""
-    if not user.is_admin:
+    """Valide un changement d'accès : voir `_may_change_access` (403), un groupe **ajouté** doit être l'un des groupes
+    de la personne (422), un dossier restreint garde au moins un groupe (422). Un dossier personnel n'en garde aucun."""
+    if not _may_change_access(dossier, user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Seuls les administrateurs modifient l'accès d'un dossier."
         )
     visibility = Visibility(body.visibility)
+    if visibility is Visibility.PERSONAL:
+        return visibility, []
+    # Sans analyse, « selon l'analyse » ne montrerait le dossier à personne d'autre qu'aux administrateurs.
+    if not user.is_admin and visibility is Visibility.ANALYSE and dossier.analyse_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "analyse_required", "message": "Ce dossier n'a pas encore d'analyse."},
+        )
     wanted = list(dict.fromkeys(body.group_paths))
-    current = set(await access.group_paths(dossier_id))
+    current = set(await access.group_paths(dossier.id))
     foreign = [p for p in wanted if p not in current and p not in user.groups]
     if foreign:
         raise HTTPException(
@@ -422,7 +438,7 @@ async def update_access_in_bulk(
     updated = unassigned = 0
     try:
         for dossier in dossiers:
-            visibility, wanted = await _checked_access_change(access, dossier.id, body, user)
+            visibility, wanted = await _checked_access_change(access, dossier, body, user)
             change = await access.update(
                 dossier, visibility=visibility, group_paths=wanted, actor=user, granted_by=user.user_id, commit=False
             )
@@ -445,13 +461,14 @@ async def update_dossier_access(
         bool, Query(description="Simule : dit qui perdrait l'accès, sans rien enregistrer ni tracer")
     ] = False,
 ) -> DossierAccessChangeOut:
-    """Change la visibilité et les groupes du dossier. **Réservé aux administrateurs** (le créateur n'a aucun droit
-    propre) ; un groupe ajouté doit faire partie des groupes de la personne qui modifie ; un dossier restreint garde
-    au moins un groupe. Une personne affectée qui perd ainsi l'accès est désaffectée (tracé dans le journal).
-    Avec ``dry_run``, rien n'est enregistré : la réponse nomme la personne qui perdrait l'accès (pour la confirmer)."""
+    """Change la visibilité et les groupes du dossier. **Réservé aux administrateurs**, et au propriétaire tant que le
+    dossier est personnel ; un groupe ajouté doit faire partie des groupes de la personne qui modifie ; un dossier
+    restreint garde au moins un groupe. Une personne affectée qui perd ainsi l'accès est désaffectée (tracé dans le
+    journal). Avec ``dry_run``, rien n'est enregistré : la réponse nomme la personne qui perdrait l'accès (pour la
+    confirmer)."""
     dossier = await _get_or_404(DossierRepository(db), dossier_id, user)
     access = DossierAccessRepository(db)
-    visibility, wanted = await _checked_access_change(access, dossier_id, body, user)
+    visibility, wanted = await _checked_access_change(access, dossier, body, user)
     change = await access.update(
         dossier, visibility=visibility, group_paths=wanted, actor=user, granted_by=user.user_id, commit=not dry_run
     )

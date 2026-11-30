@@ -37,11 +37,13 @@ class DossierAccessRepository:
         ``admin_only`` (elle n'y entre que parce qu'elle est administrateur : accès à tracer, #182), ou ``None``
         (dossier introuvable ou invisible)."""
         row = (
-            await self.db.execute(select(Dossier.visibility, Dossier.analyse_id).where(Dossier.id == dossier_id))
+            await self.db.execute(
+                select(Dossier.visibility, Dossier.analyse_id, Dossier.owner_id).where(Dossier.id == dossier_id)
+            )
         ).first()
         if row is None:
             return None
-        visibility, analyse_id = row
+        visibility, analyse_id, owner_id = row
         groups = await self.group_paths(dossier_id)
         if can_view(
             is_admin=False,
@@ -51,6 +53,7 @@ class DossierAccessRepository:
             dossier_groups=groups,
             has_analyse_access=analyse_id is not None
             and await has_membership(self.db, analyse_id, user.user_id, user.groups),
+            is_owner=owner_id == user.user_id,
         ):
             return "member"
         return "admin_only" if user.is_admin else None
@@ -65,6 +68,7 @@ class DossierAccessRepository:
             dossier_groups=await self.group_paths(dossier.id),
             has_analyse_access=dossier.analyse_id is not None
             and await has_membership(self.db, dossier.analyse_id, person.user_id, person.groups),
+            is_owner=dossier.owner_id == person.user_id,
         )
 
     def add_groups(self, dossier_id: uuid.UUID, paths: Collection[str], granted_by: str | None) -> None:
@@ -102,6 +106,9 @@ class DossierAccessRepository:
             return {}
 
         dossier.visibility = visibility.value
+        # Un dossier sans propriétaire connu (antérieur, ou créé par un connecteur) revient à qui le rend personnel.
+        if visibility is Visibility.PERSONAL and dossier.owner_id is None:
+            dossier.owner_id = granted_by
         if removed:
             await self.db.execute(
                 delete(DossierGroupAccess).where(

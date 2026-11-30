@@ -10,6 +10,8 @@ Les groupes et les rôles sont **gérés dans l'application** (épique #656). Ke
 | Membre avec « Gérer les membres » | Ajouter, changer, retirer des membres de son groupe, **sans donner ni toucher un rôle plus large que le sien** |
 | Membre | Voir ses groupes et leurs membres |
 
+La personne qui **crée** un groupe en devient membre (« Admin de groupe ») : elle peut l'associer à un dossier. Elle peut se retirer, et un groupe dont elle est le seul membre reste supprimable.
+
 Trois rôles sont fournis : « Admin de groupe » (figé), « Instructeur » et « Lecteur ».
 
 ## Permissions appliquées

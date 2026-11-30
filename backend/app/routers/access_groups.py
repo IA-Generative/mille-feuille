@@ -37,7 +37,7 @@ from app.schemas.access_group import (
     RoleOut,
 )
 from app.services.group_names import group_names
-from app.services.permissions import Permission
+from app.services.permissions import GROUP_ADMIN_ROLE_ID, Permission
 
 groups_router = APIRouter(prefix="/groups", tags=["Groupes et rôles"], dependencies=[Depends(get_current_user)])
 roles_router = APIRouter(prefix="/roles", tags=["Groupes et rôles"], dependencies=[Depends(get_current_user)])
@@ -95,7 +95,7 @@ async def _group_out(
         member_count=count,
         can_manage_members=Permission.GROUP_MEMBERS in mine,
         can_create_analyses=Permission.ANALYSE_CREATE in mine,
-        deletable=user.is_admin and not await repository.is_group_used(group.id),
+        deletable=user.is_admin and not await repository.is_group_used(group.id, except_user=user.user_id),
         versions=[AccessVersionOut.model_validate(v) for v in group.versions] if user.is_admin else [],
     )
 
@@ -125,7 +125,11 @@ async def create_group(body: GroupIn, db: Db, user: SuperAdmin) -> GroupOut:
         group = await repository.create_group(name=body.name, description=body.description, actor=user)
     except NameTakenError as error:
         raise _error(status.HTTP_409_CONFLICT, "name_taken", "Un groupe porte déjà ce nom.") from error
-    return await _group_out(repository, group, user)
+    # La personne qui crée un groupe en est membre : sinon elle ne pourrait pas l'associer à un dossier.
+    role = await repository.get_role(GROUP_ADMIN_ROLE_ID)
+    await repository.add_member(group, role, actor=user, user_id=user.user_id)
+    count = (await repository.member_counts()).get(group.id, 0)
+    return await _group_out(repository, await repository.get_group(group.id), user, count)
 
 
 @groups_router.put("/{group_id}", response_model=GroupOut)

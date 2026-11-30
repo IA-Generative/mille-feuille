@@ -69,10 +69,19 @@ async def analyse_permissions(db: AsyncSession, analyse_id: uuid.UUID, user: Req
 async def dossier_permissions(db: AsyncSession, dossier_id: uuid.UUID, user: RequestContext) -> set[Permission]:
     if user.is_admin:
         return set(Permission)
-    row = (await db.execute(select(Dossier.visibility, Dossier.analyse_id).where(Dossier.id == dossier_id))).first()
+    query = select(Dossier.visibility, Dossier.analyse_id, Dossier.owner_id).where(Dossier.id == dossier_id)
+    row = (await db.execute(query)).first()
     if row is None:
         return set()
-    visibility, analyse_id = row
+    visibility, analyse_id, owner_id = row
+    if visibility == Visibility.PERSONAL.value:
+        if owner_id != user.user_id:
+            return set()
+        # Le propriétaire garde ce que ses rôles lui permettent ailleurs : rendre un dossier personnel n'ajoute rien.
+        owned = await group_permissions(db, user, user.groups)
+        if analyse_id is not None:
+            owned |= await analyse_permissions(db, analyse_id, user)
+        return owned
     if visibility == Visibility.ANALYSE.value and analyse_id is not None:
         return await analyse_permissions(db, analyse_id, user)
     groups = list(
@@ -127,6 +136,14 @@ async def permissions_by_dossier(
     result = {}
     for dossier in dossiers:
         follows_analyse = dossier.visibility == Visibility.ANALYSE.value and dossier.analyse_id is not None
-        granted = by_analyse.get(dossier.analyse_id, set()) if follows_analyse else by_groups.get(dossier.id, set())
+        if dossier.visibility == Visibility.PERSONAL.value:
+            if dossier.owner_id != user.user_id:
+                result[dossier.id] = set()
+                continue
+            granted = set().union(*mine.values())
+        elif follows_analyse:
+            granted = by_analyse.get(dossier.analyse_id, set())
+        else:
+            granted = by_groups.get(dossier.id, set())
         result[dossier.id] = granted | added.get(dossier.analyse_id, set())
     return result

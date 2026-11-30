@@ -16,14 +16,16 @@ class Visibility(enum.StrEnum):
     RESTRICTED = "restricted"
     # Tout utilisateur qui a accès à l'analyse (comportement historique, gardé pour les dossiers existants).
     ANALYSE = "analyse"
+    # Seulement son propriétaire (`Dossier.owner_id`) et les administrateurs, sans groupe.
+    PERSONAL = "personal"
 
 
 class DossierGroupAccess(Base):
     """Un groupe qui a accès à un dossier restreint (issue #177).
 
     ``group_id`` est l'identifiant d'un groupe de l'application (``app_groups.id``), en texte : pas d'héritage entre
-    groupes. Le créateur du dossier n'a aucun droit propre : son accès vient de ses groupes, comme celui de tout le
-    monde."""
+    groupes. Le créateur d'un dossier restreint n'a aucun droit propre : son accès vient de ses groupes, comme celui de
+    tout le monde. Un dossier personnel n'a pas de groupe."""
 
     __tablename__ = "dossier_group_access"
     __table_args__ = (Index("ix_dossier_group_access_group", "group_id"),)
