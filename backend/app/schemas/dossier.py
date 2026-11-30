@@ -95,6 +95,9 @@ class PredictionValidationIn(BaseModel):
     status: PredictionValidationStatus
     corrected_value: str | None = None
     bounding_box: BoundingBoxIn | None = None
+    # Version retenue que la personne avait sous les yeux : si le résultat a changé depuis, la décision est refusée
+    # (409) au lieu d'écraser celle d'une autre.
+    base_version_id: uuid.UUID | None = None
 
 
 class PredictionValidationOut(BaseModel):

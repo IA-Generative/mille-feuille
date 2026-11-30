@@ -13904,6 +13904,18 @@
    },
    "PredictionValidationIn": {
     "properties": {
+     "base_version_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base Version Id"
+     },
      "bounding_box": {
       "anyOf": [
        {

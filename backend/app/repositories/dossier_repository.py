@@ -1054,6 +1054,7 @@ class DossierRepository:
         status: PredictionValidationStatus,
         corrected_value: str | None,
         bounding_box: dict | None,
+        base_version_id: uuid.UUID | None = None,
     ) -> DocumentPrediction:
         """Enregistre la décision de l'instructeur dans l'analyse de dossier
         (issue #120) : une version d'instructeur de l'élément qui porte la
@@ -1068,6 +1069,7 @@ class DossierRepository:
             status=status,
             corrected_value=corrected_value,
             bounding_box=bounding_box,
+            base_version_id=base_version_id,
         )
         return await self.get_prediction_by_id(prediction.id)
 
