@@ -1043,3 +1043,50 @@ def test_an_entity_found_elsewhere_than_asked_is_flagged(client: TestClient) -> 
 
     [document] = client.get(f"/api/dossiers/{dossier['id']}/extractions").json()
     assert {e["value"]: e["in_scope"] for e in document["pages"][0]["entities"]} == {"Dupont": True, "Durand": False}
+
+
+def test_a_relaunch_hides_the_results_it_did_not_keep(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse relance")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier relance", "analyse_id": analyse_id}).json()
+    uploaded = client.post(
+        f"/api/dossiers/{dossier['id']}/documents", files=[("files", ("cni.pdf", b"x", "application/pdf"))]
+    ).json()
+    document_id = uploaded["documents"][0]["id"]
+    page = client.post(
+        f"/api/internal/documents/{document_id}/pages",
+        json={"page_number": 1, "content": "Dupont Durand"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+
+    def run(fingerprint: str, value: str | None) -> dict:
+        client.post(f"/api/dossiers/{dossier['id']}/launch")
+        unit = client.post(
+            f"/api/internal/dossiers/{dossier['id']}/analysis-units",
+            json={"kind": "extraction", "description": {}, "input_fingerprint": fingerprint},
+            headers=INTERNAL_HEADERS,
+        ).json()
+        if value is not None:
+            client.post(
+                f"/api/internal/pages/{page['id']}/predictions",
+                json={"kind": "entity", "name": "nom", "value": value, "unit_id": unit["id"]},
+                headers=INTERNAL_HEADERS,
+            )
+        client.post(
+            f"/api/internal/analysis-units/{unit['id']}/complete", json={"status": "terminé"}, headers=INTERNAL_HEADERS
+        )
+        client.post(f"/api/dossiers/{dossier['id']}/stop")
+        return unit
+
+    def shown() -> list[str]:
+        [document] = client.get(f"/api/dossiers/{dossier['id']}/extractions").json()
+        rows = client.get(f"/api/dossiers/{dossier['id']}/results", params={"kind": "entity"}).json()["items"]
+        values = sorted(e["value"] for e in document["pages"][0]["entities"])
+        assert sorted(r["value"] for r in rows) == values
+        return values
+
+    run("a" * 64, "Dupont")
+    assert shown() == ["Dupont"]
+    run("b" * 64, "Durand")  # entrées changées : l'ancienne valeur ne compte plus
+    assert shown() == ["Durand"]
+    assert run("b" * 64, None)["reused"] is True  # reprise : la valeur reste
+    assert shown() == ["Durand"]

@@ -66,6 +66,7 @@ from app.repositories.document_source_repository import DocumentSourceRepository
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
 from app.repositories.dossier_event_repository import DossierEventRepository, actor_of
 from app.repositories.execution_log_repository import ExecutionLogRepository
+from app.services.current_predictions import current_prediction_clause
 from app.services.custom_fields import default_values
 from app.services.dossier_access import visible_clause
 from app.services.due_date import today_in_paris
@@ -97,7 +98,7 @@ class DossierRepository:
 
     def _base_query(self):
         pages_load = selectinload(Dossier.documents).selectinload(DossierDocument.pages)
-        predictions_load = pages_load.selectinload(DocumentPage.predictions)
+        predictions_load = pages_load.selectinload(DocumentPage.predictions.and_(current_prediction_clause()))
         return (
             select(Dossier)
             .options(
@@ -506,7 +507,7 @@ class DossierRepository:
     ) -> tuple[Sequence[DocumentPrediction], int]:
         """Détail paginé des classifications (LABEL) ou entités (ENTITY) d'un dossier, avec les pages et leur
         document pour situer chaque résultat. Ordre stable : nom puis création."""
-        conditions = self._dossier_predictions_filter(dossier_id, kind)
+        conditions = (*self._dossier_predictions_filter(dossier_id, kind), current_prediction_clause())
         total = await self.db.scalar(select(func.count()).select_from(DocumentPrediction).where(*conditions))
         result = await self.db.execute(
             select(DocumentPrediction)
@@ -540,7 +541,11 @@ class DossierRepository:
                 .join(DocumentPage, DocumentPage.id == prediction_pages.c.document_page_id)
                 .join(DocumentPrediction, DocumentPrediction.id == prediction_pages.c.prediction_id)
                 .join(DossierDocument, DossierDocument.id == DocumentPage.dossier_document_id)
-                .where(DossierDocument.dossier_id == dossier_id, DocumentPrediction.kind == kind)
+                .where(
+                    DossierDocument.dossier_id == dossier_id,
+                    DocumentPrediction.kind == kind,
+                    current_prediction_clause(),
+                )
                 .group_by(DocumentPage.dossier_document_id)
             )
             return {document_id: count for document_id, count in rows.all()}
@@ -840,7 +845,7 @@ class DossierRepository:
 
     def _document_options(self):
         pages_load = selectinload(DossierDocument.pages)
-        predictions_load = pages_load.selectinload(DocumentPage.predictions)
+        predictions_load = pages_load.selectinload(DocumentPage.predictions.and_(current_prediction_clause()))
         return (
             pages_load.selectinload(DocumentPage.bounding_boxes),
             predictions_load.selectinload(DocumentPrediction.bounding_boxes),
@@ -898,7 +903,7 @@ class DossierRepository:
         return page
 
     def _page_options(self):
-        predictions_load = selectinload(DocumentPage.predictions)
+        predictions_load = selectinload(DocumentPage.predictions.and_(current_prediction_clause()))
         return (
             selectinload(DocumentPage.bounding_boxes),
             predictions_load.selectinload(DocumentPrediction.bounding_boxes),
