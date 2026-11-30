@@ -1,9 +1,11 @@
 import uuid
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.db import async_session_factory
 from app.models.dossier import SuggestionStatus
+from app.models.reference_set import ReferenceSetPage, ReferenceSetResult, ReferenceSetVersion
 from app.repositories.dossier_repository import DossierRepository
 from tests.agent_support import deposit_message
 
@@ -1349,3 +1351,108 @@ def test_a_verification_keeps_what_it_covers(client: TestClient) -> None:
 
     withdrawn = client.put(url, json={"verified": False}).json()
     assert (withdrawn["covered"], withdrawn["complete"]) == (None, False)
+
+
+def _reference_values(client: TestClient, analyse_id: str) -> list[tuple[int, str, str]]:
+    """Les résultats attendus enregistrés, version par version."""
+
+    async def read():
+        async with async_session_factory() as db:
+            rows = await db.execute(
+                select(ReferenceSetVersion.number, ReferenceSetResult.definition_name, ReferenceSetResult.value)
+                .join(ReferenceSetPage, ReferenceSetPage.version_id == ReferenceSetVersion.id)
+                .join(ReferenceSetResult, ReferenceSetResult.page_id == ReferenceSetPage.id)
+                .where(ReferenceSetVersion.analyse_id == uuid.UUID(analyse_id))
+                .order_by(ReferenceSetVersion.number)
+            )
+            return [tuple(row) for row in rows]
+
+    return client.portal.call(read)
+
+
+def test_a_frozen_reference_set_does_not_move(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse référence")
+    client.put(
+        f"/api/analyses/{analyse_id}/extraction/entities",
+        json={"entities": [{"name": "loyer", "definition": "montant", "type": "nombre"}]},
+    )
+    entity_id = client.get(f"/api/analyses/{analyse_id}").json()["extraction"]["entities"][0]["id"]
+    dossier = client.post("/api/dossiers", json={"name": "Dossier référence", "analyse_id": analyse_id}).json()
+    base = f"/api/dossiers/{dossier['id']}"
+    uploaded = client.post(f"{base}/documents", files=[("files", ("bail.pdf", b"x", "application/pdf"))]).json()
+    page = client.post(
+        f"/api/internal/documents/{uploaded['documents'][0]['id']}/pages",
+        json={"page_number": 1, "content": "Loyer 800 euros"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    reference = f"/api/analyses/{analyse_id}/reference-set"
+
+    # Rien de vérifié : rien à figer.
+    assert client.post(f"{reference}/versions").status_code == 422
+
+    client.post(f"{base}/launch")
+    for step in client.get(base).json()["execution_steps"]:
+        client.post(
+            f"/api/internal/execution-steps/{step['id']}/complete", json={"status": "terminé"}, headers=INTERNAL_HEADERS
+        )
+    run = client.get(f"{base}/analyses-dossier").json()[0]["id"]
+    elements = f"{base}/analyses-dossier/{run}/elements"
+    kept = client.post(
+        elements,
+        json={"kind": "entity", "value": {"value": "800"}, "definition_id": entity_id, "page_id": page["id"]},
+    ).json()
+    client.put(f"{base}/pages/{page['id']}/verification", json={"verified": True})
+
+    preview = client.get(f"{reference}/preview").json()
+    assert (preview["pages"], preview["dossiers"], preview["set_aside"]["pending"]) == (1, 1, 0)
+    first = client.post(f"{reference}/versions")
+    assert first.status_code == 201, first.text
+    assert (first.json()["number"], first.json()["pages"]) == (1, 1)
+    assert _reference_values(client, analyse_id) == [(1, "loyer", "800")]
+
+    # Annoter ensuite ne change pas la version figée ; la suivante prend la nouvelle valeur, sans les rejetées.
+    client.post(f"{elements}/{kept['id']}/versions", json={"value": {"value": "850"}, "reason": "erreur"})
+    extra = client.post(
+        elements,
+        json={"kind": "entity", "value": {"value": "12"}, "definition_id": entity_id, "page_id": page["id"]},
+    ).json()
+    client.post(
+        f"{elements}/{extra['id']}/versions",
+        json={"value": {"value": "12"}, "reason": "erreur", "validation_status": "rejeté"},
+    )
+    assert client.post(f"{reference}/versions").json()["number"] == 2
+    assert _reference_values(client, analyse_id) == [(1, "loyer", "800"), (2, "loyer", "850")]
+
+    # Un dossier supprimé quitte toutes les versions.
+    assert client.delete(base).status_code == 204
+    assert [(v["number"], v["pages"], v["dossiers"]) for v in client.get(f"{reference}/versions").json()] == [
+        (2, 0, 0),
+        (1, 0, 0),
+    ]
+    assert _reference_values(client, analyse_id) == []
+
+
+def test_a_reference_set_leaves_out_pages_with_undecided_results(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse en attente")
+    client.put(
+        f"/api/analyses/{analyse_id}/extraction/entities",
+        json={"entities": [{"name": "loyer", "definition": "montant", "type": "nombre"}]},
+    )
+    dossier = client.post("/api/dossiers", json={"name": "Dossier en attente", "analyse_id": analyse_id}).json()
+    base = f"/api/dossiers/{dossier['id']}"
+    uploaded = client.post(f"{base}/documents", files=[("files", ("bail.pdf", b"x", "application/pdf"))]).json()
+    page = client.post(
+        f"/api/internal/documents/{uploaded['documents'][0]['id']}/pages",
+        json={"page_number": 1, "content": "Loyer 800 euros"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    client.put(f"{base}/pages/{page['id']}/verification", json={"verified": True})
+    # Une valeur du modèle que personne n'a vue.
+    client.post(
+        f"/api/internal/pages/{page['id']}/predictions",
+        json={"kind": "entity", "name": "loyer", "value": "800"},
+        headers=INTERNAL_HEADERS,
+    ).raise_for_status()
+
+    preview = client.get(f"/api/analyses/{analyse_id}/reference-set/preview").json()
+    assert (preview["pages"], preview["set_aside"]["pending"]) == (0, 1)

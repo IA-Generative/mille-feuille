@@ -554,3 +554,31 @@ class LlmModel(_Out):
 
 class LlmModelsResponse(_Out):
     models: list[LlmModel]
+
+
+# --- Jeu de référence --------------------------------------------------------------------------
+
+
+class ReferenceSetVersion(_Out):
+    """Une version figée du jeu de référence d'une analyse."""
+
+    number: int
+    created_at: datetime
+    created_by: str
+    created_by_name: str | None
+    pages: int
+    dossiers: int
+
+
+class ReferenceSetAside(_Out):
+    """Les pages vérifiées qu'une nouvelle version ne prendrait pas."""
+
+    pending: int
+    unfinished: int
+    outdated: int
+
+
+class ReferenceSetPreview(_Out):
+    pages: int
+    dossiers: int
+    set_aside: ReferenceSetAside

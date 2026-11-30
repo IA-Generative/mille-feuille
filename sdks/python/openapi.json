@@ -15475,6 +15475,98 @@
     "title": "RecurrenceIn",
     "type": "object"
    },
+   "ReferenceSetAsideOut": {
+    "description": "Les pages vérifiées qu'une nouvelle version ne prendrait pas, et pourquoi.",
+    "properties": {
+     "outdated": {
+      "title": "Outdated",
+      "type": "integer"
+     },
+     "pending": {
+      "title": "Pending",
+      "type": "integer"
+     },
+     "unfinished": {
+      "title": "Unfinished",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pending",
+     "unfinished",
+     "outdated"
+    ],
+    "title": "ReferenceSetAsideOut",
+    "type": "object"
+   },
+   "ReferenceSetPreviewOut": {
+    "properties": {
+     "dossiers": {
+      "title": "Dossiers",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "set_aside": {
+      "$ref": "#/components/schemas/ReferenceSetAsideOut"
+     }
+    },
+    "required": [
+     "pages",
+     "dossiers",
+     "set_aside"
+    ],
+    "title": "ReferenceSetPreviewOut",
+    "type": "object"
+   },
+   "ReferenceSetVersionOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "title": "Created By",
+      "type": "string"
+     },
+     "created_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By Name"
+     },
+     "dossiers": {
+      "title": "Dossiers",
+      "type": "integer"
+     },
+     "number": {
+      "title": "Number",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "number",
+     "created_at",
+     "created_by",
+     "created_by_name",
+     "pages",
+     "dossiers"
+    ],
+    "title": "ReferenceSetVersionOut",
+    "type": "object"
+   },
    "RegenerateIn": {
     "description": "Consigne facultative de l'instructeur pour cette régénération (« plus court », « ton neutre »).",
     "properties": {
@@ -25331,6 +25423,155 @@
      }
     ],
     "summary": "Analysis Quality",
+    "tags": [
+     "Analyses"
+    ]
+   }
+  },
+  "/api/analyses/{analyse_id}/reference-set/preview": {
+   "get": {
+    "description": "Ce qu'une nouvelle version prendrait aujourd'hui, dans les dossiers visibles de la personne.",
+    "operationId": "preview_reference_set_api_analyses__analyse_id__reference_set_preview_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "analyse_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Analyse Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReferenceSetPreviewOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Preview Reference Set",
+    "tags": [
+     "Analyses"
+    ]
+   }
+  },
+  "/api/analyses/{analyse_id}/reference-set/versions": {
+   "get": {
+    "description": "Les versions figées du jeu de référence, la plus récente d'abord.",
+    "operationId": "list_reference_set_versions_api_analyses__analyse_id__reference_set_versions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "analyse_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Analyse Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ReferenceSetVersionOut"
+         },
+         "title": "Response List Reference Set Versions Api Analyses  Analyse Id  Reference Set Versions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Reference Set Versions",
+    "tags": [
+     "Analyses"
+    ]
+   },
+   "post": {
+    "description": "Fige une nouvelle version du jeu de référence.",
+    "operationId": "freeze_reference_set_api_analyses__analyse_id__reference_set_versions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "analyse_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Analyse Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReferenceSetVersionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Freeze Reference Set",
     "tags": [
      "Analyses"
     ]

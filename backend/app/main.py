@@ -62,6 +62,7 @@ from app.routers.models import router as models_router
 from app.routers.notifications import router as notifications_router
 from app.routers.permissions import router as permissions_router
 from app.routers.profile import router as profile_router
+from app.routers.reference_set import router as reference_set_router
 from app.routers.reports import router as reports_router
 from app.routers.resemblances import router as resemblances_router
 from app.routers.search import router as search_router
@@ -207,6 +208,7 @@ app.include_router(conversations_router, prefix="/api")
 app.include_router(search_router, prefix="/api")
 app.include_router(chat_quality_router, prefix="/api")
 app.include_router(analysis_quality_router, prefix="/api")
+app.include_router(reference_set_router, prefix="/api")
 app.include_router(admin_workers_router, prefix="/api")
 app.include_router(workers_router, prefix="/api")
 app.include_router(admin_document_metrics_router, prefix="/api")

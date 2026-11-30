@@ -30,6 +30,9 @@ OUTPUTS: list[tuple[type[BaseModel], str]] = [
     (m.CreatedAppToken, "AppTokenCreated"),
     (m.LlmModel, "LlmModel"),
     (m.LlmModelsResponse, "LlmModelsResponse"),
+    (m.ReferenceSetVersion, "ReferenceSetVersionOut"),
+    (m.ReferenceSetAside, "ReferenceSetAsideOut"),
+    (m.ReferenceSetPreview, "ReferenceSetPreviewOut"),
 ]
 
 INPUTS: list[tuple[type[BaseModel], str]] = [
