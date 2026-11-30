@@ -46,6 +46,8 @@ export function usePageClassifications(dossierId: string) {
   /** `null` tant qu'on ne sait pas, ou si le dossier n'a pas d'analyse : rien à dire des pages. */
   const labels = ref<Map<number, PageLabel[]> | null>(null);
   const error = ref("");
+  /** Les éléments de l'analyse courante, tels que l'API les donne : les valeurs en ont aussi besoin. */
+  const elements = ref<any[]>([]);
 
   async function load(documentId: string, pages: DocumentPage[]) {
     error.value = "";
@@ -54,11 +56,12 @@ export function usePageClassifications(dossierId: string) {
       const [latest] = await apiFetch<any[]>(base);
       if (!latest) return;
       const analysis = await apiFetch<any>(`${base}/${latest.id}`);
-      labels.value = labelsByPage(analysis.elements ?? [], documentId, pages);
+      elements.value = analysis.elements ?? [];
+      labels.value = labelsByPage(elements.value, documentId, pages);
     } catch (e) {
-      error.value = userMessage(e, "Impossible de charger la classification.");
+      error.value = userMessage(e, "Impossible de charger les résultats de l'analyse.");
     }
   }
 
-  return { labels, error, load };
+  return { labels, elements, error, load };
 }

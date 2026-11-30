@@ -31,10 +31,24 @@ export function mapSource(api: any): DocumentSource {
   };
 }
 
+const mapPagePrediction = (p: any, pageId: string) => ({
+  id: p.id,
+  source: p.source,
+  kind: p.kind,
+  name: p.name,
+  value: p.value,
+  confidence: p.confidence ?? undefined,
+  inScope: p.in_scope ?? undefined,
+  boxes: (p.bounding_boxes ?? [])
+    .filter((b: any) => b.document_page_id === pageId)
+    .map((b: any) => ({ xMin: b.x_min, yMin: b.y_min, xMax: b.x_max, yMax: b.y_max })),
+  validations: (p.validations ?? []).map((v: any) => ({ status: v.status, correctedValue: v.corrected_value ?? undefined })),
+});
+
 function mapDocument(api: any): DossierDocument {
   return {
     pages: (api.pages ?? [])
-      .map((page: any) => ({ id: page.id, pageNumber: page.page_number, content: page.content ?? "", hasScreenshot: page.has_screenshot, predictions: (page.predictions ?? []).map((p: any) => ({ id: p.id, source: p.source })) }))
+      .map((page: any) => ({ id: page.id, pageNumber: page.page_number, content: page.content ?? "", hasScreenshot: page.has_screenshot, predictions: (page.predictions ?? []).map((p: any) => mapPagePrediction(p, page.id)) }))
       .sort((a: { pageNumber: number }, b: { pageNumber: number }) => a.pageNumber - b.pageNumber),
     id: api.id,
     name: api.name,
