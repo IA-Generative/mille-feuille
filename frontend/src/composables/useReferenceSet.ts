@@ -1,11 +1,8 @@
 import { computed, ref } from "vue";
 
-import type { Configuration, DefinitionScore, HistoryPoint, Measure, ReferenceVersion } from "@/types/referenceSet";
+import type { AnalyseVersionScores, DefinitionScore, Measure, ReferenceVersion } from "@/types/referenceSet";
 
 // DONNÉES FICTIVES (#743) : rien n'est lu ni enregistré. Les signatures sont celles de la future API.
-
-const score = (kind: "classification" | "entity", name: string, right: number, extra: number, missed: number, removed = false) =>
-  ({ kind, name, right, extra, missed, removed });
 
 type Row = [right: number, extra: number, missed: number];
 const NAMES = [
@@ -15,23 +12,23 @@ const NAMES = [
   ["entity", "date de prise d'effet"],
   ["entity", "ancienne référence"],
 ] as const;
-const rows = (...counts: (Row | null)[]) =>
-  counts.flatMap((c, i) => (c ? [score(NAMES[i][0], NAMES[i][1], c[0], c[1], c[2], i === 4)] : []));
 
-/** Mesure de chaque version du jeu, de la plus ancienne à la plus récente. */
-const HISTORY: Record<number, DefinitionScore[]> = {
-  1: rows([7, 3, 2], [5, 1, 1], [4, 3, 5], [5, 1, 3], [1, 1, 2]),
-  2: rows([12, 3, 1], [8, 0, 2], [9, 3, 4], [9, 1, 4], [2, 0, 2]),
-  3: rows([15, 2, 1], [9, 1, 1], [11, 3, 4], [10, 2, 6], [2, 0, 2]),
-  4: rows([18, 1, 0], [11, 0, 1], [15, 2, 3], [12, 1, 6], [2, 0, 2]),
-};
-
-const PREVIOUS_CONFIGURATION = [
-  score("classification", "Contrat de location", 16, 3, 2),
-  score("classification", "Pièce d'identité", 11, 0, 1),
-  score("entity", "loyer", 12, 4, 6),
-  score("entity", "date de prise d'effet", 13, 1, 5),
+/** Les versions de l'analyse, de la plus ancienne à celle en cours, mesurées sur les mêmes pages. */
+const BY_ANALYSE_VERSION: [string, Row[]][] = [
+  ["v1", [[11, 4, 7], [8, 1, 4], [8, 5, 10], [11, 2, 7], [2, 1, 2]]],
+  ["v2", [[14, 3, 4], [10, 0, 2], [10, 4, 8], [12, 1, 6], [2, 0, 2]]],
+  ["v3", [[16, 3, 2], [11, 0, 1], [12, 4, 6], [13, 1, 5], [2, 0, 2]]],
+  ["v4", [[18, 1, 0], [11, 0, 1], [15, 2, 3], [12, 1, 6], [2, 0, 2]]],
 ];
+
+/** Un jeu plus petit : moins de cas attendus, à proportion. */
+function measured(row: Row, index: number, share: number): DefinitionScore {
+  const [right, extra, missed] = row;
+  const expected = Math.round((right + missed) * share);
+  const found = Math.min(expected, Math.round(right * share));
+  const [kind, name] = NAMES[index];
+  return { kind, name, right: found, extra: Math.round(extra * share), missed: expected - found, removed: index === 4 };
+}
 
 const ERRORS: Measure["errors"] = [
   { id: "e1", type: "missed", name: "date de prise d'effet", expected: "3 mai 2026", found: null, documentName: "bail-exemple.pdf", page: 1 },
@@ -54,25 +51,23 @@ export function useReferenceSet() {
     version(2, "2026-10-20", 19, 3),
     version(1, "2026-10-02", 11, 2),
   ]);
-  const history = ref<Record<number, DefinitionScore[]>>({ ...HISTORY });
   /** Ce qu'une nouvelle version prendrait aujourd'hui. */
   const available = ref({ pages: 42, dossiers: 8, setAside: 3 });
-  const configurations: Configuration[] = [
-    { id: "current", label: "Version en cours de l'analyse" },
-    { id: "previous", label: "Version précédente" },
-  ];
   const selected = ref(4);
   const compared = ref("");
 
-  const measure = computed<Measure>(() => ({
-    scores: history.value[selected.value] ?? [],
-    errors: selected.value >= 4 ? ERRORS : [],
-  }));
-  const comparison = computed(() => (compared.value === "previous" ? { scores: PREVIOUS_CONFIGURATION } : null));
-  /** Pour le graphique : dans l'ordre où les versions ont été figées. */
-  const evolution = computed<HistoryPoint[]>(() =>
-    [...versions.value].reverse().map((v) => ({ version: v, scores: history.value[v.number] ?? [] })),
-  );
+  /** Chaque version de l'analyse sur la version du jeu choisie. */
+  const evolution = computed<AnalyseVersionScores[]>(() => {
+    const share = (versions.value.find((v) => v.number === selected.value)?.pages ?? 34) / 34;
+    return BY_ANALYSE_VERSION.map(([analyseVersion, rows]) => ({
+      analyseVersion,
+      scores: rows.map((row, i) => measured(row, i, share)),
+    }));
+  });
+  const current = computed(() => evolution.value[evolution.value.length - 1]);
+  const earlier = computed(() => evolution.value.slice(0, -1).map((e) => e.analyseVersion));
+  const measure = computed<Measure>(() => ({ scores: current.value.scores, errors: ERRORS }));
+  const comparison = computed(() => evolution.value.find((e) => e.analyseVersion === compared.value) ?? null);
 
   function freeze() {
     const number = (versions.value[0]?.number ?? 0) + 1;
@@ -80,9 +75,8 @@ export function useReferenceSet() {
       { number, createdAt: new Date().toISOString(), author: "Vous", pages: available.value.pages, dossiers: available.value.dossiers },
       ...versions.value,
     ];
-    history.value = { ...history.value, [number]: history.value[number - 1] ?? [] };
     selected.value = number;
   }
 
-  return { versions, available, configurations, selected, compared, measure, comparison, evolution, freeze };
+  return { versions, available, selected, compared, current, earlier, measure, comparison, evolution, freeze };
 }

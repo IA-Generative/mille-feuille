@@ -34,14 +34,10 @@ export interface ReferenceError {
   page: number;
 }
 
-export interface HistoryPoint {
-  version: ReferenceVersion;
+/** La mesure d'une version de l'analyse sur une version du jeu. */
+export interface AnalyseVersionScores {
+  analyseVersion: string;
   scores: DefinitionScore[];
-}
-
-export interface Configuration {
-  id: string;
-  label: string;
 }
 
 export interface Measure {
