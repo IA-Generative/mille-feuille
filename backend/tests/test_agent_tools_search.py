@@ -241,3 +241,46 @@ async def test_the_passages_found_keep_where_they_are_in_the_page() -> None:
 
     (source,) = tools.consulted_sources()
     assert source.char_ranges == [(28, 39), (41, 53)]
+
+
+# --- Ce que le modèle sait du dossier ---
+
+
+def _entity(value: str, **extra) -> dict:
+    return {"kind": "entity", "name": "nom", "value": value, "confidence": 0.9, **extra}
+
+
+def test_view_entities_keeps_every_value_with_its_own_pages() -> None:
+    dossier = _make_dossier()
+    dossier["documents"][0]["pages"][0]["predictions"] = [_entity("Dupont")]
+    dossier["documents"][1]["pages"][0]["predictions"] = [_entity("Durand", in_scope=False)]
+
+    result = AgentTools(dossier).view_entities()
+
+    dupont = next(line for line in result.splitlines() if "Dupont" in line)
+    durand = next(line for line in result.splitlines() if "Durand" in line)
+    assert "CNI.pdf p.1" in dupont and "p.2" not in dupont and "hors de" not in dupont
+    assert "Justificatif.pdf p.2" in durand and "hors de l'endroit demandé" in durand
+
+
+def test_view_entities_follows_the_instructor() -> None:
+    corrected = [{"status": "corrigé", "corrected_value": "Dupond", "created_at": "2"}]
+    rejected = [{"status": "rejeté", "corrected_value": None, "created_at": "1"}]
+    dossier = _make_dossier()
+    dossier["documents"][0]["pages"][0]["predictions"] = [_entity("Dupont", validations=corrected)]
+    dossier["documents"][1]["pages"][0]["predictions"] = [_entity("Durand", validations=rejected)]
+
+    result = AgentTools(dossier).view_entities()
+
+    assert "Dupond" in result and "Dupont" not in result and "Durand" not in result
+
+
+def test_the_documents_overview_says_which_text_is_missing() -> None:
+    dossier = _make_dossier()
+    dossier["documents"][0]["text_extraction_status"] = "terminé"
+    dossier["documents"][1].update(text_extraction_status="en_cours", pages=[])
+
+    assert AgentTools(dossier).documents_overview().splitlines() == [
+        "- CNI.pdf : 1 page(s), texte disponible",
+        "- Justificatif.pdf : 0 page(s), extraction du texte en cours",
+    ]

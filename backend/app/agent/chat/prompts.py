@@ -3,6 +3,13 @@
 
 from urllib.parse import quote
 
+SEARCH_YOURSELF = (
+    "C'est à toi de trouver les informations : ne demande jamais à la personne où elles sont, dans quel fichier ou à "
+    "quelle page. Cherche dans tout le dossier, puis dis clairement ce que tu n'as pas trouvé. Les fichiers du dossier "
+    "sont listés ci-dessous : ne dis jamais qu'il n'y a pas de document s'il y en a ; si leur texte n'est pas encore "
+    "disponible, dis-le."
+)
+
 
 def agent_marker(name: str) -> str:
     """Marqueur ajouté à la fin de la réponse d'un agent de l'analyse (commentaire HTML invisible) que le frontend
@@ -28,6 +35,8 @@ def build_system_prompt(
     can_add_notes: bool = False,
     tools_notice: str = "",
     can_ask_user: bool = False,
+    documents: str = "",
+    search_problem: str = "",
 ) -> str:
     """Construit le prompt système pour le chat : rôle de l'assistant,
     contexte du dossier (synthèses existantes), et consignes de réponse."""
@@ -50,7 +59,15 @@ def build_system_prompt(
         "là-dessus plutôt que sur le contenu du dossier, appelle l'outil "
         "suggest_assistant et explique brièvement que l'assistant de "
         "l'application peut s'en charger.",
+        "",
+        SEARCH_YOURSELF,
     ]
+
+    if documents:
+        parts.extend(["", "--- Fichiers du dossier ---", documents])
+
+    if search_problem:
+        parts.extend(["", search_problem])
 
     if can_propose_updates:
         parts.extend(
@@ -82,9 +99,10 @@ def build_system_prompt(
         parts.extend(
             [
                 "",
-                "Quand une précision de l'utilisateur change vraiment ta réponse ou l'outil à utiliser, et qu'elle ne "
-                "se trouve pas dans le dossier, appelle ask_user avec des options claires plutôt que de deviner. "
-                "Ne pose pas de question pour une information déjà présente dans le dossier ou dans la conversation.",
+                "N'appelle ask_user que si la demande a plusieurs sens qui donnent des réponses différentes (deux "
+                "personnes du même nom, deux montants possibles) et que ni le dossier ni la conversation ne tranchent. "
+                "Une seule question, avec des options claires. Jamais pour savoir où chercher, quel fichier lire ou "
+                "comment faire : cherche d'abord.",
             ]
         )
 
@@ -123,6 +141,8 @@ def answer_prompt(
     syntheses: list[dict],
     notes: list[str] | None = None,
     analyse_description: str | None = None,
+    documents: str = "",
+    definition: str = "",
 ) -> str:
     """Le prompt de la réponse écrite d'un trait : les passages du dossier sont déjà trouvés, le modèle n'a plus
     qu'à répondre (pas d'outil)."""
@@ -138,6 +158,21 @@ def answer_prompt(
     ]
     if analyse_description:
         parts.extend(["", "--- Objectif de l'analyse ---", analyse_description])
+    if documents:
+        parts.extend(
+            ["", "Ne dis jamais qu'il n'y a pas de document s'il y en a dans la liste.", "--- Fichiers du dossier ---"]
+        )
+        parts.append(documents)
+    if definition:
+        parts.extend(
+            [
+                "",
+                "Pour une question sur le sens d'un label ou d'une entité, réponds à partir de la définition de "
+                "l'analyse ci-dessous (sans numéro de source).",
+                "--- Définition de l'analyse ---",
+                definition,
+            ]
+        )
     if overview:
         parts.extend(["", "--- Ce que l'analyse a déjà établi ---", overview])
     if syntheses:

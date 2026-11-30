@@ -26,7 +26,8 @@ DEFINITION: dict[str, Any] = {
         "name": ASK_USER,
         "description": (
             "Pose une ou plusieurs questions à choix à la personne quand une précision change vraiment le résultat "
-            "et ne se trouve pas dans le dossier. La personne peut toujours répondre par un texte libre. "
+            "et ne se trouve pas dans le dossier. Jamais pour demander où chercher une information. "
+            "La personne peut toujours répondre par un texte libre. "
             "Après l'appel, n'écris rien de plus : sa réponse te sera donnée."
         ),
         "parameters": {
