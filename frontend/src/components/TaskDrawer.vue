@@ -9,7 +9,7 @@
  * Le drawer utilise le même pattern que InfoModal (overlay + panneau)
  * mais glisse depuis la droite plutôt que d'être centré.
  */
-import { computed, ref, toRef } from "vue";
+import { computed, ref, toRef, watch } from "vue";
 
 import { useBackdropClose } from "@/composables/useBackdropClose";
 import { useDialogFocus } from "@/composables/useDialogFocus";
@@ -24,6 +24,12 @@ const drawerRef = ref<HTMLElement | null>(null);
 useDialogFocus(toRef(props, "open"), drawerRef);
 
 const { tasks, activeTasks, loading, refresh } = useUserTasks();
+
+// À jour dès l'ouverture, sans attendre la prochaine relecture.
+watch(
+  () => props.open,
+  (open) => open && void refresh(),
+);
 
 // Tâches triées : actives d'abord, puis par date de création décroissante.
 const sortedTasks = computed(() => {

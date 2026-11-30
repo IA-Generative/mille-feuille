@@ -1,11 +1,9 @@
 /**
  * Composable de suivi des tâches utilisateur (issue #62).
  *
- * Récupère les tâches de l'utilisateur courant via GET /api/me/tasks et
- * rafraîchit périodiquement (polling) tant qu'au moins une tâche est en
- * cours (pending ou running). Le polling s'arrête automatiquement quand
- * toutes les tâches sont terminées (success / failure) ou quand le
- * composant est démonté.
+ * Récupère les tâches de l'utilisateur courant via GET /api/me/tasks et les
+ * relit périodiquement : souvent tant qu'une tâche est en cours (pending ou
+ * running), toutes les 30 s sinon, jusqu'au démontage du composant.
  *
  * Un singleton d'état est partagé entre tous les consommateurs (bouton
  * flottant + drawer) pour éviter les requêtes multiples.
@@ -16,6 +14,9 @@ import { apiFetch, userMessage } from "@/utils/api";
 import type { UserTask, UserTaskStatus } from "@/types/userTask";
 
 const POLL_INTERVAL_MS = 5_000;
+// Sans tâche active, on relit encore, moins souvent : un lancement fait depuis un écran doit apparaître.
+const IDLE_POLLS = 6;
+let idleTicks = 0;
 
 // ── État partagé (singleton) ──────────────────────────────────────────────
 
@@ -55,11 +56,10 @@ async function fetchTasks(status?: UserTaskStatus) {
 function startPolling() {
   if (pollTimer) return;
   pollTimer = setInterval(() => {
-    // On ne poll que s'il y a des tâches actives, sinon on arrête.
-    if (hasActiveTasks.value) {
+    idleTicks = hasActiveTasks.value ? 0 : idleTicks + 1;
+    if (hasActiveTasks.value || idleTicks >= IDLE_POLLS) {
+      idleTicks = 0;
       fetchTasks();
-    } else {
-      stopPolling();
     }
   }, POLL_INTERVAL_MS);
 }
@@ -80,10 +80,7 @@ export function useUserTasks() {
     if (tasks.value.length === 0 && !loading.value) {
       await fetchTasks();
     }
-    // Démarre le polling s'il y a des tâches actives.
-    if (hasActiveTasks.value) {
-      startPolling();
-    }
+    startPolling();
   });
 
   onBeforeUnmount(() => {
@@ -106,7 +103,6 @@ export function useUserTasks() {
     /** Force un rafraîchissement immédiat et relance le polling si besoin. */
     refresh: async () => {
       await fetchTasks();
-      if (hasActiveTasks.value) startPolling();
     },
   };
 }
