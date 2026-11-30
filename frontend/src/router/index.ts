@@ -15,6 +15,7 @@ import AnalyseSourcesTab from "@/pages/analyse/AnalyseSourcesTab.vue";
 import AnalyseStatusesTab from "@/pages/analyse/AnalyseStatusesTab.vue";
 import AnalyseTrackingTab from "@/pages/analyse/AnalyseTrackingTab.vue";
 import AnalyseQualityTab from "@/pages/analyse/AnalyseQualityTab.vue";
+import AnalyseReferenceTab from "@/pages/analyse/AnalyseReferenceTab.vue";
 import AnalysesPage from "@/pages/AnalysesPage.vue";
 import DashboardPage from "@/pages/DashboardPage.vue";
 import DocumentReviewPage from "@/pages/DocumentReviewPage.vue";
@@ -98,6 +99,11 @@ export const router = createRouter({
           path: "qualite",
           name: "analyse-quality",
           component: AnalyseQualityTab,
+        },
+        {
+          path: "reference",
+          name: "analyse-reference",
+          component: AnalyseReferenceTab,
         },
         {
           path: "suivi",
