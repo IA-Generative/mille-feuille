@@ -78,6 +78,10 @@ def steps_of(client: TestClient, dossier_id: str) -> dict[str, dict]:
     return {s["label"]: s for s in client.get(f"/api/dossiers/{dossier_id}").json()["execution_steps"]}
 
 
+def logs_of(client: TestClient, dossier_id: str) -> dict[str, list[dict]]:
+    return {s["label"]: s["logs"] for s in client.get(f"/api/dossiers/{dossier_id}/logs").json()}
+
+
 def finish_upstream(client: TestClient, dossier: dict) -> None:
     """La classification et l'extraction, menées par leurs workers, se terminent."""
     for step in dossier["execution_steps"]:
@@ -101,7 +105,9 @@ def test_an_agent_runs_and_its_synthesis_completes_its_step(
 
     agent = steps_of(client, dossier["id"])["Agent 1"]
     assert agent["status"] == "terminé" and agent["output"] == "Le dossier est cohérent."
-    assert [log["message"] for log in agent["logs"]] == ["Agent 'Agent 1' démarré"]
+    messages = [log["message"] for log in logs_of(client, dossier["id"])["Agent 1"]]
+    assert messages[0] == "Agent 'Agent 1' démarré"
+    assert messages[-1].startswith("Terminé en ")
     system = llm.requests[0]["messages"][0]
     assert system["role"] == "system" and system["content"].startswith("Fais X1")
     assert "lire l'analyse" in system["content"]
@@ -134,7 +140,8 @@ def test_an_agent_that_fails_ends_in_failure_and_the_others_still_run(
 
     steps = steps_of(client, dossier["id"])
     assert steps["Agent 1"]["status"] == "échec" and steps["Agent 1"]["output"] == "hub LLM indisponible"
-    assert [log["level"] for log in steps["Agent 1"]["logs"]] == ["info", "error"]
+    levels = [log["level"] for log in logs_of(client, dossier["id"])["Agent 1"]]
+    assert (levels[0], levels[-1]) == ("info", "error")
     assert steps["Agent 2"]["status"] == "terminé"
     assert _dispatched["summary"] == [dossier["id"]]
 

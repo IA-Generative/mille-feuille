@@ -951,3 +951,29 @@ def test_dossier_extractions_are_listed_page_by_page_with_their_own_boxes(client
 
 def test_dossier_extractions_of_an_unknown_dossier_is_404(client: TestClient) -> None:
     assert client.get(f"/api/dossiers/{uuid.uuid4()}/extractions").status_code == 404
+
+
+def test_step_logs_are_for_administrators_only(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse journal")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier journal", "analyse_id": analyse_id}).json()
+    step_id = client.post(f"/api/dossiers/{dossier['id']}/launch").json()["execution_steps"][0]["id"]
+    client.post(
+        f"/api/internal/execution-steps/{step_id}/logs",
+        json={"level": "warning", "message": "Page 2 : sans texte"},
+        headers=INTERNAL_HEADERS,
+    )
+
+    # Le dossier ne porte plus le journal, même pour un administrateur : il a sa propre route.
+    assert all(s["logs"] == [] for s in client.get(f"/api/dossiers/{dossier['id']}").json()["execution_steps"])
+    steps = {s["id"]: s for s in client.get(f"/api/dossiers/{dossier['id']}/logs").json()}
+    assert [(log["level"], log["message"]) for log in steps[step_id]["logs"]] == [("warning", "Page 2 : sans texte")]
+
+    from app.core.security.factory import RequestContext, get_current_user
+    from app.main import app
+
+    person = RequestContext(user_id="lecteur", email="", roles=[], is_admin=False, groups=["/dev-tests"])
+    app.dependency_overrides[get_current_user] = lambda: person
+    try:
+        assert client.get(f"/api/dossiers/{dossier['id']}/logs").status_code == 403
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)

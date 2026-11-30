@@ -144,7 +144,20 @@ async def _run_single_agent(
     await _log_missing_tools(step_id, extra)
     # Le modèle de l'agent s'il en a un ; sinon le modèle par défaut, ou (mode auto) celui que sa consigne demande.
     model = await model_router.for_query(agent["prompt"], explicit=agent.get("model"))
-    answer = await run_agent(prompt=_with_notice(agent["prompt"], extra), tools=tools, model=model)
+    await _log(step_id, f"Modèle : {model or 'par défaut'}")
+    started = time.monotonic()
+
+    async def journal(kind: str, data: dict) -> None:
+        # Le nom des outils et la taille des réponses, jamais leur contenu : il vient des documents.
+        if kind == "tool_call":
+            await _log(step_id, f"Outil appelé : {data.get('tool_name')}")
+        elif kind == "tool_result":
+            await _log(step_id, f"Outil {data.get('tool_name')} : {len(data.get('full') or '')} caractères", "debug")
+        elif kind == "note":
+            await _log(step_id, str(data.get("text")), "warning")
+
+    answer = await run_agent(prompt=_with_notice(agent["prompt"], extra), tools=tools, model=model, on_event=journal)
+    await _log(step_id, f"Terminé en {time.monotonic() - started:.1f} s : {len(answer)} caractères")
     await _complete(step_id, ExecutionStepStatus.TERMINE, answer)
     logger.info("Agent '%s' terminé : %d caractères", agent["name"], len(answer))
 
@@ -198,7 +211,7 @@ async def run_agents(dossier_id: str, acting_user: str | None = None) -> None:
             await _run_single_agent(dossier_id, str(analyse.id), agent, others, step_id, acting_user, knowledge)
         except Exception as error:
             logger.exception("Agent '%s' en échec pour le dossier %s", agent["name"], dossier_id)
-            await _log(step_id, str(error), "error")
+            await _log(step_id, f"{type(error).__name__} : {error}"[:1000], "error")
             await _complete(step_id, ExecutionStepStatus.ECHEC, str(error))
 
     # Tous les agents ont terminé, les synthèses sont disponibles : le résumé global du dossier (issue #52). Aussi pour

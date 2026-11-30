@@ -36,6 +36,7 @@ from app.celery_client import (
 )
 from app.connectors import s3_connector
 from app.core.dossier_guard import permission_denied, require_dossier_visible
+from app.core.security.admin import require_admin
 from app.core.security.factory import RequestContext, get_current_user
 from app.db import get_db
 from app.models.analyse import Analyse
@@ -78,6 +79,7 @@ from app.schemas.dossier import (
     DossierResultRowOut,
     DossierResultsBreakdownRowOut,
     DueAtUpdate,
+    ExecutionStepOut,
     FeedbackIn,
     MessageIn,
     MessageOut,
@@ -242,6 +244,15 @@ async def create_dossier(
 ) -> Dossier:
     visibility, group_paths = _creation_access(body, user)
     return await create_dossier_for(body, db, user, visibility, group_paths)
+
+
+@router.get("/{dossier_id}/logs", response_model=list[ExecutionStepOut], dependencies=[Depends(require_admin)])
+async def get_dossier_logs(dossier_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]) -> list:
+    """Le journal de chaque tâche de l'exécution du dossier, pour le débogage. **Réservé aux administrateurs.**"""
+    steps = await DossierRepository(db).steps_with_logs(dossier_id)
+    for step in steps:
+        step.logs.sort(key=lambda log: log.created_at)
+    return list(steps)
 
 
 @router.put("/{dossier_id}/workflow-status", response_model=DossierOut)
