@@ -34,18 +34,28 @@ def _definitions(definitions: list[dict]) -> list[dict]:
     ]
 
 
-def visual_classification_fingerprint(page: dict, label_definitions: list[dict], multi_label: bool = False) -> str:
-    """Une page classée visuellement : sa capture (clé S3), les labels et le modèle CLIP. Ni le texte de la page ni
-    le prompt n'y entrent : CLIP ne les voit pas."""
+def visual_classification_fingerprint(page: dict, visual_labels: list[dict], multi_label: bool = False) -> str:
+    """Une page classée visuellement : sa capture (clé S3), les labels qui ont des exemples et les pages de ces
+    exemples (leurs clés S3). Ni le texte de la page ni le prompt n'y entrent : la comparaison d'images ne les voit
+    pas."""
     return _digest(
         {
             "unit": "classification_visual",
             "pipeline": PIPELINE_VERSION,
+            "matching": "template_matching",
             "screenshot": page.get("screenshot_key"),
-            "labels": _definitions(label_definitions),
+            "labels": [
+                {
+                    "id": label["label_id"],
+                    "name": label["name"],
+                    "examples": [
+                        {"id": example["example_id"], "pages": [page["key"] for page in example["pages"]]}
+                        for example in label["examples"]
+                    ],
+                }
+                for label in visual_labels
+            ],
             "multi_label": multi_label,
-            "clip": settings.CLIP_MODEL,
-            "threshold": settings.CLIP_MULTI_LABEL_THRESHOLD if multi_label else None,
         }
     )
 

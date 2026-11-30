@@ -71,6 +71,8 @@ def add_prediction(
     page_ids: list[str] | None = None,
     bounding_box_ids: list[str] | None = None,
     unit_id: str | None = None,
+    example_id: str | None = None,
+    example_page_number: int | None = None,
 ) -> dict:
     body = {
         "kind": kind,
@@ -87,6 +89,10 @@ def add_prediction(
     # backend en déduit l'élément d'analyse correspondant à la prédiction.
     if unit_id is not None:
         body["unit_id"] = unit_id
+    # Classification visuelle : la page d'exemple reconnue (l'extraction y lit les zones à reporter).
+    if example_id is not None:
+        body["example_id"] = example_id
+        body["example_page_number"] = example_page_number
     response = client.post(f"/pages/{page_id}/predictions", json=body)
     response.raise_for_status()
     return response.json()

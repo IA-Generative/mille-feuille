@@ -28,14 +28,12 @@ class WorkerSettings(BaseSettings):
     # Modèle texte pour la classification.
     LLM_MODEL: str = "llama-3.3-70b-instruct"
 
-    # Classification visuelle (CLIP, CPU) : en plus de la classification textuelle, chaque page est classée sur sa
-    # capture. `CLIP_MODEL` est le nom d'un modèle Hugging Face, embarqué dans l'image (voir Dockerfile) : le worker
-    # ne télécharge rien au démarrage.
-    CLIP_ENABLED: bool = True
-    CLIP_MODEL: str = "openai/clip-vit-base-patch32"
-    CLIP_NUM_THREADS: int = 2
-    # Multi-label : probabilité minimale (softmax sur les labels) pour retenir un label en plus du meilleur.
-    CLIP_MULTI_LABEL_THRESHOLD: float = 0.25
+    # Classification visuelle : en plus de la classification textuelle, une page est comparée aux pages d'exemple des
+    # labels qui en ont, par le worker `template_matching` (sa file, et combien de temps on attend sa réponse). Le
+    # modèle, le seuil et la base de vecteurs sont les réglages de ce worker-là.
+    VISUAL_CLASSIFICATION_ENABLED: bool = True
+    TEMPLATE_MATCHING_QUEUE: str = "template_matching"
+    VISUAL_TIMEOUT_SECONDS: float = 120
 
     # Vérification des certificats TLS des appels sortants (backend, LLM, S3). Activée par défaut ;
     # `SSL_CA_BUNDLE` (fichier PEM) ajoute une autorité interne ; `SSL_VERIFY=false` la désactive :

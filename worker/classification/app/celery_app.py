@@ -21,6 +21,6 @@ presence.register(
     package="mille-feuille-worker-classification",
     description="Reconnaît le type de chaque page",
     capabilities=["classification"],
-    models=[settings.LLM_MODEL, settings.VLM_MODEL, settings.CLIP_MODEL],
+    models=[settings.LLM_MODEL, settings.VLM_MODEL],
     redis_url=settings.REDIS_URL or settings.celery_broker_url,
 )

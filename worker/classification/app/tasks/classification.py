@@ -8,9 +8,11 @@ Pour chaque page de chaque document du dossier :
    labels définis dans l'analyse.
 5. Déposer la prédiction (kind=LABEL, source=textual) via l'API interne.
 
-En plus, si CLIP_ENABLED : classification visuelle de la même page par CLIP sur sa capture (voir app.clip), déposée
-avec source=visual dans sa propre unité de calcul. Une page a donc au plus un jeu de labels de chaque source. Un échec
-de la classification visuelle n'interrompt pas la classification textuelle.
+En plus, si VISUAL_CLASSIFICATION_ENABLED et qu'au moins un label a des exemples : classification visuelle de la même
+page, sa capture comparée aux pages d'exemple de ces labels par le worker `template_matching` (voir app.visual),
+déposée avec source=visual et la page d'exemple reconnue, dans sa propre unité de calcul. Un label sans exemple n'est
+classé que par la classification textuelle. Une page a donc au plus un jeu de labels de chaque source. Un échec de la
+classification visuelle n'interrompt pas la classification textuelle.
 
 Par défaut la classification est mono-label : une seule prédiction LABEL par
 page. Si l'analyse est multi-label, une prédiction LABEL par label retenu.
@@ -19,7 +21,7 @@ Chacune pointe vers le label_definition_id correspondant.
 
 import logging
 
-from app import api_client, clip, llm, usage
+from app import api_client, llm, usage, visual
 from app.celery_app import celery_app
 from app.config import settings
 from app.fingerprint import classification_fingerprint, visual_classification_fingerprint
@@ -112,15 +114,14 @@ def _classify_page(
 def _classify_page_visually(
     client,
     page: dict,
-    label_defs: list[dict],
-    label_by_name: dict,
+    visual_labels: list[dict],
     unit_id: str | None,
     multi_label: bool,
 ) -> None:
-    """Classe la capture de la page avec CLIP et dépose les prédictions (source=visual)."""
-    image_bytes = storage.get_object(page["screenshot_key"])
-    for prediction in clip.classify_image(image_bytes, label_defs, multi_label=multi_label):
-        label_def = label_by_name.get(prediction.label_name)
+    """Compare la capture de la page aux pages d'exemple des labels et dépose les prédictions (source=visual), avec
+    la page d'exemple reconnue. Une page qui ne ressemble assez à aucun exemple (« autre ») n'a pas de prédiction."""
+    predictions = visual.classify_page(page["screenshot_key"], visual_labels, multi_label)
+    for prediction in predictions:
         api_client.add_prediction(
             client,
             page["id"],
@@ -129,15 +130,21 @@ def _classify_page_visually(
             value=prediction.label_name,
             confidence=prediction.confidence,
             source="visual",
-            label_definition_id=label_def["id"] if label_def else None,
+            label_definition_id=prediction.label_id,
             unit_id=unit_id,
+            example_id=prediction.example_id,
+            example_page_number=prediction.example_page_number,
         )
         logger.info(
-            "Page %s visually classified as '%s' (confidence=%.2f)",
+            "Page %s visually classified as '%s' (example %s, page %d, similarity=%.2f)",
             page["id"],
             prediction.label_name,
+            prediction.example_id,
+            prediction.example_page_number,
             prediction.confidence,
         )
+    if not predictions:
+        logger.info("Page %s looks like no example enough: no visual label", page["id"])
 
 
 # Le flux éphémère dépose l'extraction de texte et cette tâche en même temps : les pages n'existent qu'une fois
@@ -185,6 +192,8 @@ def classify_dossier(self, dossier_id: str) -> None:
                 return
 
             label_by_name = {label["name"]: label for label in label_defs}
+            # Seuls les labels qui ont des exemples sont classés visuellement ; sans aucun, pas de visuel.
+            visual_labels = visual.visual_labels(label_defs) if settings.VISUAL_CLASSIFICATION_ENABLED else []
             total_pages = 0
             classified_pages = 0
             reused_pages = 0
@@ -228,7 +237,7 @@ def classify_dossier(self, dossier_id: str) -> None:
                         raise
                     api_client.complete_unit(client, unit_id, _STATUS_TERMINE)
 
-                    if not (settings.CLIP_ENABLED and page.get("screenshot_key")):
+                    if not (visual_labels and page.get("screenshot_key")):
                         continue
                     visual_unit = api_client.declare_unit(
                         client,
@@ -240,14 +249,14 @@ def classify_dossier(self, dossier_id: str) -> None:
                             "page_number": page["page_number"],
                             "source": "visual",
                         },
-                        fingerprint=visual_classification_fingerprint(page, label_defs, multi_label),
+                        fingerprint=visual_classification_fingerprint(page, visual_labels, multi_label),
                     )
                     if visual_unit is not None and visual_unit.reused:
                         visual_pages += 1
                         continue
                     visual_unit_id = visual_unit.id if visual_unit else None
                     try:
-                        _classify_page_visually(client, page, label_defs, label_by_name, visual_unit_id, multi_label)
+                        _classify_page_visually(client, page, visual_labels, visual_unit_id, multi_label)
                     except Exception:
                         # La classification visuelle est un complément : la textuelle de la page est déjà déposée.
                         logger.warning("Visual classification failed for page %s", page["id"], exc_info=True)
@@ -260,7 +269,7 @@ def classify_dossier(self, dossier_id: str) -> None:
             output = f"{classified_pages}/{total_pages} page(s) classifiée(s)"
             if reused_pages:
                 output += f" (dont {reused_pages} reprise(s) de l'exécution précédente)"
-            if settings.CLIP_ENABLED:
+            if visual_labels:
                 output += f", {visual_pages} classée(s) visuellement"
                 if visual_failed:
                     output += f" ({visual_failed} échec(s) visuel(s))"
