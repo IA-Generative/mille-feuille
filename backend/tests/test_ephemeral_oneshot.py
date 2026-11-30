@@ -90,6 +90,7 @@ def _prediction(kind: str, name: str, value: str, confidence: float, source: str
         value=value,
         confidence=confidence,
         source=source,
+        in_scope=None,
         bounding_boxes=[],
         passages=[],
     )

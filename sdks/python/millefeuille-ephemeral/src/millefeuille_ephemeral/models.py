@@ -157,6 +157,8 @@ class EphemeralEntityResult(_Out):
     # `textual` : extraite par le LLM ; `gliner` : extraite par GLiNER2.5. La même valeur peut apparaître avec chaque
     # source.
     source: PredictionSource
+    # Entité limitée à des labels ou des zones : trouvée là où demandé (True) ou ailleurs (False).
+    in_scope: bool | None = None
     # Toutes les pages sur lesquelles l'entité a été trouvée.
     pages: list[int]
     prediction_id: uuid.UUID
