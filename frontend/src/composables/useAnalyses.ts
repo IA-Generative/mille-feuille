@@ -33,7 +33,7 @@ function mapEntity(api: {
   type: EntityDefinition["type"];
   nature?: EntityDefinition["nature"];
   label_ids?: string[];
-  zones?: { example_id: string | null; x0: number; y0: number; x1: number; y1: number }[];
+  zones?: { example_id: string | null; page_number?: number | null; x0: number; y0: number; x1: number; y1: number }[];
 }): EntityDefinition {
   return {
     id: api.id,
@@ -42,7 +42,14 @@ function mapEntity(api: {
     type: api.type,
     nature: api.nature ?? "entité",
     labelIds: api.label_ids ?? [],
-    zones: (api.zones ?? []).map(({ example_id, x0, y0, x1, y1 }) => ({ exampleId: example_id, x0, y0, x1, y1 })),
+    zones: (api.zones ?? []).map(({ example_id, page_number, x0, y0, x1, y1 }) => ({
+      exampleId: example_id,
+      pageNumber: page_number ?? null,
+      x0,
+      y0,
+      x1,
+      y1,
+    })),
   };
 }
 
@@ -323,8 +330,9 @@ export function useAnalyses() {
           nature,
           label_ids: labelIds.filter((labelId) => serverId(labelId)),
           // Une zone tracée sur un exemple retiré depuis garde son rectangle, sans exemple.
-          zones: zones.map(({ exampleId, x0, y0, x1, y1 }) => ({
+          zones: zones.map(({ exampleId, pageNumber, x0, y0, x1, y1 }) => ({
             example_id: exampleId && examplesExist(exampleId) ? exampleId : null,
+            page_number: exampleId && examplesExist(exampleId) ? pageNumber : null,
             x0,
             y0,
             x1,

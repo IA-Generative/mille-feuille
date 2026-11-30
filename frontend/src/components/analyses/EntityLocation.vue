@@ -7,8 +7,9 @@ import { useLabelExamples } from "@/composables/useLabelExamples";
 import type { EntityZone, LabelDefinition, ZoneRect } from "@/types/analyse";
 
 // « Où chercher » une entité : dans quels labels de classification (un ou plusieurs, aucun = tout le dossier) et, facultatif,
-// dans quelles zones. Les zones se tracent sur les documents d'exemple des labels choisis ; elles sont enregistrées avec
-// l'entité.
+// dans quelles zones. Les zones se tracent sur les pages des documents d'exemple des labels choisis (un PDF en a une par
+// page) ; elles sont enregistrées avec l'entité. Sur une page du dossier reconnue comme cette page d'exemple
+// (classification visuelle), la zone y est reportée même si le document est décalé ou tourné.
 const props = defineProps<{ labels: LabelDefinition[] }>();
 const labelIds = defineModel<string[]>("labelIds", { required: true });
 const zones = defineModel<EntityZone[]>("zones", { required: true });
@@ -21,29 +22,46 @@ const labelOptions = computed(() =>
 );
 
 interface ZonePage {
+  /** `exemple:page`. */
   id: string;
+  exampleId: string;
+  pageNumber: number;
   name: string;
   url: string;
   labelName: string;
 }
 
-// Les pages sur lesquelles on peut désigner une zone : les images d'exemple des labels choisis.
+// Les pages sur lesquelles on peut désigner une zone : chaque page des exemples des labels choisis.
 const pages = computed<ZonePage[]>(() =>
   props.labels
     .filter((label) => labelIds.value.includes(label.id))
     .flatMap((label) =>
-      listOf(label.id)
-        .filter((example) => example.previewUrl)
-        .map((example) => ({ id: example.id, name: example.name, url: example.previewUrl!, labelName: label.name })),
+      listOf(label.id).flatMap((example) =>
+        example.pagePreviews.flatMap((url, index) =>
+          url
+            ? [
+                {
+                  id: `${example.id}:${index + 1}`,
+                  exampleId: example.id,
+                  pageNumber: index + 1,
+                  name: example.pageCount > 1 ? `${example.name} · page ${index + 1}` : example.name,
+                  url,
+                  labelName: label.name,
+                },
+              ]
+            : [],
+        ),
+      ),
     ),
 );
 
-const pdfCount = computed(
+// Un PDF déposé avant le découpage en pages, ou qui n'a pas pu l'être : pas de page où tracer.
+const unsplitCount = computed(
   () =>
     props.labels
       .filter((label) => labelIds.value.includes(label.id))
       .flatMap((label) => listOf(label.id))
-      .filter((example) => example.kind === "pdf").length,
+      .filter((example) => example.pageCount === 0).length,
 );
 
 const active = computed(() => pages.value.find((page) => page.id === activeId.value) ?? null);
@@ -54,22 +72,32 @@ function setLabels(value: unknown) {
   // Les zones tracées sur l'exemple d'un label retiré n'ont plus de page où s'afficher : on les retire.
   const kept = new Set(props.labels.filter((label) => next.includes(label.id)).flatMap((label) => listOf(label.id).map((e) => e.id)));
   zones.value = zones.value.filter((zone) => zone.exampleId === null || kept.has(zone.exampleId));
-  if (activeId.value && !kept.has(activeId.value)) activeId.value = null;
+  if (active.value && !kept.has(active.value.exampleId)) activeId.value = null;
 }
 
-const rectsOf = (pageId: string): ZoneRect[] => zones.value.filter((zone) => zone.exampleId === pageId);
+const isOn = (zone: EntityZone, page: ZonePage) =>
+  zone.exampleId === page.exampleId && (zone.pageNumber ?? 1) === page.pageNumber;
+
+const rectsOf = (pageId: string): ZoneRect[] => {
+  const page = pages.value.find((candidate) => candidate.id === pageId);
+  return page ? zones.value.filter((zone) => isOn(zone, page)) : [];
+};
 
 function toggle(pageId: string) {
   activeId.value = activeId.value === pageId ? null : pageId;
 }
 
 function onAdd(rect: ZoneRect) {
-  if (active.value) zones.value = [...zones.value, { exampleId: active.value.id, ...rect }];
+  if (active.value) {
+    zones.value = [...zones.value, { exampleId: active.value.exampleId, pageNumber: active.value.pageNumber, ...rect }];
+  }
 }
 
 function removeZone(pageId: string, index: number) {
   let seen = -1;
-  zones.value = zones.value.filter((zone) => zone.exampleId !== pageId || ++seen !== index);
+  const page = pages.value.find((candidate) => candidate.id === pageId);
+  if (!page) return;
+  zones.value = zones.value.filter((zone) => !isOn(zone, page) || ++seen !== index);
 }
 </script>
 
@@ -119,10 +147,11 @@ function removeZone(pageId: string, index: number) {
         </li>
       </ul>
       <p v-else class="entity-location__note">
-        Ces labels n'ont pas d'image d'exemple : ajoutez-en dans l'onglet Classification pour tracer une zone.
+        Ces labels n'ont pas de document d'exemple : ajoutez-en dans l'onglet Classification pour tracer une zone.
       </p>
-      <p v-if="pdfCount > 0" class="entity-location__note">
-        {{ pdfCount }} exemple{{ pdfCount > 1 ? "s" : "" }} PDF : on ne trace de zone que sur une image.
+      <p v-if="unsplitCount > 0" class="entity-location__note">
+        {{ unsplitCount }} PDF d'exemple pas encore découpé{{ unsplitCount > 1 ? "s" : "" }} en pages : ses pages
+        apparaîtront après la prochaine classification d'un dossier.
       </p>
 
       <div v-if="active" class="entity-location__draw">
