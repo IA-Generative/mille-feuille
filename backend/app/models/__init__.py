@@ -101,7 +101,14 @@ from .llm_model import LlmCapabilityConfig, LlmModelConfig, LlmModelType, LlmRou
 from .message_external_source import MessageExternalSource
 from .notification import Notification, NotificationCursor
 from .question_answer import DossierQuestionAnswer, QuestionAnswerStatus
-from .reference_set import ReferenceSetPage, ReferenceSetResult, ReferenceSetVersion
+from .reference_set import (
+    ReferenceMeasure,
+    ReferenceMeasureFailure,
+    ReferenceMeasurePrediction,
+    ReferenceSetPage,
+    ReferenceSetResult,
+    ReferenceSetVersion,
+)
 from .report import Report, ReportStatus, ReportType
 from .resemblance import ResemblanceDismissal, ResemblanceMember, ResemblanceTheme, ResemblanceThemeVersion
 from .search_index import (
@@ -119,6 +126,9 @@ from .user_task import UserTask, UserTaskKind, UserTaskStatus
 from .work_slot import WorkSlot
 
 __all__ = [
+    "ReferenceMeasure",
+    "ReferenceMeasureFailure",
+    "ReferenceMeasurePrediction",
     "ReferenceSetPage",
     "ReferenceSetResult",
     "ReferenceSetVersion",

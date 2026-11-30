@@ -68,6 +68,15 @@ def dispatch_entity_extraction(dossier_id: str) -> str:
     ).id
 
 
+def dispatch_measure(measure_id: str, stage: str) -> str:
+    """Une étape d'une mesure du jeu de référence (#763), sur la file du worker de cette étape."""
+    name, queue = {
+        "classification": ("app.tasks.measure_classification", CLASSIFICATION_QUEUE),
+        "extraction": ("app.tasks.measure_extraction", ENTITY_EXTRACTION_QUEUE),
+    }[stage]
+    return celery_client.send_task(name, args=[measure_id], queue=queue).id
+
+
 def dispatch_dossier_pipeline(document_ids: list[str], dossier_id: str) -> str:
     """Enchaîne le pipeline d'un dossier : extraction de texte de tous les documents, puis (toutes les pages
     créées) classification et extraction d'entités en parallèle. Les agents, eux, sont lancés par le backend

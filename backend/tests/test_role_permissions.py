@@ -200,6 +200,9 @@ def test_the_reference_set_needs_configure_and_sees_only_visible_dossiers(client
             assert _denied(client.get(f"{reference}/versions")) == "analyse.configure"
             assert _denied(client.get(f"{reference}/preview")) == "analyse.configure"
             assert _denied(client.post(f"{reference}/versions")) == "analyse.configure"
+            assert _denied(client.get(f"{reference}/versions/1/measures")) == "analyse.configure"
+            assert _denied(client.post(f"{reference}/versions/1/measures")) == "analyse.configure"
+            assert _denied(client.get(f"{reference}/measures/{uuid.uuid4()}/errors")) == "analyse.configure"
     with signed_in(world["boss"], world["group"]):
         assert client.get(f"{reference}/preview").json()["pages"] == 1
         assert client.post(f"{reference}/versions").json()["pages"] == 1

@@ -54,6 +54,7 @@ class UsageService:
                 output_tokens=entry.output_tokens,
                 total_tokens=entry.input_tokens + entry.output_tokens,
                 dossier_id=entry.dossier_id,
+                measure_id=entry.measure_id,
             )
         )
         await self.db.commit()

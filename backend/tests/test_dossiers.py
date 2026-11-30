@@ -1456,3 +1456,94 @@ def test_a_reference_set_leaves_out_pages_with_undecided_results(client: TestCli
 
     preview = client.get(f"/api/analyses/{analyse_id}/reference-set/preview").json()
     assert (preview["pages"], preview["set_aside"]["pending"]) == (0, 1)
+
+
+def test_a_measure_scores_the_model_without_touching_dossiers(client: TestClient, monkeypatch) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr("app.celery_client.dispatch_measure", lambda measure_id, stage: sent.append(stage))
+    analyse_id = _create_analyse(client, "Analyse mesure")
+    analyse = f"/api/analyses/{analyse_id}"
+    client.put(f"{analyse}/classification/labels", json={"labels": [{"name": "bail"}]})
+    client.put(
+        f"{analyse}/extraction/entities",
+        json={"entities": [{"name": "loyer", "definition": "montant", "type": "nombre"}]},
+    )
+    definitions = client.get(analyse).json()
+    label_id = definitions["classification"]["labels"][0]["id"]
+    entity_id = definitions["extraction"]["entities"][0]["id"]
+    dossier = client.post("/api/dossiers", json={"name": "Dossier mesuré", "analyse_id": analyse_id}).json()
+    base = f"/api/dossiers/{dossier['id']}"
+    uploaded = client.post(f"{base}/documents", files=[("files", ("bail.pdf", b"x", "application/pdf"))]).json()
+    document_id = uploaded["documents"][0]["id"]
+    page, other = (_create_page(client, document_id, number, "Loyer 800 euros") for number in (1, 2))
+    client.post(f"{base}/launch")
+    for step in client.get(base).json()["execution_steps"]:
+        client.post(
+            f"/api/internal/execution-steps/{step['id']}/complete", json={"status": "terminé"}, headers=INTERNAL_HEADERS
+        )
+    run = client.get(f"{base}/analyses-dossier").json()[0]["id"]
+    elements = f"{base}/analyses-dossier/{run}/elements"
+    for body in (
+        {"kind": "entity", "value": {"value": "800"}, "definition_id": entity_id},
+        {"kind": "classification", "value": {"label": "bail"}, "definition_id": label_id},
+    ):
+        assert client.post(elements, json={**body, "page_id": page["id"]}).status_code == 201
+    client.put(f"{base}/pages/{page['id']}/verification", json={"verified": True})
+    reference = f"{analyse}/reference-set"
+    client.post(f"{reference}/versions").raise_for_status()
+    before = (client.get(base).json(), client.get(f"{base}/analyses-dossier/{run}").json())
+
+    def measure(found: list[str], *, fail_entities: bool = False) -> dict:
+        started = client.post(f"{reference}/versions/1/measures")
+        assert started.status_code == 201, started.text
+        assert client.post(f"{reference}/versions/1/measures").status_code == 409
+        internal = f"/api/internal/measures/{started.json()['id']}"
+
+        def post(path: str, body: dict):
+            return client.post(f"{internal}{path}", json=body, headers=INTERNAL_HEADERS)
+
+        given = client.get(f"{internal}/input", headers=INTERNAL_HEADERS).json()
+        # Seules les pages du jeu sont données à lire.
+        assert [p["id"] for p in given["dossiers"][0]["documents"][0]["pages"]] == [page["id"]]
+        post("/predictions", {"page_id": page["id"], "kind": "label", "definition_id": label_id, "value": "bail"})
+        post("/progress", {"stage": "classification", "page_ids": [page["id"]]})
+        post("/stages/classification/complete", {"models": ["m1"]})
+        for value in found:
+            body = {"page_id": page["id"], "kind": "entity", "definition_id": entity_id, "value": value}
+            post("/predictions", {**body, "page_ids": [other["id"]]})
+        post("/progress", {"stage": "extraction", "page_ids": [page["id"]], "failed": fail_entities})
+        post("/stages/extraction/complete", {"models": ["m2"]})
+        return client.get(f"{reference}/versions/1/measures").json()[0]
+
+    first = measure(["850"])
+    assert (first["status"], first["done"], first["total"], first["models"]) == ("terminée", 2, 2, ["m1", "m2"])
+    assert sent == ["classification", "extraction"]
+    counts = {s["name"]: (s["right"], s["extra"], s["missed"]) for s in first["scores"]}
+    assert counts == {"bail": (1, 0, 0), "loyer": (0, 1, 1)}
+    errors = client.get(f"{reference}/measures/{first['id']}/errors").json()
+    [error] = errors["items"]
+    assert (error["type"], error["expected"], error["found"], error["page"]) == ("wrong", "800", "850", 1)
+
+    second = measure(["800,00 €", "800"])
+    assert {s["name"]: (s["right"], s["extra"], s["missed"]) for s in second["scores"]}["loyer"] == (1, 0, 0)
+    compared = client.get(f"{reference}/measures/{second['id']}/errors?against={first['id']}").json()
+    assert compared["counts"] == {"new": 0, "solved": 1, "still": 0}
+
+    # Une page en échec ne compte pas : pas de faux « manqué ».
+    third = measure([], fail_entities=True)
+    loyer = next(s for s in third["scores"] if s["name"] == "loyer")
+    assert (third["status"], third["failed_pages"], loyer["covered"], loyer["missed"]) == ("incomplète", 1, False, 0)
+    against_third = client.get(f"{reference}/measures/{third['id']}/errors?against={first['id']}").json()
+    assert against_third["counts"] == {"new": 0, "solved": 0, "still": 0}
+
+    # Ni le dossier ni son analyse n'ont changé.
+    assert (client.get(base).json(), client.get(f"{base}/analyses-dossier/{run}").json()) == before
+
+    stopped = client.post(f"{reference}/versions/1/measures").json()
+    assert client.post(f"{reference}/measures/{stopped['id']}/stop").json()["status"] == "arrêtée"
+    progress = client.post(
+        f"/api/internal/measures/{stopped['id']}/progress",
+        json={"stage": "classification", "page_ids": [page["id"]]},
+        headers=INTERNAL_HEADERS,
+    )
+    assert progress.json() == {"stop": True}

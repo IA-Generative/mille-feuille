@@ -51,3 +51,4 @@ class UsageIn(BaseModel):
     output_tokens: int = Field(default=0, ge=0)
     user_id: str | None = None
     dossier_id: uuid.UUID | None = None
+    measure_id: uuid.UUID | None = None

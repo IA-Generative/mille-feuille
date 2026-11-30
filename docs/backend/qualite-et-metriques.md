@@ -27,3 +27,43 @@ Réservé aux **super admins** (rôle administrateur de Keycloak). Onglet « Qua
 - `GET /api/admin/chat-quality/audit/{message_id}` : la question, la réponse, les sources et les étapes. **Chaque ouverture est inscrite au journal du dossier** (`conversation_audited`), visible de ses membres.
 
 À faire hors code : informer les utilisateurs qu'un audit est possible, et fixer avec la protection des données la durée pendant laquelle il l'est.
+
+## Jeu de référence (précision, rappel, F1)
+
+Il mesure ce que le modèle **trouve et manque**, ce que les relectures ne disent pas.
+
+### Le jeu
+
+Une **version** du jeu fige les pages vérifiées en entier des dossiers de l'analyse visibles de la personne qui la
+crée, avec leurs résultats attendus (validés, corrigés ou ajoutés à la main, sans les rejetés), copiés. Sont écartées :
+les pages où un résultat attend une décision, celles d'un dossier dont la classification ou l'extraction n'a pas
+abouti, et celles dont la vérification ne couvre plus aucune classe ni entité en cours. Supprimer un dossier retire ses
+pages de toutes les versions.
+
+### La mesure
+
+« Mesurer la version en cours » relance les modèles sur les pages d'une version du jeu, avec les définitions telles
+qu'au lancement. **Rien n'est écrit sur les pages ni dans les dossiers**, et leurs résultats existants ne sont pas
+mesurés. La classification (textuelle et visuelle) passe d'abord, puis l'extraction (LLM et GLiNER, à portée limitée
+d'après les classes trouvées par la mesure elle-même). Seules les pages du jeu sont lues : une valeur qui demande une
+page voisine, absente du jeu, ne sera pas trouvée.
+
+- Une page (classification) ou un document (extraction) en échec ne compte pas, et la mesure est « incomplète ».
+- Une mesure arrêtée ou en échec ne montre pas de chiffres.
+- Une seule mesure à la fois par analyse. Les jetons consommés sont comptés par mesure (`token_usages.measure_id`).
+- Un worker arrêté brutalement laisse la mesure « en cours » : l'arrêter à la main avant d'en relancer une.
+
+### Les comptes
+
+Seules les propositions sont enregistrées ; comptes et erreurs sont calculés à la lecture
+(`app/services/reference_compare.py`). Texte : casse, accents et espaces ignorés. Dates, nombres et booléens : par leur
+valeur. Identifiants : sans ponctuation. Une valeur fausse compte « en trop » et « manquée ». Classes et entités sont
+rapprochées par identifiant ; une page ne mesure que celles pour lesquelles elle a été vérifiée.
+
+Précision = justes / (justes + en trop) ; rappel = justes / (justes + manqués). Sans cas, le taux n'est pas donné : ce
+n'est pas 0 %.
+
+### Qui voit quoi
+
+Tout demande « Configurer une analyse ». Les comptes portent sur toutes les pages du jeu ; le détail des erreurs
+(valeurs, document, page) n'est donné que pour les dossiers visibles de la personne, les autres sont seulement comptées.
