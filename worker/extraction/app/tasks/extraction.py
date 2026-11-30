@@ -21,7 +21,7 @@ import logging
 import time
 from functools import partial
 
-from app import api_client, asked, gliner, llm, scope, usage, zone_location
+from app import api_client, asked, gliner, llm, measure, scope, usage, zone_location
 from app.celery_app import celery_app
 from app.config import settings
 from app.extraction_planner import group_definitions, new_entities, normalize_value, plan_lots, text_budget
@@ -65,7 +65,8 @@ def _bounding_box_ids(
 ) -> list[str]:
     """Crée les bbox des spans sur la page et renvoie leurs ids. Un complément de la prédiction : une page sans texte
     positionné (extraite avant cette fonctionnalité) ou une erreur ne fait jamais échouer l'extraction."""
-    if not spans:
+    # Une mesure ne compare pas les zones : rien à dessiner sur la page.
+    if not spans or measure.current():
         return []
     try:
         if page_id not in text_boxes_by_page:
@@ -455,6 +456,8 @@ def _extract_with_gliner(
                 partial(_process_gliner_document, client, pages, page_id_by_number, defs),
             )
         except Exception as error:
+            if measure.current():
+                raise
             logger.warning("GLiNER extraction failed for document %s", document["id"], exc_info=True)
             api_client.journal(
                 client,
@@ -641,3 +644,39 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
                 api_client.add_execution_log(client, step_id, level="error", message=str(error))
                 api_client.complete_execution_step(client, step_id, status=_STATUS_ECHEC, output=str(error))
             raise
+
+
+@celery_app.task(name="app.tasks.measure_extraction")
+def measure_extraction(measure_id: str) -> None:
+    """Extrait les entités des pages d'une version du jeu de référence (#763), document par document : un document en
+    échec est signalé et les suivants continuent."""
+    with api_client.get_client() as client, measure.running(measure_id):
+        given = measure.read_input(client)
+        if given["stopped"]:
+            return
+        try:
+            extraction = given["definitions"]["extraction"]
+            for dossier in given["dossiers"]:
+                usage.bind("measure_extraction", dossier_id=dossier["id"], measure_id=measure_id)
+                for document in dossier["documents"]:
+                    failed = False
+                    try:
+                        _extract_scoped(
+                            client,
+                            dossier["id"],
+                            {**dossier, "documents": [document]},
+                            extraction["entities"],
+                            extraction["prompt"],
+                        )
+                    except Exception:
+                        logger.warning("Mesure %s : document %s en échec", measure_id, document["id"], exc_info=True)
+                        failed = True
+                    page_ids = [page["id"] for page in document["pages"]]
+                    if measure.progress(client, "extraction", page_ids, failed=failed):
+                        return
+        except Exception:
+            measure.complete(client, "extraction", [], succeeded=False)
+            raise
+        measure.complete(
+            client, "extraction", [settings.LLM_MODEL, settings.GLINER_MODEL if settings.GLINER_ENABLED else ""]
+        )
