@@ -10,7 +10,8 @@ import { VISIBILITY_HINTS, VISIBILITY_LABELS, type DossierAccess, type Visibilit
 const props = defineProps<{ count: number }>();
 const emit = defineEmits<{ apply: [access: DossierAccess]; close: [] }>();
 
-const { myGroups } = useDossierAccess();
+const { myGroups, refreshGroups } = useDossierAccess();
+void refreshGroups();
 
 const visibility = ref<Visibility>("restricted");
 const groups = ref<string[]>([]);

@@ -118,7 +118,7 @@ export interface Dossier {
   name: string;
   /** Statut de dossier défini par son analyse (#168) ; absent pour un dossier « à ranger ». */
   /** Qui voit le dossier (#177) : « restricted » (groupes associés) ou « analyse ». */
-  visibility?: "restricted" | "analyse";
+  visibility?: "restricted" | "analyse" | "personal";
   /** La personne peut supprimer le dossier (administrateur, ou celle qui l'a créé) ; connu à l'ouverture du dossier. */
   canDelete?: boolean;
   /** Ce que mes rôles permettent sur ce dossier ; absent : on n'en sait rien, rien n'est masqué. */

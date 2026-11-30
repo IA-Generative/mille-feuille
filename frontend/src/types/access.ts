@@ -1,17 +1,19 @@
 // Accès aux dossiers par groupe (issue #177). L'accès d'un dossier se lit et se modifie par l'API
 // (`/api/dossiers/{id}/access`, `/api/dossiers/bulk-access`) : la règle est appliquée par le serveur.
 
-/** « restricted » : seuls les groupes associés (et les administrateurs). « analyse » : tout utilisateur ayant accès à l'analyse. */
-export type Visibility = "restricted" | "analyse";
+/** « restricted » : seuls les groupes associés (et les administrateurs). « analyse » : tout utilisateur ayant accès à l'analyse. « personal » : son créateur seul (et les administrateurs). */
+export type Visibility = "restricted" | "analyse" | "personal";
 
 export const VISIBILITY_LABELS: Record<Visibility, string> = {
   restricted: "Restreint",
   analyse: "Selon l'analyse",
+  personal: "Personnel",
 };
 
 export const VISIBILITY_HINTS: Record<Visibility, string> = {
   restricted: "Seuls les membres des groupes choisis (et les administrateurs) voient ce dossier.",
   analyse: "Toute personne ayant accès à l'analyse voit ce dossier.",
+  personal: "Seul son créateur (et les administrateurs) voit ce dossier.",
 };
 
 /** Ce qu'on envoie pour changer l'accès : la visibilité et les groupes (qui **remplacent** les groupes actuels). */
@@ -31,7 +33,7 @@ export interface AccessGroup {
 /** Accès d'un dossier tel que le serveur le décrit. */
 export interface DossierAccessState extends DossierAccess {
   details: AccessGroup[];
-  /** Seuls les administrateurs modifient l'accès. */
+  /** Les administrateurs, et le créateur tant que le dossier est personnel. */
   canEdit: boolean;
   /** Groupes que la personne connectée peut associer : les siens (pas d'héritage). */
   availableGroups: string[];

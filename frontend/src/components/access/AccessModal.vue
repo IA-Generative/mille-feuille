@@ -107,7 +107,7 @@ const actions = computed(() => [
 ]);
 
 const dateLabel = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
-const visibilityOptions: Visibility[] = ["restricted", "analyse"];
+const visibilityOptions: Visibility[] = ["personal", "restricted", "analyse"];
 </script>
 
 <template>

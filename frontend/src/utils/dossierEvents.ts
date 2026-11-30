@@ -83,7 +83,12 @@ export function describeEvent(event: DossierEvent, lookups: Lookups): EventDescr
     case "access_changed": {
       const parts: string[] = [];
       if (p.visibility) {
-        parts.push(p.visibility.to === "restricted" ? "Dossier restreint" : "Dossier ouvert selon l'analyse");
+        const labels: Record<string, string> = {
+          restricted: "Dossier restreint",
+          analyse: "Dossier ouvert selon l'analyse",
+          personal: "Dossier rendu personnel",
+        };
+        parts.push(labels[p.visibility.to] ?? "Visibilité modifiée");
       }
       for (const g of (p.groups_added as string[] | undefined) ?? []) parts.push(`Groupe « ${groupLabel(g)} » ajouté`);
       for (const g of (p.groups_removed as string[] | undefined) ?? []) parts.push(`Groupe « ${groupLabel(g)} » retiré`);

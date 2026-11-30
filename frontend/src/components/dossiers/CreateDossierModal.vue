@@ -11,6 +11,7 @@ import { useAnalyses } from "@/composables/useAnalyses";
 import { useDossierAccess } from "@/composables/useDossierAccess";
 import { useDossiers } from "@/composables/useDossiers";
 import { useSelectedFiles } from "@/composables/useSelectedFiles";
+import { VISIBILITY_HINTS, VISIBILITY_LABELS, type Visibility } from "@/types/access";
 import { NO_SOURCE, type DocumentSource, type SourceChoice } from "@/types/documentSource";
 import { scrollIntoViewSoft } from "@/utils/scroll";
 
@@ -19,13 +20,18 @@ const emit = defineEmits<{ created: [] }>();
 
 const { list: analyses, fetchList: fetchAnalyses } = useAnalyses();
 const { create, addDocuments } = useDossiers();
-const { myGroups } = useDossierAccess();
+const { myGroups, refreshGroups } = useDossierAccess();
 
-// Un nouveau dossier est restreint par défaut (#177) ; il faut au moins un des groupes de l'utilisateur, sinon le
-// créateur lui-même ne pourrait plus l'ouvrir (le serveur le refuse aussi).
-const restricted = ref(true);
+// Un nouveau dossier est personnel par défaut. Restreint (#177), il faut au moins un des groupes de l'utilisateur,
+// sinon le créateur lui-même ne pourrait plus l'ouvrir (le serveur le refuse aussi).
+const visibility = ref<Visibility>("personal");
 const accessGroups = ref<string[]>([]);
-const accessInvalid = computed(() => restricted.value && accessGroups.value.length === 0);
+const accessInvalid = computed(() => visibility.value === "restricted" && accessGroups.value.length === 0);
+const accessChoices: { value: Visibility; label: string; hint: string }[] = [
+  { value: "personal", label: "Moi uniquement", hint: "Vous seul (et les administrateurs). Vous pourrez l'ouvrir ensuite." },
+  { value: "restricted", label: "Des groupes", hint: VISIBILITY_HINTS.restricted },
+  { value: "analyse", label: VISIBILITY_LABELS.analyse, hint: VISIBILITY_HINTS.analyse },
+];
 // L'erreur « au moins un groupe » ne s'affiche qu'après une action sur les cases (pas dès l'ouverture).
 const accessTouched = ref(false);
 
@@ -71,9 +77,10 @@ async function onARangerChange(value: boolean) {
   }
 }
 
-async function onRestrictedChange(value: boolean) {
-  status.value = value ? "Liste des groupes affichée." : "Liste des groupes masquée.";
-  if (value) {
+async function onVisibilityChange(value: Visibility) {
+  const restricted = value === "restricted";
+  status.value = restricted ? "Liste des groupes affichée." : "Liste des groupes masquée.";
+  if (restricted) {
     await nextTick();
     scrollIntoViewSoft(groupsBlock.value);
   }
@@ -87,7 +94,8 @@ watch(opened, async (isOpened) => {
     accessTouched.value = false;
     sourceChoice.value = NO_SOURCE;
     aRanger.value = false;
-    restricted.value = true;
+    visibility.value = "personal";
+    await refreshGroups();
     accessGroups.value = myGroups.value.length === 1 ? [...myGroups.value] : [];
     // La liste par défaut (useAnalyses) est paginée pour l'affichage ;
     // ce select doit lister toutes les analyses disponibles, donc on
@@ -121,7 +129,7 @@ async function submit() {
   if (!aRanger.value && !analyseId.value) return;
   if (accessInvalid.value) return;
   const dossier = await create(name.value.trim(), aRanger.value ? undefined : analyseId.value, {
-    restricted: restricted.value,
+    visibility: visibility.value,
     groups: accessGroups.value,
   });
   if (files.value.length > 0) {
@@ -175,19 +183,17 @@ async function submit() {
     <div role="group" :aria-labelledby="accessTitleId" class="fr-mb-3w">
       <h2 :id="accessTitleId" class="fr-h5 fr-mb-2w">Accès</h2>
 
-      <div class="fr-mb-2w">
-        <DsfrToggleSwitch
-          v-model="restricted"
-          label="Dossier restreint"
-          :hint="
-            restricted
-              ? 'Seuls les groupes choisis et les administrateurs voient ce dossier.'
-              : 'Toute personne ayant accès à l\'analyse voit ce dossier.'
-          "
-          @update:model-value="onRestrictedChange"
-        />
-      </div>
-      <div v-if="restricted" ref="groupsBlock">
+      <fieldset class="cdm__access">
+        <legend class="fr-sr-only">Qui peut voir ce dossier ?</legend>
+        <label v-for="choice in accessChoices" :key="choice.value" class="cdm__choice">
+          <input v-model="visibility" type="radio" name="dossier-access" :value="choice.value" @change="onVisibilityChange(choice.value)" />
+          <span>
+            <strong>{{ choice.label }}</strong>
+            <span class="cdm__hint">{{ choice.hint }}</span>
+          </span>
+        </label>
+      </fieldset>
+      <div v-if="visibility === 'restricted'" ref="groupsBlock">
         <GroupPicker
           v-model="accessGroups"
           :options="myGroups"
@@ -228,3 +234,33 @@ async function submit() {
     <p class="fr-sr-only" role="status">{{ status }}</p>
   </AppModal>
 </template>
+
+<style scoped>
+.cdm__access {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: none;
+}
+
+.cdm__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border-default-grey);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.cdm__choice span {
+  display: flex;
+  flex-direction: column;
+}
+
+.cdm__hint {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--text-mention-grey);
+}
+</style>
