@@ -1,6 +1,8 @@
 <script setup lang="ts">
-/** Jeu de référence (#743) : ce que le modèle trouve et manque sur des pages relues en entier. Sur données fictives. */
-import { computed, ref } from "vue";
+/** Jeu de référence (#743) : ce que le modèle trouve et manque sur des pages relues en entier. Les versions du jeu
+ * sont réelles ; les mesures sont encore fictives. */
+import { computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 
 import "@/components/quality/reference/reference.css";
 import { compareErrors } from "@/components/quality/reference/compare";
@@ -13,8 +15,12 @@ import ReferenceExplanation from "@/components/quality/reference/ReferenceExplan
 import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue";
 import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
 import { useReferenceSet } from "@/composables/useReferenceSet";
+import { useReferenceVersions } from "@/composables/useReferenceVersions";
 
-const { versions, available, selected, compared, earlier, measure, comparison, freeze } = useReferenceSet();
+const route = useRoute();
+const { versions, available, selected, busy, error, load, freeze } = useReferenceVersions(() => String(route.params.id));
+onMounted(load);
+const { compared, earlier, measure, comparison } = useReferenceSet();
 const explanation = computed(() =>
   comparison.value ? explainComparison(comparison.value, measure.value) : explainMeasure(measure.value),
 );
@@ -23,19 +29,28 @@ const errors = computed(() =>
 );
 const announce = ref("");
 
-function onFreeze() {
-  freeze();
-  announce.value = `Version ${selected.value} figée (aperçu : rien n'est enregistré).`;
+async function onFreeze() {
+  announce.value = "";
+  const number = await freeze();
+  if (number !== null) announce.value = `Version ${number} figée.`;
 }
 </script>
 
 <template>
   <section class="reference">
-    <p class="reference__preview" role="note">
-      <strong>Aperçu</strong> : ces chiffres sont inventés et rien n'est enregistré.
-    </p>
-    <ReferenceVersions v-model="selected" :versions="versions" :available="available" @freeze="onFreeze" />
+    <ReferenceVersions
+      v-if="versions && available"
+      v-model="selected"
+      :versions="versions"
+      :available="available"
+      :busy="busy"
+      @freeze="onFreeze"
+    />
+    <p v-if="error" class="fr-error-text" role="alert">{{ error }}</p>
     <p class="fr-sr-only" aria-live="polite">{{ announce }}</p>
+    <p class="reference__preview" role="note">
+      <strong>Aperçu</strong> : les chiffres ci-dessous sont inventés, la mesure n'est pas encore calculée.
+    </p>
     <ReferenceCompareSwitch v-model="compared" :current="measure.analyseVersion" :earlier="earlier" />
 
     <ReferenceExplanation :explanation="explanation" />
