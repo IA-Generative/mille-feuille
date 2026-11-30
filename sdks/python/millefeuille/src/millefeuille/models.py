@@ -211,7 +211,7 @@ class DossierCreate(_In):
     analyse_id: uuid.UUID | None = None
     # Accès : absent = « restricted » aux groupes de la personne qui crée ; « analyse » ouvre le dossier à tous ceux
     # qui ont accès à l'analyse. `group_paths` : au moins un groupe, parmi les siens, pour un dossier restreint.
-    visibility: Literal["restricted", "analyse"] | None = None
+    visibility: Literal["restricted", "analyse", "personal"] | None = None
     group_paths: list[str] | None = None
 
 
@@ -509,8 +509,9 @@ class Dossier(_Out):
     suggestion_status: SuggestionStatus
     execution_steps: list[ExecutionStep]
     documents: list[Document]
-    # Qui voit le dossier : « restricted » (groupes associés) ou « analyse » (tous ceux qui ont accès à l'analyse).
-    visibility: Literal["restricted", "analyse"] = "analyse"
+    # Qui voit le dossier : « restricted » (groupes associés), « analyse » (tous ceux qui ont accès à l'analyse) ou
+    # « personal » (son créateur).
+    visibility: Literal["restricted", "analyse", "personal"] = "analyse"
     # Statut de workflow défini par l'analyse ; None pour un dossier « à ranger ».
     workflow_status: StatusDefinition | None = None
     closed_at: datetime | None = None

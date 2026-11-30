@@ -2570,7 +2570,8 @@
      "visibility": {
       "enum": [
        "restricted",
-       "analyse"
+       "analyse",
+       "personal"
       ],
       "title": "Visibility",
       "type": "string"
@@ -5087,7 +5088,8 @@
      "visibility": {
       "enum": [
        "restricted",
-       "analyse"
+       "analyse",
+       "personal"
       ],
       "title": "Visibility",
       "type": "string"
@@ -5103,7 +5105,7 @@
     "type": "object"
    },
    "DossierAccessOut": {
-    "description": "Qui voit le dossier : sa visibilité et ses groupes. Lisible par ceux qui voient le dossier ; seuls les\nadministrateurs la modifient (``can_edit``).",
+    "description": "Qui voit le dossier : sa visibilité et ses groupes. Lisible par ceux qui voient le dossier ; les\nadministrateurs la modifient, et le propriétaire d'un dossier personnel (``can_edit``).",
     "properties": {
      "available_groups": {
       "items": {
@@ -5126,7 +5128,8 @@
      "visibility": {
       "enum": [
        "restricted",
-       "analyse"
+       "analyse",
+       "personal"
       ],
       "title": "Visibility",
       "type": "string"
@@ -5154,7 +5157,8 @@
      "visibility": {
       "enum": [
        "restricted",
-       "analyse"
+       "analyse",
+       "personal"
       ],
       "title": "Visibility",
       "type": "string"
@@ -5431,7 +5435,8 @@
        {
         "enum": [
          "restricted",
-         "analyse"
+         "analyse",
+         "personal"
         ],
         "type": "string"
        },
@@ -6049,7 +6054,8 @@
       "default": "analyse",
       "enum": [
        "restricted",
-       "analyse"
+       "analyse",
+       "personal"
       ],
       "title": "Visibility",
       "type": "string"
@@ -8381,7 +8387,8 @@
       "default": "analyse",
       "enum": [
        "restricted",
-       "analyse"
+       "analyse",
+       "personal"
       ],
       "title": "Visibility",
       "type": "string"
@@ -18968,7 +18975,7 @@
  },
  "info": {
   "title": "mille-feuille BFF",
-  "version": "0.85.2"
+  "version": "0.86.1"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -26636,7 +26643,7 @@
     ]
    },
    "put": {
-    "description": "Change la visibilité et les groupes du dossier. **Réservé aux administrateurs** (le créateur n'a aucun droit\npropre) ; un groupe ajouté doit faire partie des groupes de la personne qui modifie ; un dossier restreint garde\nau moins un groupe. Une personne affectée qui perd ainsi l'accès est désaffectée (tracé dans le journal).\nAvec ``dry_run``, rien n'est enregistré : la réponse nomme la personne qui perdrait l'accès (pour la confirmer).",
+    "description": "Change la visibilité et les groupes du dossier. **Réservé aux administrateurs**, et au propriétaire tant que le\ndossier est personnel ; un groupe ajouté doit faire partie des groupes de la personne qui modifie ; un dossier\nrestreint garde au moins un groupe. Une personne affectée qui perd ainsi l'accès est désaffectée (tracé dans le\njournal). Avec ``dry_run``, rien n'est enregistré : la réponse nomme la personne qui perdrait l'accès (pour la\nconfirmer).",
     "operationId": "update_dossier_access_api_dossiers__dossier_id__access_put",
     "parameters": [
      {
@@ -38786,7 +38793,7 @@
       }
      },
      {
-      "description": "Visibilité : restreints, ou selon l'analyse",
+      "description": "Visibilité : restreints, selon l'analyse, ou personnels",
       "in": "query",
       "name": "access",
       "required": false,
@@ -38795,7 +38802,8 @@
         {
          "enum": [
           "restricted",
-          "analyse"
+          "analyse",
+          "personal"
          ],
          "type": "string"
         },
@@ -38803,7 +38811,7 @@
          "type": "null"
         }
        ],
-       "description": "Visibilité : restreints, ou selon l'analyse",
+       "description": "Visibilité : restreints, selon l'analyse, ou personnels",
        "title": "Access"
       }
      },

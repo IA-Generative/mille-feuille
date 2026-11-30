@@ -27,7 +27,7 @@ class DossiersResource:
         name: str,
         analyse_id: uuid.UUID | str | None = None,
         *,
-        visibility: Literal["restricted", "analyse"] | None = None,
+        visibility: Literal["restricted", "analyse", "personal"] | None = None,
         group_paths: Sequence[str] | None = None,
     ) -> Dossier:
         """Crée un dossier, lié ou non à une analyse (sans analyse : dossier « à ranger »).
