@@ -8,6 +8,13 @@ export interface ReferenceVersion {
   dossiers: number;
 }
 
+export interface ReferenceAvailable {
+  pages: number;
+  dossiers: number;
+  /** Pages vérifiées qui ne seraient pas prises, par raison. */
+  setAside: { pending: number; unfinished: number; outdated: number };
+}
+
 export interface Counts {
   /** Attendus et trouvés. */
   right: number;

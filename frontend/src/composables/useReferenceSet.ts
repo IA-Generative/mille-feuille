@@ -1,8 +1,9 @@
 import { computed, ref } from "vue";
 
-import type { DefinitionScore, Measure, ReferenceError, ReferenceVersion } from "@/types/referenceSet";
+import type { DefinitionScore, Measure, ReferenceError } from "@/types/referenceSet";
 
-// DONNÉES FICTIVES (#743) : rien n'est lu ni enregistré. Les signatures sont celles de la future API.
+// MESURES FICTIVES (#743) : les taux et les erreurs sont inventés en attendant leur calcul (#762). Les versions du
+// jeu, elles, sont réelles (useReferenceVersions).
 
 const score = (
   id: string,
@@ -73,36 +74,12 @@ const MEASURES: Measure[] = [
   },
 ];
 
-const version = (number: number, day: string, pages: number, dossiers: number): ReferenceVersion => ({
-  number,
-  createdAt: `${day}T09:30:00Z`,
-  author: "Personne Exemple",
-  pages,
-  dossiers,
-});
-
 export function useReferenceSet() {
-  const versions = ref<ReferenceVersion[]>([
-    version(2, "2026-11-28", 34, 6),
-    version(1, "2026-11-12", 19, 3),
-  ]);
-  /** Ce qu'une nouvelle version prendrait aujourd'hui. */
-  const available = ref({ pages: 42, dossiers: 8, setAside: 3 });
-  const selected = ref(2);
   const compared = ref("");
 
   const measure = computed(() => MEASURES[MEASURES.length - 1]);
   const earlier = computed(() => MEASURES.slice(0, -1).map((m) => m.analyseVersion).reverse());
   const comparison = computed(() => MEASURES.find((m) => m.analyseVersion === compared.value) ?? null);
 
-  function freeze() {
-    const number = (versions.value[0]?.number ?? 0) + 1;
-    versions.value = [
-      { number, createdAt: new Date().toISOString(), author: "Vous", pages: available.value.pages, dossiers: available.value.dossiers },
-      ...versions.value,
-    ];
-    selected.value = number;
-  }
-
-  return { versions, available, selected, compared, earlier, measure, comparison, freeze };
+  return { compared, earlier, measure, comparison };
 }

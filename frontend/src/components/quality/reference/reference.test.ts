@@ -1,5 +1,5 @@
-import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
 import AnalyseReferenceTab from "@/pages/analyse/AnalyseReferenceTab.vue";
 
@@ -8,6 +8,26 @@ import type { DefinitionScore } from "@/types/referenceSet";
 
 import { commonTotals, compareRows } from "./compare";
 import { scores, total } from "./scores";
+
+const version = (number: number) => ({
+  number,
+  created_at: "2026-11-28T09:30:00Z",
+  created_by: "u",
+  created_by_name: "Personne Exemple",
+  pages: 3,
+  dossiers: 1,
+});
+const server = vi.hoisted(() => ({ numbers: [1] }));
+vi.mock("vue-router", () => ({ useRoute: () => ({ params: { id: "a1" } }) }));
+vi.mock("@/utils/api", () => ({
+  userMessage: (_: unknown, message: string) => message,
+  apiFetch: vi.fn(async (url: string, options?: { method?: string }) => {
+    if (url.endsWith("/preview"))
+      return { pages: 4, dossiers: 2, set_aside: { pending: 3, unfinished: 0, outdated: 1 } };
+    if (options?.method === "POST") server.numbers.unshift(server.numbers[0] + 1);
+    return options?.method === "POST" ? version(server.numbers[0]) : server.numbers.map(version);
+  }),
+}));
 
 const open = () => mount(AnalyseReferenceTab);
 
@@ -18,12 +38,15 @@ describe("jeu de référence", () => {
     expect(total([{ right: 1, extra: 2, missed: 3 }, { right: 4, extra: 5, missed: 6 }])).toEqual({ right: 5, extra: 7, missed: 9 });
   });
 
-  it("dit que c'est un aperçu et fige une nouvelle version", async () => {
+  it("fige une nouvelle version et dit que les mesures restent un aperçu", async () => {
     const view = open();
-    expect(view.text()).toContain("ces chiffres sont inventés");
+    await flushPromises();
+    expect(view.text()).toContain("les chiffres ci-dessous sont inventés");
+    expect(view.text()).toContain("Écartées : 3 où des résultats attendent une décision, 1 à revérifier.");
     await view.findAll("button").find((b) => b.text() === "Figer une nouvelle version")!.trigger("click");
-    expect(view.find("#reference-version").findAll("option")).toHaveLength(3);
-    expect(view.text()).toContain("Version 3 figée");
+    await flushPromises();
+    expect(view.find("#reference-version").findAll("option")).toHaveLength(2);
+    expect(view.text()).toContain("Version 2 figée.");
   });
 
   it("rapproche par identifiant et ne totalise que ce qui est mesuré des deux côtés", () => {
