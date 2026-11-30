@@ -4,11 +4,12 @@ import { ref } from "vue";
 
 import ComparisonRules from "@/components/quality/reference/ComparisonRules.vue";
 import ReferenceErrors from "@/components/quality/reference/ReferenceErrors.vue";
+import ReferenceEvolution from "@/components/quality/reference/ReferenceEvolution.vue";
 import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue";
 import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
 import { useReferenceSet } from "@/composables/useReferenceSet";
 
-const { versions, available, configurations, selected, compared, measure, comparison, freeze } = useReferenceSet();
+const { versions, available, configurations, selected, compared, measure, comparison, evolution, freeze } = useReferenceSet();
 const announce = ref("");
 
 function onFreeze() {
@@ -34,6 +35,7 @@ function onFreeze() {
     </div>
 
     <ReferenceScores :rows="measure.scores" :previous="comparison?.scores" />
+    <ReferenceEvolution :points="evolution" />
     <ReferenceErrors :errors="measure.errors" />
     <ComparisonRules />
   </section>
