@@ -1,22 +1,21 @@
 <script setup lang="ts">
-// L'évolution d'une version du jeu à l'autre, pour l'ensemble ou pour une classe ou une entité.
+// L'évolution d'une version de l'analyse à l'autre, sur les mêmes pages : pour l'ensemble, une classe ou une entité.
 import { computed, ref } from "vue";
 
 import EvolutionChart from "@/components/quality/reference/EvolutionChart.vue";
 import { percent, scores, total } from "@/components/quality/reference/scores";
-import type { HistoryPoint } from "@/types/referenceSet";
+import type { AnalyseVersionScores } from "@/types/referenceSet";
 
-const props = defineProps<{ points: HistoryPoint[] }>();
+const props = defineProps<{ points: AnalyseVersionScores[]; setNumber: number }>();
 
 const chosen = ref("");
 const names = computed(() => [...new Set(props.points.flatMap((p) => p.scores.map((s) => s.name)))]);
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
 const rows = computed(() =>
-  props.points.map(({ version, scores: all }) => {
+  props.points.map(({ analyseVersion, scores: all }) => {
     const kept = chosen.value ? all.filter((s) => s.name === chosen.value) : all;
     // Absente de cette version : pas de point, plutôt qu'un zéro.
-    return { version, label: `n° ${version.number} · ${day(version.createdAt)}`, ...scores(total(kept)) };
+    return { label: analyseVersion, ...scores(total(kept)) };
   }),
 );
 const labels = computed(() => rows.value.map((r) => r.label));
@@ -29,8 +28,8 @@ const series = computed(() => [
 
 <template>
   <section class="ev" aria-labelledby="reference-evolution">
-    <h3 id="reference-evolution" class="fr-h6 fr-mb-0">Évolution</h3>
-    <p v-if="points.length < 2" class="ev__hint">Il faut au moins deux versions du jeu pour voir une évolution.</p>
+    <h3 id="reference-evolution" class="fr-h6 fr-mb-0">Évolution par version de l'analyse</h3>
+    <p v-if="points.length < 2" class="ev__hint">Il faut au moins deux versions de l'analyse mesurées pour voir une évolution.</p>
     <template v-else>
       <div class="ev__pick">
         <label class="fr-label" for="reference-evolution-of">Pour</label>
@@ -39,19 +38,16 @@ const series = computed(() => [
           <option v-for="name in names" :key="name" :value="name">{{ name }}</option>
         </select>
       </div>
-      <EvolutionChart :labels="labels" :series="series" :title="`Précision, rappel et F1 par version du jeu : ${chosen || 'ensemble'}`" />
-      <p class="ev__hint">
-        Le jeu grandit d'une version à l'autre : un écart peut venir des pages ajoutées autant que du modèle.
-      </p>
+      <EvolutionChart :labels="labels" :series="series" :title="`Précision, rappel et F1 par version de l'analyse : ${chosen || 'ensemble'}`" />
+      <p class="ev__hint">Toutes mesurées sur les mêmes pages : la version n° {{ setNumber }} du jeu.</p>
       <details class="ev__table">
         <summary>Voir les chiffres</summary>
         <div class="fr-table fr-table--sm fr-mb-0">
           <table>
-            <caption class="fr-sr-only">Évolution par version du jeu</caption>
+            <caption class="fr-sr-only">Évolution par version de l'analyse</caption>
             <thead>
               <tr>
-                <th scope="col">Version</th>
-                <th scope="col">Pages du jeu</th>
+                <th scope="col">Version de l'analyse</th>
                 <th scope="col">Précision</th>
                 <th scope="col">Rappel</th>
                 <th scope="col">F1</th>
@@ -60,7 +56,6 @@ const series = computed(() => [
             <tbody>
               <tr v-for="row in rows" :key="row.label">
                 <th scope="row">{{ row.label }}</th>
-                <td>{{ row.version.pages }}</td>
                 <td>{{ percent(row.precision) }}</td>
                 <td>{{ percent(row.recall) }}</td>
                 <td>{{ percent(row.f1) }}</td>

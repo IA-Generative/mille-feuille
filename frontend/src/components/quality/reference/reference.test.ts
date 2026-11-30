@@ -32,7 +32,7 @@ describe("jeu de référence", () => {
   it("montre l'écart quand on compare, et filtre les erreurs", async () => {
     const view = open();
     expect(view.text()).not.toContain("Écart de F1");
-    await view.find("#reference-compare").setValue("previous");
+    await view.find("#reference-compare").setValue("v3");
     expect(view.text()).toContain("Écart de F1");
     await view.find("#reference-error-type").setValue("missed");
     expect(view.findAll(".re__item")).toHaveLength(1);
@@ -43,8 +43,9 @@ describe("jeu de référence", () => {
     expect(view.findAll("path.chart__line")).toHaveLength(3);
     expect(view.findAll("circle.chart__dot")).toHaveLength(12);
     await view.find("svg").trigger("keydown", { key: "ArrowRight" });
-    expect(view.find(".chart__tip").text()).toContain("n° 1");
+    expect(view.find(".chart__tip").text()).toContain("v1");
     expect(view.findAll(".ev__table tbody tr")).toHaveLength(4);
+    expect(view.find(".ev").text()).toContain("la version n° 4 du jeu");
     // Une entité absente d'une version n'y a pas de point, au lieu d'un zéro.
     await view.find("#reference-evolution-of").setValue("loyer");
     expect(view.findAll("circle.chart__dot")).toHaveLength(12);

@@ -9,7 +9,7 @@ import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue"
 import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
 import { useReferenceSet } from "@/composables/useReferenceSet";
 
-const { versions, available, configurations, selected, compared, measure, comparison, evolution, freeze } = useReferenceSet();
+const { versions, available, selected, compared, current, earlier, measure, comparison, evolution, freeze } = useReferenceSet();
 const announce = ref("");
 
 function onFreeze() {
@@ -27,15 +27,17 @@ function onFreeze() {
     <p class="fr-sr-only" aria-live="polite">{{ announce }}</p>
 
     <div class="reference__compare">
-      <label class="fr-label" for="reference-compare">Comparer avec</label>
+      <label class="fr-label" for="reference-compare">
+        Chiffres de la version {{ current.analyseVersion }} de l'analyse. Comparer avec
+      </label>
       <select id="reference-compare" v-model="compared" class="fr-select">
         <option value="">Rien</option>
-        <option v-for="c in configurations.filter((c) => c.id !== 'current')" :key="c.id" :value="c.id">{{ c.label }}</option>
+        <option v-for="v in earlier" :key="v" :value="v">Version {{ v }}</option>
       </select>
     </div>
 
     <ReferenceScores :rows="measure.scores" :previous="comparison?.scores" />
-    <ReferenceEvolution :points="evolution" />
+    <ReferenceEvolution :points="evolution" :set-number="selected" />
     <ReferenceErrors :errors="measure.errors" />
     <ComparisonRules />
   </section>
