@@ -24,7 +24,7 @@ describe("journal des tâches", () => {
 
   it("donne la durée d'une tâche", () => {
     expect(durationLabel(task)).toBe("1 min 5 s");
-    expect(durationLabel({ startedAt: task.startedAt }, Date.parse(task.startedAt) + 4000)).toBe("4 s");
+    expect(durationLabel({ startedAt: task.startedAt }, Date.parse(task.startedAt!) + 4000)).toBe("4 s");
   });
 
   it("se copie en texte avec le filtre choisi", () => {
