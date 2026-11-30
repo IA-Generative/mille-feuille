@@ -376,6 +376,19 @@ class AgentTools:
         source_note = f"Source du document : {source['name']}" + (f" — {description}" if description else "")
         return f"{header}\n{source_note}\n\n{content}"
 
+    def _manual(self, kind: str) -> list[tuple[str, str, str]]:
+        """(définition, valeur, « fichier p.N ») des éléments ajoutés à la main."""
+        source = self._analysis or (self._reader.elements if self._reader else None)
+        if source is None:
+            return []
+        found = []
+        for element in source.manual_elements(kind):
+            value = element["retained_version"].get("value") or {}
+            name = self._document_names.get(str(element["document_id"]), "")
+            where = f"{name} p.{element.get('first_page_number')}"
+            found.append((element.get("definition_name") or "", str(value.get("value", value.get("label", ""))), where))
+        return found
+
     def view_classifications(self) -> str:
         """Liste toutes les classifications de pages (labels retenus : la correction d'un instructeur prime)."""
         entries: list[str] = []
@@ -389,6 +402,8 @@ class AgentTools:
                     f"  Page {page['page_number']} ({page.get('_document_name', '')}): {label} "
                     f"(confiance: {pred.get('confidence', '?')})"
                 )
+        for _, label, where in self._manual("classification"):
+            entries.append(f"  {where}: {label} (ajouté à la main)")
         if not entries:
             return "Aucune classification disponible."
         return "Classifications des pages :\n" + "\n".join(entries)
@@ -416,7 +431,8 @@ class AgentTools:
                 if where not in entity["pages"]:
                     entity["pages"].append(where)
                 entity["out"].append(pred.get("in_scope") is False)
-        if not seen:
+        manual = [f"  {name}: {value} ({where}, ajoutée à la main)" for name, value, where in self._manual("entity")]
+        if not seen and not manual:
             return "Aucune entité extraite."
         lines = ["Entités extraites :"]
         for entity in sorted(seen.values(), key=lambda e: e["name"].casefold()):
@@ -425,7 +441,7 @@ class AgentTools:
                 f"  {entity['name']}: {entity['value']} "
                 f"(confiance: {entity.get('confidence', '?')}, {'; '.join(entity['pages'])}{outside})"
             )
-        return "\n".join(lines)
+        return "\n".join(lines + manual)
 
     def documents_overview(self) -> str:
         """Les fichiers du dossier et l'état de leur texte, à connaître avant de dire qu'il n'y a rien."""

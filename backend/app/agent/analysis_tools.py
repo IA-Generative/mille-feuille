@@ -80,6 +80,17 @@ class AnalysisProposer:
         """Le dossier a-t-il une analyse (donc quelque chose à proposer) ?"""
         return self._analysis is not None
 
+    def manual_elements(self, kind: str) -> list[dict]:
+        """Les éléments de ce type ajoutés à la main et non retirés : ils ne viennent d'aucune prédiction."""
+        found = []
+        for element in (self._analysis or {}).get("elements", []):
+            version = element.get("retained_version") or {}
+            if element.get("kind") != kind or element.get("latest_model_version") or version.get("prediction_id"):
+                continue
+            if element.get("document_id") and version.get("validation_status") != "rejeté":
+                found.append(element)
+        return found
+
     def list_elements(self) -> str:
         analysis = self._analysis
         if analysis is None:
