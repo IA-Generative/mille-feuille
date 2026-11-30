@@ -1182,3 +1182,42 @@ def test_the_asked_zones_are_kept_per_page_until_the_next_run(client: TestClient
 
     client.post(f"/api/dossiers/{dossier['id']}/launch")
     assert client.get(f"/api/dossiers/{dossier['id']}/asked-zones").json() == []
+
+
+def test_a_corrected_zone_stays_on_its_page_through_later_decisions(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse zone corrigée")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier zone", "analyse_id": analyse_id}).json()
+    base = f"/api/dossiers/{dossier['id']}"
+    uploaded = client.post(f"{base}/documents", files=[("files", ("cni.pdf", b"x", "application/pdf"))]).json()
+    document_id = uploaded["documents"][0]["id"]
+    first, second = [
+        client.post(
+            f"/api/internal/documents/{document_id}/pages",
+            json={"page_number": n, "content": "Dupont"},
+            headers=INTERNAL_HEADERS,
+        ).json()
+        for n in (1, 2)
+    ]
+    prediction = client.post(
+        f"/api/internal/pages/{first['id']}/predictions",
+        json={"kind": "entity", "name": "nom", "value": "Dupont", "page_ids": [second["id"]]},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    url = f"{base}/documents/{document_id}/pages/{second['id']}/predictions/{prediction['id']}/validations"
+    box = {"x_min": 0.1, "y_min": 0.2, "x_max": 0.4, "y_max": 0.3}
+
+    assert client.put(url, json={"status": "corrigé", "bounding_box": {**box, "x_max": 1.4}}).status_code == 422
+    drawn = client.put(url, json={"status": "corrigé", "bounding_box": box}).json()["bounding_box"]
+    # Rattachée à la page sur laquelle on l'a dessinée, pas à la première de la valeur.
+    assert (drawn["document_page_id"], drawn["x_min"]) == (second["id"], 0.1)
+    assert client.put(url, json={"status": "validé"}).json()["bounding_box"]["id"] == drawn["id"]
+
+    [analysis] = client.get(f"{base}/analyses-dossier").json()
+    element = client.get(f"{base}/analyses-dossier/{analysis['id']}").json()["elements"][0]
+    element_url = f"{base}/analyses-dossier/{analysis['id']}/elements/{element['id']}"
+    changed = client.post(f"{element_url}/versions", json={"value": {"value": "Dupond"}, "reason": "faute"}).json()
+    assert changed["bounding_box_id"] == drawn["id"]
+    # Restaurer la version du modèle revient à sa zone (aucune zone corrigée).
+    original = client.get(f"{element_url}/versions").json()[0]
+    restored = client.post(f"{element_url}/restore", json={"version_id": original["id"]}).json()
+    assert restored["bounding_box_id"] is None

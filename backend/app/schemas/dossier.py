@@ -99,6 +99,13 @@ class PredictionValidationIn(BaseModel):
     # (409) au lieu d'écraser celle d'une autre.
     base_version_id: uuid.UUID | None = None
 
+    @field_validator("bounding_box")
+    @classmethod
+    def _box_inside_the_page(cls, box: BoundingBoxIn | None) -> BoundingBoxIn | None:
+        if box is not None and not (0 <= box.x_min < box.x_max <= 1 and 0 <= box.y_min < box.y_max <= 1):
+            raise ValueError("La zone doit être un rectangle de la page, en fractions de 0 à 1")
+        return box
+
 
 class PredictionValidationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
