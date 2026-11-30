@@ -342,7 +342,7 @@ class AnalyseRepository:
                 zone.get("example_id") and uuid.UUID(str(zone["example_id"])) in example_ids for zone in entity.zones
             ):
                 entity.zones = [
-                    {**zone, "example_id": None}
+                    {**zone, "example_id": None, "page_number": None}
                     if zone.get("example_id") and uuid.UUID(str(zone["example_id"])) in example_ids
                     else zone
                     for zone in entity.zones
@@ -413,7 +413,7 @@ class AnalyseRepository:
                 if zone.get("example_id") and uuid.UUID(str(zone["example_id"])) not in example_ids:
                     if not allow_unknown_ids:
                         raise DefinitionValidationError(f"« {entity.name} » : cet exemple n'existe pas.")
-                    zone["example_id"] = None
+                    zone["example_id"] = zone["page_number"] = None
             resolved.append(([labels[label_id] for label_id in wanted if label_id in labels], zones))
 
         self._record_version(analyse, VersionedField.EXTRACTION_ENTITIES, self._entity_snapshot(analyse.entities))
