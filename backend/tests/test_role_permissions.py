@@ -174,3 +174,32 @@ def test_quality_metrics_need_the_configure_permission(client: TestClient, world
         assert _denied(client.get(url)) == "analyse.configure"
     with signed_in(world["boss"], world["group"]):
         assert client.get(url).status_code == 200
+
+
+def test_the_reference_set_needs_configure_and_sees_only_visible_dossiers(client: TestClient, world: dict) -> None:
+    reference = f"/api/analyses/{world['analyse']}/reference-set"
+    # Une page vérifiée dans un dossier du groupe, une autre dans un dossier personnel d'une autre personne.
+    with signed_in("super", world["group"], is_admin=True):
+        labels = f"/api/analyses/{world['analyse']}/classification/labels"
+        client.put(labels, json={"labels": [{"name": "bail"}]}).raise_for_status()
+        personal = client.post(
+            "/api/dossiers", json={"name": "P", "analyse_id": world["analyse"], "visibility": "personal"}
+        ).json()["id"]
+        for dossier_id in (world["dossier"], personal):
+            base = f"/api/dossiers/{dossier_id}"
+            document = client.post(f"{base}/documents", files=[("files", ("a.pdf", b"x", "application/pdf"))]).json()
+            page = client.post(
+                f"/api/internal/documents/{document['documents'][0]['id']}/pages",
+                json={"page_number": 1, "content": "x"},
+                headers={"X-App-Token": "dev-only-worker-token-not-for-prod"},
+            ).json()
+            client.put(f"{base}/pages/{page['id']}/verification", json={"verified": True}).raise_for_status()
+        assert client.get(f"{reference}/preview").json()["pages"] == 2
+    for person in ("reader", "instructor"):
+        with signed_in(world[person], world["group"]):
+            assert _denied(client.get(f"{reference}/versions")) == "analyse.configure"
+            assert _denied(client.get(f"{reference}/preview")) == "analyse.configure"
+            assert _denied(client.post(f"{reference}/versions")) == "analyse.configure"
+    with signed_in(world["boss"], world["group"]):
+        assert client.get(f"{reference}/preview").json()["pages"] == 1
+        assert client.post(f"{reference}/versions").json()["pages"] == 1

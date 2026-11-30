@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import builtins
 import uuid
 from typing import TYPE_CHECKING
 
-from millefeuille.models import Analyse, AnalyseCreate, AnalyseListItem, Page
+from millefeuille.models import (
+    Analyse,
+    AnalyseCreate,
+    AnalyseListItem,
+    Page,
+    ReferenceSetPreview,
+    ReferenceSetVersion,
+)
 
 if TYPE_CHECKING:
     from millefeuille._http import HTTPClient
@@ -32,3 +40,17 @@ class AnalysesResource:
 
     def delete(self, analyse_id: uuid.UUID | str) -> None:
         self._http.request("DELETE", f"/analyses/{analyse_id}")
+
+    def reference_set_versions(self, analyse_id: uuid.UUID | str) -> builtins.list[ReferenceSetVersion]:
+        """Versions figées du jeu de référence, la plus récente d'abord (droit de configurer l'analyse)."""
+        data = self._http.get_json(f"/analyses/{analyse_id}/reference-set/versions")
+        return [ReferenceSetVersion.model_validate(item) for item in data]
+
+    def preview_reference_set(self, analyse_id: uuid.UUID | str) -> ReferenceSetPreview:
+        """Ce qu'une nouvelle version prendrait aujourd'hui."""
+        return ReferenceSetPreview.model_validate(self._http.get_json(f"/analyses/{analyse_id}/reference-set/preview"))
+
+    def freeze_reference_set(self, analyse_id: uuid.UUID | str) -> ReferenceSetVersion:
+        """Fige une nouvelle version avec les pages vérifiées en entier."""
+        response = self._http.request("POST", f"/analyses/{analyse_id}/reference-set/versions")
+        return ReferenceSetVersion.model_validate(response.json())

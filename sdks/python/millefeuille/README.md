@@ -47,7 +47,7 @@ Fichiers acceptés : chemins (`str`/`Path`), `bytes`, objets fichier binaires, o
 
 | Ressource | Méthodes |
 |---|---|
-| `client.analyses` | `list(page, page_size, q)`, `get`, `create(name, description)`, `delete` |
+| `client.analyses` | `list(page, page_size, q)`, `get`, `create(name, description)`, `delete`, `reference_set_versions`, `preview_reference_set`, `freeze_reference_set` |
 | `client.dossiers` | `list`, `create(name, analyse_id=None)`, `get`, `add_files`, `launch`, `stop`, `delete`, `wait(timeout, poll_interval)` |
 | `client.tokens` | `list`, `create(name)` (jeton en clair renvoyé une seule fois), `revoke` |
 | `client.models` | `list()` |

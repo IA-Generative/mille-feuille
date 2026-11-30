@@ -35,6 +35,25 @@ def test_analyses_list_get_create_delete(make_client) -> None:
     client.analyses.delete(aid)
 
 
+def test_reference_set_versions_and_freeze(make_client) -> None:
+    aid = str(uuid.uuid4())
+    version = {"number": 1, "created_at": NOW, "created_by": "u", "created_by_name": None, "pages": 3, "dossiers": 1}
+    preview = {"pages": 3, "dossiers": 1, "set_aside": {"pending": 1, "unfinished": 0, "outdated": 0}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.startswith(f"/api/analyses/{aid}/reference-set/")
+        if request.url.path.endswith("/preview"):
+            return httpx.Response(200, json=preview)
+        if request.method == "POST":
+            return httpx.Response(201, json=version)
+        return httpx.Response(200, json=[version])
+
+    client, _ = make_client(handler)
+    assert client.analyses.preview_reference_set(aid).set_aside.pending == 1
+    assert client.analyses.freeze_reference_set(aid).number == 1
+    assert [v.pages for v in client.analyses.reference_set_versions(aid)] == [3]
+
+
 def test_dossiers_flow(make_client, tmp_path: Path) -> None:
     did = str(uuid.uuid4())
     calls: list[tuple[str, str]] = []
