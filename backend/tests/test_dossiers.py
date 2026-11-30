@@ -1148,3 +1148,31 @@ def test_validating_a_reused_result_changes_the_current_analysis(client: TestCli
     assert values(latest) == ["Dupond"]
     assert values(first) == ["Dupont"]  # l'analyse précédente n'est pas réécrite
     assert [v["corrected_value"] for v in shown_prediction()["validations"]] == ["Dupond"]
+
+
+def test_the_asked_zones_are_kept_per_page_until_the_next_run(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse zones demandées")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier zones", "analyse_id": analyse_id}).json()
+    uploaded = client.post(
+        f"/api/dossiers/{dossier['id']}/documents", files=[("files", ("cni.pdf", b"x", "application/pdf"))]
+    ).json()
+    page = client.post(
+        f"/api/internal/documents/{uploaded['documents'][0]['id']}/pages",
+        json={"page_number": 1, "content": "x"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    rect = {"x0": 0.1, "y0": 0.2, "x1": 0.4, "y1": 0.3}
+    zone = {"page_id": page["id"], "definition_name": "loyer", "carried": True, "rects": [rect]}
+    url = f"/api/internal/dossiers/{dossier['id']}/asked-zones"
+
+    # Une page qui n'est pas de ce dossier est ignorée.
+    other = {**zone, "page_id": str(uuid.uuid4())}
+    assert client.put(url, json=[zone, other], headers=INTERNAL_HEADERS).status_code == 204
+    assert client.get(f"/api/dossiers/{dossier['id']}/asked-zones").json() == [
+        {"page_id": page["id"], "definition_name": "loyer", "carried": True, "rects": [rect]}
+    ]
+    client.put(url, json=[{**zone, "carried": False}], headers=INTERNAL_HEADERS)
+    assert [z["carried"] for z in client.get(f"/api/dossiers/{dossier['id']}/asked-zones").json()] == [False]
+
+    client.post(f"/api/dossiers/{dossier['id']}/launch")
+    assert client.get(f"/api/dossiers/{dossier['id']}/asked-zones").json() == []

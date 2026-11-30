@@ -1911,6 +1911,85 @@
     "title": "AppTokenOut",
     "type": "object"
    },
+   "AskedZoneIn": {
+    "properties": {
+     "carried": {
+      "title": "Carried",
+      "type": "boolean"
+     },
+     "definition_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Definition Id"
+     },
+     "definition_name": {
+      "maxLength": 200,
+      "title": "Definition Name",
+      "type": "string"
+     },
+     "page_id": {
+      "format": "uuid",
+      "title": "Page Id",
+      "type": "string"
+     },
+     "rects": {
+      "items": {
+       "$ref": "#/components/schemas/ZoneRectOut"
+      },
+      "maxItems": 40,
+      "title": "Rects",
+      "type": "array"
+     }
+    },
+    "required": [
+     "page_id",
+     "definition_name",
+     "carried",
+     "rects"
+    ],
+    "title": "AskedZoneIn",
+    "type": "object"
+   },
+   "AskedZoneOut": {
+    "description": "Où une entité a été demandée sur une page, à la dernière extraction.",
+    "properties": {
+     "carried": {
+      "title": "Carried",
+      "type": "boolean"
+     },
+     "definition_name": {
+      "title": "Definition Name",
+      "type": "string"
+     },
+     "page_id": {
+      "format": "uuid",
+      "title": "Page Id",
+      "type": "string"
+     },
+     "rects": {
+      "items": {
+       "$ref": "#/components/schemas/ZoneRectOut"
+      },
+      "title": "Rects",
+      "type": "array"
+     }
+    },
+    "required": [
+     "page_id",
+     "definition_name",
+     "carried",
+     "rects"
+    ],
+    "title": "AskedZoneOut",
+    "type": "object"
+   },
    "AssigneeUpdate": {
     "description": "Nouvelle personne responsable du dossier ; ``null`` le désaffecte.",
     "properties": {
@@ -4800,6 +4879,29 @@
       ],
       "title": "Entity Definition Id"
      },
+     "example_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Example Id"
+     },
+     "example_page_number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Example Page Number"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
@@ -4913,6 +5015,29 @@
        }
       ],
       "title": "Entity Definition Id"
+     },
+     "example_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Example Id"
+     },
+     "example_page_number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Example Page Number"
      },
      "id": {
       "format": "uuid",
@@ -18890,6 +19015,42 @@
     "title": "WorkflowStatusUpdate",
     "type": "object"
    },
+   "ZoneRectOut": {
+    "properties": {
+     "x0": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "X0",
+      "type": "number"
+     },
+     "x1": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "X1",
+      "type": "number"
+     },
+     "y0": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Y0",
+      "type": "number"
+     },
+     "y1": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Y1",
+      "type": "number"
+     }
+    },
+    "required": [
+     "x0",
+     "y0",
+     "x1",
+     "y1"
+    ],
+    "title": "ZoneRectOut",
+    "type": "object"
+   },
    "app__schemas__access_group__GroupOut": {
     "properties": {
      "can_create_analyses": {
@@ -19166,7 +19327,7 @@
  },
  "info": {
   "title": "mille-feuille BFF",
-  "version": "0.88.0"
+  "version": "0.90.1"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -28733,6 +28894,59 @@
     ]
    }
   },
+  "/api/dossiers/{dossier_id}/asked-zones": {
+   "get": {
+    "description": "Où les entités à zones ont été demandées, page par page, à la dernière extraction.",
+    "operationId": "get_asked_zones_api_dossiers__dossier_id__asked_zones_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AskedZoneOut"
+         },
+         "title": "Response Get Asked Zones Api Dossiers  Dossier Id  Asked Zones Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Asked Zones",
+    "tags": [
+     "Dossiers"
+    ]
+   }
+  },
   "/api/dossiers/{dossier_id}/assign": {
    "post": {
     "description": "Valide le rattachement d'un dossier « à ranger » à une analyse\n(issue #54). L'utilisateur peut valider une suggestion ou choisir\nmanuellement une autre analyse.",
@@ -35940,6 +36154,66 @@
      }
     },
     "summary": "Create Analysis Unit",
+    "tags": [
+     "Internal"
+    ]
+   }
+  },
+  "/api/internal/dossiers/{dossier_id}/asked-zones": {
+   "put": {
+    "description": "Le worker d'extraction dit où les zones ont été demandées, page par page ; remplace les précédentes.",
+    "operationId": "replace_asked_zones_api_internal_dossiers__dossier_id__asked_zones_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-app-token",
+      "required": true,
+      "schema": {
+       "title": "X-App-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "items": {
+         "$ref": "#/components/schemas/AskedZoneIn"
+        },
+        "title": "Body",
+        "type": "array"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Replace Asked Zones",
     "tags": [
      "Internal"
     ]

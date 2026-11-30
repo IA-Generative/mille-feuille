@@ -119,6 +119,31 @@ class PredictionPassageOut(BaseModel):
     char_end: int
 
 
+class ZoneRectOut(BaseModel):
+    x0: float = Field(ge=0, le=1)
+    y0: float = Field(ge=0, le=1)
+    x1: float = Field(ge=0, le=1)
+    y1: float = Field(ge=0, le=1)
+
+
+class AskedZoneIn(BaseModel):
+    page_id: uuid.UUID
+    definition_id: uuid.UUID | None = None
+    definition_name: str = Field(max_length=200)
+    # Recalées sur la page reconnue, ou telles que tracées sur l'exemple.
+    carried: bool
+    rects: list[ZoneRectOut] = Field(max_length=40)
+
+
+class AskedZoneOut(BaseModel):
+    """Où une entité a été demandée sur une page, à la dernière extraction."""
+
+    page_id: uuid.UUID
+    definition_name: str
+    carried: bool
+    rects: list[ZoneRectOut]
+
+
 class DocumentPredictionSummaryOut(BaseModel):
     """Vue nichée dans DocumentPageOut.predictions : pas de `pages` ici (on
     est déjà sous une page) - la liste complète des pages d'une entité qui
@@ -135,6 +160,9 @@ class DocumentPredictionSummaryOut(BaseModel):
     # Méthode : textuelle (LLM) ou visuelle (CLIP) pour une classification ; textuelle (LLM) ou gliner pour une entité.
     source: PredictionSource
     in_scope: bool | None = None
+    # Classification à l'image : la page d'exemple reconnue (vide si l'exemple a été supprimé).
+    example_id: uuid.UUID | None = None
+    example_page_number: int | None = None
     # Présent seulement si la définition existe encore (voir le commentaire
     # sur DocumentPrediction.label_definition_id/entity_definition_id).
     label_definition_id: uuid.UUID | None
