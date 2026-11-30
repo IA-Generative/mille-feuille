@@ -171,6 +171,15 @@ class PageTextBox(UUIDMixin, TimestampMixin, Base):
     page: Mapped["DocumentPage"] = relationship(back_populates="text_boxes")
 
 
+def carrying_element(elements: list["AnalysisElement"]) -> "AnalysisElement | None":
+    """Parmi les éléments qui portent une prédiction (l'original et ses copies de relance), celui qui fait foi : le
+    dernier de la chaîne, qu'aucun autre n'a repris. Ses versions contiennent tout l'historique."""
+    by_id = {element.id: element for element in elements}
+    superseded = {element.origin_element_id for element in by_id.values()}
+    tips = [element for element in by_id.values() if element.id not in superseded]
+    return max(tips, key=lambda element: element.created_at, default=None)
+
+
 class DocumentPrediction(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "document_predictions"
 
@@ -225,6 +234,15 @@ class DocumentPrediction(UUIDMixin, TimestampMixin, Base):
     # Éléments de l'analyse de dossier produits par cette prédiction (#112) :
     # leurs versions portent l'historique de validation humaine (#120).
     analysis_elements: Mapped[list["AnalysisElement"]] = relationship("AnalysisElement", viewonly=True)
+    # Ceux dont une version vient d'elle : la copie faite par une relance ne garde pas `source_prediction_id`, mais
+    # ses versions gardent leur prédiction.
+    version_elements: Mapped[list["AnalysisElement"]] = relationship(
+        "AnalysisElement",
+        secondary="analysis_element_versions",
+        primaryjoin="DocumentPrediction.id == AnalysisElementVersion.prediction_id",
+        secondaryjoin="AnalysisElementVersion.element_id == AnalysisElement.id",
+        viewonly=True,
+    )
 
     @property
     def validations(self) -> list["PredictionValidationView"]:
@@ -233,10 +251,10 @@ class DocumentPrediction(UUIDMixin, TimestampMixin, Base):
         partir des versions d'instructeur des éléments d'analyse. Les
         chargements (selectinload) doivent inclure analysis_elements ->
         versions -> bounding_box."""
+        element = carrying_element([*self.analysis_elements, *self.version_elements])
         views = [
             PredictionValidationView.from_version(self.id, element, version)
-            for element in self.analysis_elements
-            for version in element.versions
+            for version in (element.versions if element is not None else [])
             if version.validation_status
         ]
         return sorted(views, key=lambda view: (view.created_at, view.version_number))

@@ -8,9 +8,15 @@ Le contrat de la route ``.../predictions/{id}/validations`` ne change pas.
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
-from app.models.document_page import BoundingBox, DocumentPage, DocumentPrediction, PredictionValidationStatus
+from app.models.document_page import (
+    BoundingBox,
+    DocumentPage,
+    DocumentPrediction,
+    PredictionValidationStatus,
+    carrying_element,
+)
 from app.models.dossier import DossierDocument
 from app.models.dossier_analysis import (
     AnalysisElement,
@@ -38,14 +44,25 @@ class AnalysisFrozenError(Exception):
 async def ensure_element(
     repository: DossierAnalysisRepository, prediction: DocumentPrediction, page: DocumentPage
 ) -> AnalysisElement:
-    """Élément d'analyse de la prédiction, créé si besoin (prédiction déposée
-    sans unité, ou dossier sans analyse) dans l'analyse courante du dossier,
-    elle-même créée si le dossier n'en a pas."""
-    existing = (
+    """Élément d'analyse de la prédiction (le dernier à la porter, relances
+    comprises), créé si besoin (prédiction déposée sans unité, ou dossier sans
+    analyse) dans l'analyse courante du dossier, elle-même créée si le dossier
+    n'en a pas."""
+    carriers = (
         await repository.db.execute(
-            select(AnalysisElement).where(AnalysisElement.source_prediction_id == prediction.id)
+            select(AnalysisElement).where(
+                or_(
+                    AnalysisElement.source_prediction_id == prediction.id,
+                    AnalysisElement.id.in_(
+                        select(AnalysisElementVersion.element_id).where(
+                            AnalysisElementVersion.prediction_id == prediction.id
+                        )
+                    ),
+                )
+            )
         )
-    ).scalar_one_or_none()
+    ).scalars()
+    existing = carrying_element(list(carriers))
     if existing is not None:
         return existing
     dossier_id = (
