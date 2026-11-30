@@ -233,3 +233,79 @@ def test_changing_a_zone_recomputes_only_its_group(monkeypatch) -> None:
     unscoped = [{"name": "date"}]
     assert fingerprint([ZONE_TOP], zoned) != fingerprint([{"x0": 0.0, "y0": 0.5, "x1": 1.0, "y1": 0.7}], zoned)
     assert fingerprint([], unscoped) == fingerprint([], unscoped)
+
+
+# --- Zones reportées sur une page reconnue visuellement ---
+
+from app import zone_location  # noqa: E402
+
+MATCH = {"example_id": "ex-cni", "page_number": 2, "key": "examples/cni.pdf.pages/2.png"}
+ON_PAGE_2 = {"example_id": "ex-cni", "page_number": 2, "x0": 0.0, "y0": 0.0, "x1": 1.0, "y1": 0.2}
+
+
+def _moved_down(example_key, page_key, polygons):
+    """Un faux `template_matching` : la page d'exemple est sur la page du dossier, décalée de 0,5 vers le bas."""
+    return [
+        {"confidence": 0.9, "inliers": 50, "zones": [[{**p, "y": p["y"] + 0.5} for p in poly] for poly in polygons]}
+    ]
+
+
+def test_zones_drawn_on_the_recognised_example_page_are_carried_onto_the_page() -> None:
+    page = {"id": "p1", "screenshot_key": "screens/p1.png"}
+    calls = []
+
+    def locate(example_key, page_key, polygons):
+        calls.append((example_key, page_key, polygons))
+        return _moved_down(example_key, page_key, polygons)
+
+    carried = zone_location.carried_zones(page, [ON_PAGE_2], MATCH, locate)
+
+    assert carried == [{"x0": 0.0, "y0": 0.5, "x1": 1.0, "y1": 0.7}]
+    assert calls[0][:2] == ("examples/cni.pdf.pages/2.png", "screens/p1.png")
+
+
+def test_zones_of_another_example_page_are_not_carried() -> None:
+    page = {"id": "p1", "screenshot_key": "screens/p1.png"}
+    on_page_1 = {**ON_PAGE_2, "page_number": 1}
+
+    assert zone_location.carried_zones(page, [on_page_1], MATCH, _moved_down) is None
+    assert zone_location.carried_zones(page, [ON_PAGE_2], None, _moved_down) is None
+    assert zone_location.carried_zones({"id": "p1"}, [ON_PAGE_2], MATCH, _moved_down) is None
+
+
+def test_a_page_where_the_example_is_not_found_keeps_the_zones_as_drawn() -> None:
+    page = {"id": "p1", "screenshot_key": "screens/p1.png"}
+
+    def broken(*args):
+        raise TimeoutError("template_matching ne répond pas")
+
+    assert zone_location.carried_zones(page, [ON_PAGE_2], MATCH, lambda *args: []) is None
+    assert zone_location.carried_zones(page, [ON_PAGE_2], MATCH, broken) is None
+
+
+def test_the_carried_zone_decides_what_the_model_reads(monkeypatch) -> None:
+    content = "Nom : Dupont\nAdresse : 12 rue"
+    boxes = [_line("Nom : Dupont", 0, 0.05), _line("Adresse : 12 rue", 13, 0.6)]
+    monkeypatch.setattr(scope.api_client, "get_text_boxes", lambda client, page_id: boxes)
+    dossier = {"documents": [{"pages": [{"id": "p1", "page_number": 1, "content": content, "screenshot_key": "s"}]}]}
+    key = ((), scope._canonical_zones([ON_PAGE_2]))
+
+    as_drawn, _, _ = scope.scoped_dossier(None, dossier, key, {})
+    carried, _, _ = scope.scoped_dossier(None, dossier, key, {}, {"p1": MATCH}, _moved_down)
+
+    assert "Dupont" in as_drawn["documents"][0]["pages"][0]["content"]
+    assert "Adresse" not in as_drawn["documents"][0]["pages"][0]["content"]
+    assert "Adresse : 12 rue" in carried["documents"][0]["pages"][0]["content"]
+    assert "Dupont" not in carried["documents"][0]["pages"][0]["content"]
+
+
+def test_a_zone_drawn_on_an_example_waits_for_the_classification() -> None:
+    assert scope.needs_classification([{"zones": [ON_PAGE_2]}])
+    assert not scope.needs_classification([{"zones": [ZONE_TOP]}])
+
+
+def test_the_example_page_of_a_zone_is_part_of_its_scope() -> None:
+    assert scope.scope_of({"zones": [ON_PAGE_2]}) != scope.scope_of({"zones": [{**ON_PAGE_2, "page_number": 1}]})
+    legacy = {**ON_PAGE_2}
+    legacy.pop("page_number")
+    assert scope.scope_of({"zones": [legacy]}) == scope.scope_of({"zones": [{**ON_PAGE_2, "page_number": 1}]})

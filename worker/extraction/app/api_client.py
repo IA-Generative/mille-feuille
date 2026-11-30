@@ -60,9 +60,16 @@ def get_analyse_definitions(client: httpx.Client, analyse_id: str) -> dict:
 def get_page_labels(client: httpx.Client, dossier_id: str) -> dict[str, list[str]]:
     """Labels dans lesquels chaque page du dossier est classée (valeur retenue : la correction d'un instructeur
     prime). Une page non classée n'y figure pas. Nécessite GET /internal/dossiers/{id}/page-labels."""
+    return get_page_classification(client, dossier_id)[0]
+
+
+def get_page_classification(client: httpx.Client, dossier_id: str) -> tuple[dict[str, list[str]], dict[str, dict]]:
+    """(labels de chaque page, page d'exemple reconnue visuellement dans chaque page : `{example_id, page_number,
+    key}`). Nécessite GET /internal/dossiers/{id}/page-labels."""
     response = client.get(f"/dossiers/{dossier_id}/page-labels")
     response.raise_for_status()
-    return response.json()["pages"]
+    body = response.json()
+    return body["pages"], body.get("matches") or {}
 
 
 def add_prediction(

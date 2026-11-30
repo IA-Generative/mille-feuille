@@ -487,7 +487,10 @@ def _extract_scoped(
 ) -> tuple[int, int, int, list[str]]:
     """Extrait chaque groupe de définitions de même portée (label, zones) dans le dossier tel que ce groupe le voit.
     Renvoie (entités du LLM, entités de GLiNER, pages lues, remarques pour le journal)."""
-    page_labels = api_client.get_page_labels(client, dossier_id) if scope.has_label_scope(entity_defs) else {}
+    page_labels: dict[str, list[str]] = {}
+    matches: dict[str, dict] = {}
+    if scope.has_label_scope(entity_defs) or scope.has_zone_scope(entity_defs):
+        page_labels, matches = api_client.get_page_classification(client, dossier_id)
     llm_total = gliner_total = pages_read = 0
     notes: list[str] = []
     for key, defs in scope.partition(entity_defs):
@@ -495,7 +498,7 @@ def _extract_scoped(
         if key == scope.UNSCOPED:
             view = dossier
         else:
-            view, kept, unreadable = scope.scoped_dossier(client, dossier, key, page_labels)
+            view, kept, unreadable = scope.scoped_dossier(client, dossier, key, page_labels, matches)
             if unreadable:
                 notes.append(f"{names} : {unreadable} page(s) sans texte positionné, zone non appliquée")
             if kept == 0:
@@ -522,7 +525,7 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
         if _text_extraction_pending(dossier):
             raise self.retry(countdown=_PAGES_RETRY_DELAY_SECONDS, max_retries=_PAGES_MAX_RETRIES)
         analyse_id = dossier["analyse_id"]
-        if _classification_pending(dossier) and scope.has_label_scope(
+        if _classification_pending(dossier) and scope.needs_classification(
             api_client.get_analyse_definitions(client, analyse_id)["extraction"]["entities"]
         ):
             raise self.retry(countdown=_PAGES_RETRY_DELAY_SECONDS, max_retries=_CLASSIFICATION_MAX_RETRIES)
