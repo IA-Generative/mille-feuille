@@ -101,7 +101,7 @@ from app.services.analyse_access import can_see_analyse
 from app.services.custom_fields import normalize_value, validate_value
 from app.services.ephemeral_results import to_extracted_pages
 from app.services.permissions import Permission
-from app.services.prediction_validation import AnalysisFrozenError
+from app.services.prediction_validation import AnalysisFrozenError, StaleResultError
 
 router = APIRouter(
     prefix="/dossiers", tags=["Dossiers"], dependencies=[Depends(get_current_user), Depends(require_dossier_visible)]
@@ -1160,7 +1160,13 @@ async def validate_prediction(
             status=body.status,
             corrected_value=body.corrected_value,
             bounding_box=body.bounding_box.model_dump() if body.bounding_box else None,
+            base_version_id=body.base_version_id,
         )
+    except StaleResultError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ce résultat a changé depuis que vous l'avez ouvert : rechargez-le avant de décider.",
+        ) from error
     except AnalysisFrozenError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cette analyse est figée") from error
     except ElementLockedError as error:

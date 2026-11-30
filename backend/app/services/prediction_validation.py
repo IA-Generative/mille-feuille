@@ -6,6 +6,7 @@ de l'élément d'analyse qui porte la prédiction, avec la zone corrigée évent
 Le contrat de la route ``.../predictions/{id}/validations`` ne change pas.
 """
 
+import uuid
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -35,6 +36,10 @@ _REASON = {
     PredictionValidationStatus.CORRECTED: "Corrigée par l'instructeur",
     PredictionValidationStatus.REJECTED: "Rejetée par l'instructeur",
 }
+
+
+class StaleResultError(Exception):
+    """Le résultat a changé depuis que la personne l'a lu."""
 
 
 class AnalysisFrozenError(Exception):
@@ -85,6 +90,7 @@ async def record_validation(
     status: PredictionValidationStatus,
     corrected_value: str | None,
     bounding_box: dict[str, Any] | None,
+    base_version_id: uuid.UUID | None = None,
 ) -> AnalysisElementVersion:
     """Ajoute la version d'instructeur correspondant à la décision.
 
@@ -98,6 +104,8 @@ async def record_validation(
     element = await ensure_element(repository, prediction, page)
     # Un autre instructeur est en train de modifier cet élément (#118) : ElementLockedError.
     ensure_not_locked_by_other(element, user_id)
+    if base_version_id is not None and base_version_id != element.retained_version_id:
+        raise StaleResultError()
     analysis = await repository.db.get(DossierAnalysis, element.analysis_id)
     if analysis is not None and analysis.status == DossierAnalysisStatus.FIGEE:
         raise AnalysisFrozenError()

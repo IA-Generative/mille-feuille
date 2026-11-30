@@ -1145,6 +1145,12 @@ def test_validating_a_reused_result_changes_the_current_analysis(client: TestCli
     )
 
     assert validation.status_code == 200 and validation.json()["corrected_value"] == "Dupond"
+    # Décider sur une version dépassée est refusé : rien n'est écrasé.
+    stale = client.put(
+        f"{base}/documents/{document_id}/pages/{page['id']}/predictions/{prediction['id']}/validations",
+        json={"status": "rejeté", "base_version_id": str(uuid.uuid4())},
+    )
+    assert stale.status_code == 409
     assert values(latest) == ["Dupond"]
     assert values(first) == ["Dupont"]  # l'analyse précédente n'est pas réécrite
     assert [v["corrected_value"] for v in shown_prediction()["validations"]] == ["Dupond"]
