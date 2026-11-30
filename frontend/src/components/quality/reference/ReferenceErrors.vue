@@ -1,29 +1,22 @@
 <script setup lang="ts">
-// Les erreurs une par une. L'ouverture de la page dans la liseuse viendra avec les vraies données.
-import { computed, ref, watch } from "vue";
-
+// Les erreurs une par une, telles que le serveur les pagine et les filtre.
 import PaginationBar from "@/components/PaginationBar.vue";
-import { useListView } from "@/composables/useListView";
-import type { ReferenceError } from "@/types/referenceSet";
+import type { ErrorCounts, ReferenceError } from "@/types/referenceSet";
 
-const props = defineProps<{ errors: (ReferenceError & { status?: "new" | "solved" | "still" })[] }>();
+defineProps<{ errors: ReferenceError[]; total: number; hidden: number; counts: ErrorCounts | null }>();
+const type = defineModel<"" | ReferenceError["type"]>("type", { required: true });
+const pageIndex = defineModel<number>("pageIndex", { required: true });
+const pageSize = defineModel<number>("pageSize", { required: true });
 
 const STATUSES = { new: "Nouvelle", solved: "Résolue", still: "Toujours là" } as const;
-const compared = computed(() => props.errors.some((e) => e.status));
-const count = (status: keyof typeof STATUSES) => props.errors.filter((e) => e.status === status).length;
-
 const TYPES = { missed: "Manqué", wrong: "Faux", extra: "En trop" } as const;
-const type = ref<"" | ReferenceError["type"]>("");
-const shown = computed(() => props.errors.filter((e) => !type.value || e.type === type.value));
-const { pageIndex, pageSize, paged } = useListView(shown, (e) => e.name);
-watch([type, () => props.errors], () => (pageIndex.value = 0));
 </script>
 
 <template>
   <details class="re rf-card">
     <summary>
-      <template v-if="compared">Erreurs : {{ count("new") }} nouvelle(s), {{ count("solved") }} résolue(s), {{ count("still") }} toujours là</template>
-      <template v-else>Erreurs ({{ errors.length }})</template>
+      <template v-if="counts">Erreurs : {{ counts.new }} nouvelle(s), {{ counts.solved }} résolue(s), {{ counts.still }} toujours là</template>
+      <template v-else>Erreurs{{ type ? "" : ` (${total})` }}</template>
     </summary>
     <div class="re__filter">
       <label class="fr-sr-only" for="reference-error-type">Type d'erreur</label>
@@ -32,9 +25,10 @@ watch([type, () => props.errors], () => (pageIndex.value = 0));
         <option v-for="(label, key) in TYPES" :key="key" :value="key">{{ label }}</option>
       </select>
     </div>
-    <p v-if="!shown.length" class="re__hint">Aucune erreur de ce type.</p>
+    <p v-if="hidden" class="re__hint">{{ hidden }} erreur(s) dans des dossiers auxquels vous n'avez pas accès.</p>
+    <p v-if="!errors.length" class="re__hint">Aucune erreur à montrer.</p>
     <ul v-else class="re__list">
-      <li v-for="error in paged" :key="error.id" class="re__item">
+      <li v-for="error in errors" :key="`${error.id}-${error.status}`" class="re__item">
         <span>
           <span v-if="error.status" class="re__status" :class="`re__status--${error.status}`">{{ STATUSES[error.status] }}</span>
           <strong>{{ TYPES[error.type] }}</strong> · {{ error.name }}
@@ -44,7 +38,7 @@ watch([type, () => props.errors], () => (pageIndex.value = 0));
         <span class="re__hint">{{ error.documentName }}, page {{ error.page }}</span>
       </li>
     </ul>
-    <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="shown.length" label="Erreurs par page" />
+    <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="total" label="Erreurs par page" />
   </details>
 </template>
 

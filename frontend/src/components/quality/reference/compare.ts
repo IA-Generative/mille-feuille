@@ -1,6 +1,6 @@
 // Ce qui diffère entre deux versions de l'analyse mesurées sur les mêmes pages. On rapproche par identifiant.
 import { scores, total } from "@/components/quality/reference/scores";
-import type { DefinitionScore, ReferenceError } from "@/types/referenceSet";
+import type { DefinitionScore } from "@/types/referenceSet";
 
 export type Change = "added" | "removed" | "modified" | "same";
 
@@ -50,14 +50,4 @@ export const differs = (row: ComparedRow) =>
 export function commonTotals(rows: ComparedRow[]) {
   const common = rows.filter((r) => r.before?.covered && r.after?.covered);
   return { count: common.length, before: total(common.map((r) => r.before!)), after: total(common.map((r) => r.after!)) };
-}
-
-export function compareErrors(before: ReferenceError[], after: ReferenceError[]) {
-  const old = new Set(before.map((e) => e.id));
-  const now = new Set(after.map((e) => e.id));
-  return [
-    ...after.filter((e) => !old.has(e.id)).map((e) => ({ ...e, status: "new" as const })),
-    ...before.filter((e) => !now.has(e.id)).map((e) => ({ ...e, status: "solved" as const })),
-    ...after.filter((e) => old.has(e.id)).map((e) => ({ ...e, status: "still" as const })),
-  ];
 }

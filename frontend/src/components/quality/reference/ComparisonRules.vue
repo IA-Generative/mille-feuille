@@ -15,6 +15,8 @@
       <li>Les passages et les zones ne sont pas comparés : seulement la valeur et sa page.</li>
       <li>Entre deux versions, classes et entités sont rapprochées même renommées ; l'ensemble ne porte que sur celles mesurées des deux côtés.</li>
       <li>Une entité ajoutée après la relecture d'une page n'y est pas mesurée.</li>
+      <li>Une page qu'un modèle n'a pas pu traiter ne compte pas.</li>
+      <li>Les résultats déjà présents sur les dossiers ne sont pas mesurés : seule la relance l'est.</li>
     </ul>
   </details>
 </template>

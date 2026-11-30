@@ -1,8 +1,8 @@
 // Les chiffres dits en phrases. Calculées, pas rédigées par un modèle : elles ne disent que ce que les comptes montrent,
 // et n'attribuent jamais un écart à une cause.
-import { commonTotals, compareErrors, compareRows, type ComparedRow } from "@/components/quality/reference/compare";
+import { commonTotals, compareRows, type ComparedRow } from "@/components/quality/reference/compare";
 import { percent, scores, total } from "@/components/quality/reference/scores";
-import type { Measure } from "@/types/referenceSet";
+import type { ErrorCounts, Measure } from "@/types/referenceSet";
 
 export interface Explanation {
   /** La phrase à retenir. */
@@ -63,15 +63,13 @@ function moved(row: ComparedRow): string {
   return `${row.name} : ${percent(scores(a).f1)} → ${percent(scores(b).f1)} (${parts.join(", ")}).${note}${few}`;
 }
 
-export function explainComparison(before: Measure, after: Measure): Explanation {
+export function explainComparison(before: Measure, after: Measure, errors: ErrorCounts | null): Explanation {
   const rows = compareRows(before.scores, after.scores);
   const common = commonTotals(rows);
   const [old, now] = [before.analyseVersion, after.analyseVersion];
   const better = rows.filter((r) => (r.delta ?? 0) > 0);
   const worse = rows.filter((r) => (r.delta ?? 0) < 0);
-  const errors = compareErrors(before.errors, after.errors);
-  const fresh = errors.filter((e) => e.status === "new").length;
-  const solved = errors.filter((e) => e.status === "solved").length;
+  const [fresh, solved] = [errors?.new ?? 0, errors?.solved ?? 0];
 
   let headline = "Rien ne se compare : les deux versions n'ont aucune classe ni entité mesurée en commun.";
   if (common.count) {
@@ -101,9 +99,11 @@ export function explainComparison(before: Measure, after: Measure): Explanation 
       ...group("Ce qui recule", worse.map(moved)),
       ...group(
         "Les erreurs",
-        fresh || solved
-          ? [`${solved} résolue${s(solved)}, ${fresh} nouvelle${s(fresh)} : le détail est plus bas.`]
-          : ["Les mêmes dans les deux versions."],
+        !errors
+          ? []
+          : fresh || solved
+            ? [`${solved} résolue${s(solved)}, ${fresh} nouvelle${s(fresh)} : le détail est plus bas.`]
+            : ["Les mêmes dans les deux versions."],
       ),
       ...group("Hors de la comparaison", apart),
     ],

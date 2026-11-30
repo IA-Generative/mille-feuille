@@ -30,13 +30,13 @@ export interface DefinitionScore extends Counts {
   kind: "classification" | "entity";
   name: string;
   /** Change quand sa définition ou son type est modifié. */
-  revision: number;
-  /** Faux : aucune page vérifiée ne la couvre (ajoutée après la relecture), il n'y a rien à mesurer. */
+  revision: string;
+  /** Faux : aucune page mesurée ne la couvre, il n'y a rien à mesurer. */
   covered: boolean;
 }
 
 export interface ReferenceError {
-  /** La même erreur sur la même page garde le même identifiant d'une version à l'autre. */
+  /** La même erreur sur la même page garde le même identifiant d'une mesure à l'autre. */
   id: string;
   type: "missed" | "extra" | "wrong";
   name: string;
@@ -44,11 +44,29 @@ export interface ReferenceError {
   found: string | null;
   documentName: string;
   page: number;
+  status?: "new" | "solved" | "still";
 }
 
-/** La mesure d'une version de l'analyse sur une version du jeu. */
+export interface ErrorCounts {
+  new: number;
+  solved: number;
+  still: number;
+}
+
+/** La relance des modèles, dans une version de l'analyse, sur une version du jeu. */
 export interface Measure {
+  id: string;
   analyseVersion: string;
+  status: "en_cours" | "terminée" | "incomplète" | "arrêtée" | "échec";
+  models: string[];
+  createdAt: string;
+  author: string;
+  /** Pages à traiter et traitées, toutes étapes confondues. */
+  total: number;
+  done: number;
+  failedPages: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** Vide tant que la mesure n'est pas allée au bout. */
   scores: DefinitionScore[];
-  errors: ReferenceError[];
 }
