@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import AnalyseReferenceTab from "@/pages/analyse/AnalyseReferenceTab.vue";
 
+import type { DefinitionScore } from "@/types/referenceSet";
+
+import { commonTotals, compareRows } from "./compare";
 import { scores, total } from "./scores";
 
 const open = () =>
@@ -25,29 +28,43 @@ describe("jeu de référence", () => {
     const view = open();
     expect(view.text()).toContain("ces chiffres sont inventés");
     await view.findAll("button").find((b) => b.text() === "Figer une nouvelle version")!.trigger("click");
-    expect(view.find("#reference-version").findAll("option")).toHaveLength(5);
-    expect(view.text()).toContain("Version 5 figée");
+    expect(view.find("#reference-version").findAll("option")).toHaveLength(3);
+    expect(view.text()).toContain("Version 3 figée");
   });
 
-  it("montre l'écart quand on compare, et filtre les erreurs", async () => {
+  it("rapproche par identifiant et ne totalise que ce qui est mesuré des deux côtés", () => {
+    const row = (id: string, name: string, right: number, extra: Partial<DefinitionScore> = {}): DefinitionScore => ({
+      id, name, right, extra: 0, missed: 10 - right, kind: "entity", revision: 1, covered: true, ...extra,
+    });
+    const rows = compareRows(
+      [row("a", "loyer", 5), row("b", "ancienne", 10), row("c", "date", 5)],
+      [row("a", "loyer mensuel", 10, { revision: 2 }), row("c", "date", 5), row("d", "dépôt", 1)],
+    );
+    const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+    expect([byId.a.change, byId.a.formerName, byId.b.change, byId.c.change, byId.d.change]).toEqual(["modified", "loyer", "removed", "same", "added"]);
+    expect([byId.a.delta, byId.b.delta, byId.c.delta]).toEqual([33, null, 0]);
+    expect(commonTotals(rows)).toMatchObject({ count: 2, before: { right: 10, missed: 10 }, after: { right: 15, missed: 5 } });
+    expect(rows[0].id).toBe("a");
+  });
+
+  it("met les différences en évidence quand on compare", async () => {
     const view = open();
-    expect(view.text()).not.toContain("Écart de F1");
+    expect(view.text()).not.toContain("Seulement les différences");
     await view.find("#reference-compare").setValue("v3");
-    expect(view.text()).toContain("Écart de F1");
-    await view.find("#reference-error-type").setValue("missed");
-    expect(view.findAll(".re__item")).toHaveLength(1);
+    const text = view.text();
+    expect(text).toContain("Retirée : ancienne référence");
+    expect(text).toContain("Ajoutée : dépôt de garantie");
+    expect(text).toContain("Renommée : loyer → loyer mensuel");
+    expect(text).toContain("sur les 4 classes et entités");
+    expect(text).toContain("1 nouvelle(s), 1 résolue(s), 2 toujours là");
+    const before = view.findAll("tbody tr").length;
+    await view.find(".rc__only input").setValue(true);
+    expect(view.findAll("tbody tr").length).toBeLessThan(before);
   });
 
-  it("trace l'évolution, la lit au clavier et la donne en tableau", async () => {
+  it("filtre les erreurs par type", async () => {
     const view = open();
-    expect(view.findAll("path.chart__line")).toHaveLength(3);
-    expect(view.findAll("circle.chart__dot")).toHaveLength(12);
-    await view.find("svg").trigger("keydown", { key: "ArrowRight" });
-    expect(view.find(".chart__tip").text()).toContain("v1");
-    expect(view.findAll(".ev__table tbody tr")).toHaveLength(4);
-    expect(view.find(".ev").text()).toContain("la version n° 4 du jeu");
-    // Une entité absente d'une version n'y a pas de point, au lieu d'un zéro.
-    await view.find("#reference-evolution-of").setValue("loyer");
-    expect(view.findAll("circle.chart__dot")).toHaveLength(12);
+    await view.find("#reference-error-type").setValue("missed");
+    expect(view.findAll(".re__item")).toHaveLength(2);
   });
 });

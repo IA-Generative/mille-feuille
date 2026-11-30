@@ -18,13 +18,18 @@ export interface Counts {
 }
 
 export interface DefinitionScore extends Counts {
+  /** Identifiant de la classe ou de l'entité : stable quand on la renomme. */
+  id: string;
   kind: "classification" | "entity";
   name: string;
-  /** N'existe plus dans la définition de l'analyse : signalé, pas effacé. */
-  removed?: boolean;
+  /** Change quand sa définition ou son type est modifié. */
+  revision: number;
+  /** Faux : aucune page vérifiée ne la couvre (ajoutée après la relecture), il n'y a rien à mesurer. */
+  covered: boolean;
 }
 
 export interface ReferenceError {
+  /** La même erreur sur la même page garde le même identifiant d'une version à l'autre. */
   id: string;
   type: "missed" | "extra" | "wrong";
   name: string;
@@ -35,12 +40,8 @@ export interface ReferenceError {
 }
 
 /** La mesure d'une version de l'analyse sur une version du jeu. */
-export interface AnalyseVersionScores {
-  analyseVersion: string;
-  scores: DefinitionScore[];
-}
-
 export interface Measure {
+  analyseVersion: string;
   scores: DefinitionScore[];
   errors: ReferenceError[];
 }
