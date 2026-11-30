@@ -1,15 +1,19 @@
 <script setup lang="ts">
 /** Jeu de référence (#743) : ce que le modèle trouve et manque sur des pages relues en entier. Sur données fictives. */
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
+import { compareErrors } from "@/components/quality/reference/compare";
 import ComparisonRules from "@/components/quality/reference/ComparisonRules.vue";
+import ReferenceComparison from "@/components/quality/reference/ReferenceComparison.vue";
 import ReferenceErrors from "@/components/quality/reference/ReferenceErrors.vue";
-import ReferenceEvolution from "@/components/quality/reference/ReferenceEvolution.vue";
 import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue";
 import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
 import { useReferenceSet } from "@/composables/useReferenceSet";
 
-const { versions, available, selected, compared, current, earlier, measure, comparison, evolution, freeze } = useReferenceSet();
+const { versions, available, selected, compared, earlier, measure, comparison, freeze } = useReferenceSet();
+const errors = computed(() =>
+  comparison.value ? compareErrors(comparison.value.errors, measure.value.errors) : measure.value.errors,
+);
 const announce = ref("");
 
 function onFreeze() {
@@ -28,7 +32,7 @@ function onFreeze() {
 
     <div class="reference__compare">
       <label class="fr-label" for="reference-compare">
-        Chiffres de la version {{ current.analyseVersion }} de l'analyse. Comparer avec
+        Chiffres de la version {{ measure.analyseVersion }} de l'analyse. Comparer avec
       </label>
       <select id="reference-compare" v-model="compared" class="fr-select">
         <option value="">Rien</option>
@@ -36,9 +40,9 @@ function onFreeze() {
       </select>
     </div>
 
-    <ReferenceScores :rows="measure.scores" :previous="comparison?.scores" />
-    <ReferenceEvolution :points="evolution" :set-number="selected" />
-    <ReferenceErrors :errors="measure.errors" />
+    <ReferenceComparison v-if="comparison" :before="comparison" :after="measure" />
+    <ReferenceScores v-else :rows="measure.scores" />
+    <ReferenceErrors :errors="errors" />
     <ComparisonRules />
   </section>
 </template>

@@ -13,6 +13,8 @@
       <li>Une valeur fausse compte deux fois : « en trop » (ce qui est trouvé) et « manquée » (ce qui était attendu).</li>
       <li>Une valeur juste trouvée sur une autre page est comptée « en trop » ici et « manquée » là.</li>
       <li>Les passages et les zones ne sont pas comparés : seulement la valeur et sa page.</li>
+      <li>Entre deux versions, classes et entités sont rapprochées même renommées ; l'ensemble ne porte que sur celles mesurées des deux côtés.</li>
+      <li>Une entité ajoutée après la relecture d'une page n'y est pas mesurée.</li>
     </ul>
   </details>
 </template>

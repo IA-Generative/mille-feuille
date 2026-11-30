@@ -1,29 +1,24 @@
 <script setup lang="ts">
-// Les trois taux d'ensemble, puis le détail par classe et par entité avec le nombre de cas derrière chaque chiffre.
+// Une version seule : les trois taux d'ensemble, puis le détail avec le nombre de cas derrière chaque chiffre.
 import { computed } from "vue";
 
 import QualityStat from "@/components/quality/QualityStat.vue";
 import { percent, scores, total } from "@/components/quality/reference/scores";
 import type { DefinitionScore } from "@/types/referenceSet";
 
-const props = defineProps<{ rows: DefinitionScore[]; previous?: DefinitionScore[] | null }>();
+const props = defineProps<{ rows: DefinitionScore[] }>();
 
-const overall = computed(() => scores(total(props.rows)));
+const covered = computed(() => props.rows.filter((r) => r.covered));
+const overall = computed(() => scores(total(covered.value)));
 const expected = computed(() => {
-  const sum = total(props.rows);
+  const sum = total(covered.value);
   return sum.right + sum.missed;
 });
-// Les moins bons d'abord.
-const sorted = computed(() => [...props.rows].sort((a, b) => (scores(a).f1 ?? 1) - (scores(b).f1 ?? 1)));
-
-function trend(row: DefinitionScore) {
-  const old = props.previous?.find((p) => p.kind === row.kind && p.name === row.name);
-  const now = scores(row).f1;
-  const then = old ? scores(old).f1 : null;
-  if (now === null || then === null) return "—";
-  const diff = Math.round((now - then) * 100);
-  return diff === 0 ? "=" : diff > 0 ? `+${diff} pts` : `${diff} pts`;
-}
+// Les moins bons d'abord, les non couverts à la fin.
+const sorted = computed(() =>
+  [...props.rows].sort((a, b) => Number(b.covered) - Number(a.covered) || (scores(a).f1 ?? 1) - (scores(b).f1 ?? 1)),
+);
+const kind = (row: DefinitionScore) => (row.kind === "classification" ? "classe" : "entité");
 </script>
 
 <template>
@@ -43,27 +38,26 @@ function trend(row: DefinitionScore) {
             <th scope="col">Précision</th>
             <th scope="col">Rappel</th>
             <th scope="col">F1</th>
-            <th v-if="previous" scope="col">Écart de F1</th>
             <th scope="col">Justes</th>
             <th scope="col">En trop</th>
             <th scope="col">Manqués</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in sorted" :key="row.kind + row.name">
+          <tr v-for="row in sorted" :key="row.id">
             <th scope="row">
               {{ row.name }}
-              <span class="rs__kind">
-                {{ row.kind === "classification" ? "classe" : "entité" }}{{ row.removed ? " · retirée de l'analyse" : "" }}
-              </span>
+              <span class="rs__kind">{{ kind(row) }}</span>
             </th>
-            <td>{{ percent(scores(row).precision) }}</td>
-            <td>{{ percent(scores(row).recall) }}</td>
-            <td>{{ percent(scores(row).f1) }}</td>
-            <td v-if="previous">{{ trend(row) }}</td>
-            <td>{{ row.right }}</td>
-            <td>{{ row.extra }}</td>
-            <td>{{ row.missed }}</td>
+            <template v-if="row.covered">
+              <td>{{ percent(scores(row).precision) }}</td>
+              <td>{{ percent(scores(row).recall) }}</td>
+              <td>{{ percent(scores(row).f1) }}</td>
+              <td>{{ row.right }}</td>
+              <td>{{ row.extra }}</td>
+              <td>{{ row.missed }}</td>
+            </template>
+            <td v-else colspan="6" class="rs__kind">Non couverte : aucune page vérifiée depuis son ajout.</td>
           </tr>
         </tbody>
       </table>
