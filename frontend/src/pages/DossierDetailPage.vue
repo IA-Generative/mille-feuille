@@ -18,6 +18,8 @@ import type { SuggestedQuestion } from "@/types/dossierPresentation";
 import ChatWindow, { type ChatWindowSource } from "@/components/ChatWindow.vue";
 import SourceViewerModal from "@/components/SourceViewerModal.vue";
 import DueDatePicker from "@/components/dossiers/DueDatePicker.vue";
+import DossierLogsModal from "@/components/dossiers/DossierLogsModal.vue";
+import { useAuth } from "@/composables/useAuth";
 import AddDocumentsModal from "@/components/dossiers/AddDocumentsModal.vue";
 import DossierDocuments from "@/components/dossiers/DossierDocuments.vue";
 import DossierSearchIndexCard from "@/components/dossiers/DossierSearchIndexCard.vue";
@@ -125,6 +127,9 @@ const { isRunning: isChatRunning, start: startChatStream, stop: stopChatStream }
 
 const isDetailsModalOpened = ref(false);
 const isAccessOpened = ref(false);
+// Journal des tâches, pour le débogage : administrateurs seulement (le serveur le vérifie).
+const { isAdmin } = useAuth();
+const isLogsOpened = ref(false);
 
 // Ajout de fichiers après coup, avec leur source. Jamais refusé : on prévient simplement qu'il faut relancer.
 const isAddDocumentsOpened = ref(false);
@@ -538,6 +543,16 @@ async function onDeleteConversation() {
           <VIcon name="ri-attachment-2" />
         </button>
         <button
+          v-if="isAdmin"
+          type="button"
+          class="dossier-detail__icon-button"
+          aria-label="Journal des tâches"
+          title="Journal des tâches (administrateurs)"
+          @click="isLogsOpened = true"
+        >
+          <VIcon name="ri-terminal-box-line" />
+        </button>
+        <button
           type="button"
           class="dossier-detail__icon-button"
           aria-label="Accès au dossier"
@@ -821,6 +836,8 @@ async function onDeleteConversation() {
       :initial-files="attachedFiles"
       @added="onDocumentsAdded"
     />
+
+    <DossierLogsModal v-if="isLogsOpened" :dossier-id="dossierId" @close="isLogsOpened = false" />
 
     <AccessModal v-if="isAccessOpened" :dossier-id="dossier.id" :dossier-name="dossier.name" @close="isAccessOpened = false" />
 
