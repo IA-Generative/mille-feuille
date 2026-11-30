@@ -21,7 +21,7 @@ import logging
 import time
 from functools import partial
 
-from app import api_client, asked, gliner, llm, scope, usage
+from app import api_client, asked, gliner, llm, scope, usage, zone_location
 from app.celery_app import celery_app
 from app.config import settings
 from app.extraction_planner import group_definitions, new_entities, normalize_value, plan_lots, text_budget
@@ -507,18 +507,22 @@ def _extract_scoped(
         page_labels, matches = api_client.get_page_classification(client, dossier_id)
     llm_total = gliner_total = pages_read = 0
     notes: list[str] = []
+    asked_rows: list[dict] = []
+    locate = zone_location.memoized(zone_location.locate_zones)
     for key, defs in scope.partition(entity_defs):
         names = ", ".join(d["name"] for d in defs)
         # Une définition sans portée lit tout le dossier. Les autres le lisent en deux fois : là où la valeur est
         # attendue, puis tout le reste, pour dire où elle a été trouvée.
         passes: list[tuple[bool | None, dict]] = [(None, dossier)]
         if key != scope.UNSCOPED:
-            view, kept, unreadable = scope.scoped_dossier(client, dossier, key, page_labels, matches)
+            view, kept, unreadable = scope.scoped_dossier(client, dossier, key, page_labels, matches, locate)
             if unreadable:
                 notes.append(f"{names} : {unreadable} page(s) sans texte positionné, zone non appliquée")
             if kept == 0:
                 notes.append(f"{names} : aucune page là où c'était demandé, cherché dans le reste du dossier")
-            other, _ = scope.elsewhere_dossier(client, dossier, key, page_labels, matches)
+            other, _ = scope.elsewhere_dossier(client, dossier, key, page_labels, matches, locate)
+            for row in scope.asked_zones(dossier, key, page_labels, matches, locate):
+                asked_rows += [{**row, "definition_id": d["id"], "definition_name": d["name"]} for d in defs]
             passes = [(True, view), (False, other)]
         group_pages: set[str] = set()
         elsewhere = 0
@@ -556,6 +560,7 @@ def _extract_scoped(
         pages_read = max(pages_read, len(group_pages))
         if elsewhere:
             notes.append(f"{names} : {elsewhere} valeur(s) trouvée(s) hors de l'endroit demandé")
+    api_client.replace_asked_zones(client, dossier_id, asked_rows)
     return llm_total, gliner_total, pages_read, notes
 
 

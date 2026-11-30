@@ -9,6 +9,7 @@ englobe chaque zone reportée remplace alors la zone d'origine.
 Sans reconnaissance visuelle, sans zone tracée sur la page reconnue, ou quand le report échoue, les zones d'origine
 s'appliquent telles quelles (en fractions de la page), comme avant."""
 
+import json
 import logging
 from collections.abc import Callable
 
@@ -29,6 +30,19 @@ def locate_zones(example_page_key: str, page_key: str, polygons: list[list[dict]
     )
     # Un autre worker, sur une autre file : pas d'interblocage à craindre.
     return result.get(timeout=settings.ZONE_LOCATE_TIMEOUT_SECONDS, disable_sync_subtasks=False)
+
+
+def memoized(locate: Locate) -> Locate:
+    """La même question n'est posée qu'une fois : les deux passes d'une portée recalent les mêmes zones."""
+    answers: dict[str, list[dict]] = {}
+
+    def ask(example_page_key: str, page_key: str, polygons: list[list[dict]]) -> list[dict]:
+        key = json.dumps([example_page_key, page_key, polygons], sort_keys=True)
+        if key not in answers:
+            answers[key] = locate(example_page_key, page_key, polygons)
+        return answers[key]
+
+    return ask
 
 
 def _polygon(zone: dict) -> list[dict]:

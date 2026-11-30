@@ -151,6 +151,31 @@ def elsewhere_dossier(
     return {**dossier, "documents": documents}, kept
 
 
+def asked_zones(
+    dossier: dict,
+    scope: Scope,
+    page_labels: dict[str, list[str]],
+    matches: dict[str, dict] | None = None,
+    locate: Locate | None = None,
+) -> list[dict]:
+    """Où les zones d'une portée ont été demandées, page par page : `{page_id, carried, rects}`, avec les mêmes
+    rectangles que ceux appliqués à la lecture (recalés sur la page quand elle a été reconnue, sinon tels que
+    tracés)."""
+    label_ids, zones_json = scope
+    rects = json.loads(zones_json)
+    if not rects:
+        return []
+    found = []
+    for document in dossier["documents"]:
+        for page in document.get("pages", []):
+            if label_ids and not set(label_ids) & set(page_labels.get(page["id"], [])):
+                continue
+            carried = carried_zones(page, rects, (matches or {}).get(page["id"]), locate)
+            shown = [{k: zone[k] for k in ("x0", "y0", "x1", "y1")} for zone in carried or rects]
+            found.append({"page_id": page["id"], "carried": carried is not None, "rects": shown})
+    return found
+
+
 def scoped_dossier(
     client,
     dossier: dict,

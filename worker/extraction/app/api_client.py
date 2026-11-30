@@ -84,6 +84,15 @@ def get_page_classification(client: httpx.Client, dossier_id: str) -> tuple[dict
     return body["pages"], body.get("matches") or {}
 
 
+def replace_asked_zones(client: httpx.Client, dossier_id: str, zones: list[dict]) -> None:
+    """Enregistre où les zones ont été demandées, page par page : la liseuse les montre à leur place réelle. Un
+    complément : s'il ne passe pas, l'extraction continue."""
+    try:
+        client.put(f"/dossiers/{dossier_id}/asked-zones", json=zones).raise_for_status()
+    except Exception:
+        logger.warning("Zones demandées du dossier %s non enregistrées", dossier_id, exc_info=True)
+
+
 def add_prediction(
     client: httpx.Client,
     page_id: str,
