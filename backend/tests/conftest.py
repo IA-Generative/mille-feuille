@@ -36,6 +36,10 @@ def _no_real_celery_dispatch(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.routers.dossiers.dispatch_text_extraction", lambda document_id: None)
     # Supprimer un dossier déposerait la suppression de son index de recherche sur la file partagée.
     monkeypatch.setattr("app.repositories.dossier_repository.dispatch_drop_index", lambda dossier_id: None)
+    # Les exemples de label sont indexés par le worker de classification visuelle : rien ne part sur la file.
+    monkeypatch.setattr("app.routers.analyses.dispatch_index_labels", lambda labels: None)
+    monkeypatch.setattr("app.routers.analyses.dispatch_remove_examples", lambda example_ids: None)
+    monkeypatch.setattr("app.repositories.analyse_repository.dispatch_remove_examples", lambda example_ids: None)
 
 
 @pytest.fixture(autouse=True)

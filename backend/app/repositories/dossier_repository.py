@@ -943,6 +943,8 @@ class DossierRepository:
         source: PredictionSource = PredictionSource.TEXTUAL,
         label_definition_id: uuid.UUID | None = None,
         entity_definition_id: uuid.UUID | None = None,
+        example_id: uuid.UUID | None = None,
+        example_page_number: int | None = None,
         page_ids: list[uuid.UUID] | None = None,
         bounding_box_ids: list[uuid.UUID] | None = None,
         passages: list[PredictionPassage] | None = None,
@@ -961,6 +963,8 @@ class DossierRepository:
             source=source,
             label_definition_id=label_definition_id,
             entity_definition_id=entity_definition_id,
+            example_id=example_id,
+            example_page_number=example_page_number,
         )
         prediction.passages = passages or []
         self.db.add(prediction)

@@ -204,6 +204,9 @@ class DocumentPredictionIn(BaseModel):
     source: PredictionSource = PredictionSource.TEXTUAL
     label_definition_id: uuid.UUID | None = None
     entity_definition_id: uuid.UUID | None = None
+    # Classification visuelle : la page d'exemple du label à laquelle la page ressemble le plus.
+    example_id: uuid.UUID | None = None
+    example_page_number: int | None = Field(default=None, ge=1)
     # Pages/bbox additionnelles au-delà de la page de l'URL (POST
     # .../pages/{page_id}/predictions) : toujours incluse dans le résultat,
     # inutile de la répéter ici. Les bbox doivent déjà exister (voir POST
@@ -707,6 +710,9 @@ class InternalPageLabelsOut(BaseModel):
     page aux identifiants de ses labels ; une page non classée n'y figure pas."""
 
     pages: dict[uuid.UUID, list[uuid.UUID]]
+    # La page d'exemple que la classification visuelle a reconnue dans chaque page (`{example_id, page_number, key}`) :
+    # les zones tracées sur cette page d'exemple y sont reportées. Une page sans reconnaissance visuelle n'y figure pas.
+    matches: dict[uuid.UUID, dict] = {}
 
 
 class InternalLabelDefinitionOut(BaseModel):
@@ -715,6 +721,10 @@ class InternalLabelDefinitionOut(BaseModel):
     id: uuid.UUID
     name: str
     definition: str
+    # Les exemples du label, par les clés S3 de leurs pages (`{example_id, name, pages: [{page_number, key}]}`) : un
+    # label qui en a est aussi classé visuellement (worker template_matching) ; un label sans exemple ne l'est que par
+    # la classification textuelle.
+    examples: list[dict] = []
 
 
 class InternalEntityDefinitionOut(BaseModel):

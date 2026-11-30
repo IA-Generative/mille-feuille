@@ -20,6 +20,8 @@ dependencies = [
     "qdrant-client>=1.20.0",
     "py-rust-stemmers>=0.1.8",
     "cryptography>=45",
+    "pypdfium2>=5.15.2",
+    "pillow>=13.0.0",
 ]
 
 [dependency-groups]

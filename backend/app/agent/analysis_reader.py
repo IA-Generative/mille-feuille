@@ -11,7 +11,7 @@ from typing import Any
 from app.agent.analysis_tools import AnalysisProposer
 from app.db import async_session_factory
 from app.repositories.analyse_repository import AnalyseRepository
-from app.services.internal_analyse import build_internal_analyse
+from app.services.internal_analyse import AGENT_EXCLUDED, build_internal_analyse
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ class AnalysisReader:
                 analyse = await AnalyseRepository(db).get(uuid.UUID(self._analyse_id))
                 if analyse is not None:
                     self._name, self._description = analyse.name, analyse.description or ""
-                    self._definitions = build_internal_analyse(analyse).model_dump(mode="json")
+                    self._definitions = build_internal_analyse(analyse).model_dump(mode="json", exclude=AGENT_EXCLUDED)
         except Exception:
             logger.warning("Analyse %s illisible", self._analyse_id, exc_info=True)
 

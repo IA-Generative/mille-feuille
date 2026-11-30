@@ -31,6 +31,8 @@ class LabelExampleOut(BaseModel):
     content_type: str
     size: int
     kind: Literal["image", "pdf"]
+    # Nombre de pages (une capture chacune) ; None : PDF pas encore découpé.
+    page_count: int | None = None
     created_at: datetime
 
 
@@ -50,6 +52,8 @@ class EntityZone(BaseModel):
     label (facultatif : une zone vaut pour toutes les pages lues)."""
 
     example_id: uuid.UUID | None = None
+    # La page de l'exemple sur laquelle la zone a été tracée (un PDF d'exemple en a plusieurs) ; absente : la première.
+    page_number: int | None = Field(default=None, ge=1)
     x0: float = Field(ge=0, le=1)
     y0: float = Field(ge=0, le=1)
     x1: float = Field(ge=0, le=1)

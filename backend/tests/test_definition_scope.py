@@ -71,7 +71,7 @@ def test_an_entity_searches_in_one_or_several_labels_and_zones(client: TestClien
     ).json()["extraction"]["entities"]
 
     assert saved[0]["label_ids"] == [cni["id"], passeport["id"]]
-    assert saved[0]["zones"] == [{**zone, "example_id": None}]
+    assert saved[0]["zones"] == [{**zone, "example_id": None, "page_number": None}]
     assert saved[1]["label_ids"] == [cni["id"]]
     assert saved[2]["label_ids"] == [] and saved[2]["zones"] == []  # sans portée : tout le dossier
 
@@ -129,7 +129,9 @@ def test_restoring_entities_brings_back_labels_and_zones(client: TestClient) -> 
 
     assert restored.status_code == 200
     entity = _entities(client, analyse_id)[0]
-    assert entity["label_ids"] == [label["id"]] and entity["zones"] == [{**zone, "example_id": None}]
+    assert entity["label_ids"] == [label["id"]] and entity["zones"] == [
+        {**zone, "example_id": None, "page_number": None}
+    ]
 
 
 def test_restoring_labels_brings_back_the_previous_list(client: TestClient) -> None:
@@ -173,10 +175,27 @@ def test_a_label_has_several_example_documents(client: TestClient) -> None:
     assert file.status_code == 200 and file.headers["content-type"] == "image/png"
 
 
+def _pdf(pages: int) -> bytes:
+    import io
+
+    import pypdfium2
+
+    document = pypdfium2.PdfDocument.new()
+    for _ in range(pages):
+        document.new_page(595, 842)
+    out = io.BytesIO()
+    document.save(out)
+    return out.getvalue()
+
+
 def test_a_pdf_example_is_accepted_and_other_formats_are_refused(client: TestClient) -> None:
     analyse_id, label = _label_with_examples(client)
 
-    assert _upload(client, analyse_id, label["id"], "modele.pdf", content_type="application/pdf").status_code == 201
+    pdf = [("files", ("modele.pdf", _pdf(1), "application/pdf"))]
+    assert (
+        client.post(f"/api/analyses/{analyse_id}/classification/labels/{label['id']}/examples", files=pdf).status_code
+        == 201
+    )
     refused = _upload(client, analyse_id, label["id"], "notes.txt", content_type="text/plain")
 
     assert refused.status_code == 422 and "notes.txt" in refused.json()["detail"]
@@ -193,7 +212,7 @@ def test_a_label_takes_ten_examples_at_most(client: TestClient) -> None:
 def test_a_zone_can_be_drawn_on_an_example_and_deleting_it_keeps_the_rectangle(client: TestClient) -> None:
     analyse_id, label = _label_with_examples(client, "recto.png")
     example = _labels(client, analyse_id)[0]["examples"][0]
-    zone = {"example_id": example["id"], "x0": 0.1, "y0": 0.2, "x1": 0.6, "y1": 0.4}
+    zone = {"example_id": example["id"], "page_number": 1, "x0": 0.1, "y0": 0.2, "x1": 0.6, "y1": 0.4}
     _put_entities(client, analyse_id, [_entity("nom", label_ids=[label["id"]], zones=[zone])])
 
     assert _entities(client, analyse_id)[0]["zones"] == [zone]
@@ -201,7 +220,7 @@ def test_a_zone_can_be_drawn_on_an_example_and_deleting_it_keeps_the_rectangle(c
     deleted = client.delete(f"/api/analyses/{analyse_id}/classification/labels/{label['id']}/examples/{example['id']}")
 
     assert deleted.status_code == 204
-    assert _entities(client, analyse_id)[0]["zones"] == [{**zone, "example_id": None}]
+    assert _entities(client, analyse_id)[0]["zones"] == [{**zone, "example_id": None, "page_number": None}]
     assert _labels(client, analyse_id)[0]["examples"] == []
 
 
@@ -355,3 +374,75 @@ def test_changing_labels_entities_and_examples_needs_the_permission(client: Test
         assert _put_entities(client, analyse_id, []).status_code == 200
     finally:
         _restore_identity()
+
+
+def test_a_pdf_example_is_cut_into_one_screenshot_per_page(client: TestClient) -> None:
+    analyse_id, label = _label_with_examples(client)
+    base = f"/api/analyses/{analyse_id}/classification/labels/{label['id']}/examples"
+
+    created = client.post(base, files=[("files", ("formulaire.pdf", _pdf(2), "application/pdf"))]).json()[0]
+
+    assert created["kind"] == "pdf" and created["page_count"] == 2
+    page_2 = client.get(f"{base}/{created['id']}/pages/2")
+    assert page_2.status_code == 200 and page_2.content.startswith(b"\x89PNG")
+    assert client.get(f"{base}/{created['id']}/pages/3").status_code == 404
+
+
+def test_an_unreadable_pdf_example_is_refused(client: TestClient) -> None:
+    analyse_id, label = _label_with_examples(client)
+
+    refused = _upload(client, analyse_id, label["id"], "abime.pdf", content_type="application/pdf")
+
+    assert refused.status_code == 422 and "abime.pdf" in refused.json()["detail"]
+    assert _labels(client, analyse_id)[0]["examples"] == []
+
+
+def test_an_image_example_is_its_only_page(client: TestClient) -> None:
+    analyse_id, label = _label_with_examples(client, "recto.png")
+    example = _labels(client, analyse_id)[0]["examples"][0]
+
+    assert example["page_count"] == 1
+    page = client.get(
+        f"/api/analyses/{analyse_id}/classification/labels/{label['id']}/examples/{example['id']}/pages/1"
+    )
+    assert page.status_code == 200 and page.content.startswith(b"\x89PNG-recto")
+
+
+def test_the_workers_read_the_pages_of_the_examples_of_each_label(client: TestClient) -> None:
+    analyse_id, label = _label_with_examples(client, "recto.png")
+    base = f"/api/analyses/{analyse_id}/classification/labels/{label['id']}/examples"
+    pdf = client.post(base, files=[("files", ("verso.pdf", _pdf(2), "application/pdf"))]).json()[0]
+
+    labels = client.get(f"/api/internal/analyses/{analyse_id}", headers=INTERNAL).json()["classification"]["labels"]
+
+    image, document = labels[0]["examples"]
+    assert [page["page_number"] for page in image["pages"]] == [1]
+    assert document["example_id"] == pdf["id"]
+    assert [page["key"].rsplit(".pages/", 1)[1] for page in document["pages"]] == ["1.png", "2.png"]
+
+
+def test_a_page_says_which_example_page_it_was_visually_recognised_as(client: TestClient, monkeypatch) -> None:
+    dossier = _classified_dossier(client, monkeypatch)
+    analyse_id = client.get(f"/api/dossiers/{dossier['id']}").json()["analyse_id"]
+    base = f"/api/analyses/{analyse_id}/classification/labels/{dossier['cni']['id']}/examples"
+    example = client.post(base, files=[("files", ("cni.pdf", _pdf(2), "application/pdf"))]).json()[0]
+    page_1 = dossier["pages"][0]["id"]
+
+    client.post(
+        f"/api/internal/pages/{page_1}/predictions",
+        json={
+            "kind": "label",
+            "name": "CNI",
+            "value": "CNI",
+            "source": "visual",
+            "label_definition_id": dossier["cni"]["id"],
+            "example_id": example["id"],
+            "example_page_number": 2,
+        },
+        headers=INTERNAL,
+    )
+
+    matches = client.get(f"/api/internal/dossiers/{dossier['id']}/page-labels", headers=INTERNAL).json()["matches"]
+    assert list(matches) == [page_1]
+    assert matches[page_1]["example_id"] == example["id"] and matches[page_1]["page_number"] == 2
+    assert matches[page_1]["key"].endswith(".pages/2.png")

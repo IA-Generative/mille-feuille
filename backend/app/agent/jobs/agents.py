@@ -29,7 +29,7 @@ from app.models.dossier import Dossier, DossierStatus, ExecutionStep, ExecutionS
 from app.repositories.analyse_repository import AnalyseRepository
 from app.repositories.dossier_repository import DossierRepository
 from app.services.execution_steps import complete_step, reusable_agent_output
-from app.services.internal_analyse import build_internal_analyse
+from app.services.internal_analyse import AGENT_EXCLUDED, build_internal_analyse
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +158,9 @@ async def run_agents(dossier_id: str, acting_user: str | None = None) -> None:
         analyse = (
             await AnalyseRepository(db).get(dossier_row.analyse_id) if dossier_row and dossier_row.analyse_id else None
         )
-        definitions = build_internal_analyse(analyse).model_dump(mode="json") if analyse else None
+        definitions = (
+            build_internal_analyse(analyse).model_dump(mode="json", exclude=AGENT_EXCLUDED) if analyse else None
+        )
     if definitions is None:
         logger.warning("Dossier %s sans analyse : agents ignorés", dossier_id)
         return
