@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.86.1](https://github.com/IA-Generative/mille-feuille/compare/v0.86.0...v0.86.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **classification:** déclarer packaging, importé par le transport redis de kombu ([3d93a49](https://github.com/IA-Generative/mille-feuille/commit/3d93a4977c4de3b46b9828a6bfbc62346d227887))
+
 ## [0.86.0](https://github.com/IA-Generative/mille-feuille/compare/v0.85.2...v0.86.0) (2026-11-30)
 
 
