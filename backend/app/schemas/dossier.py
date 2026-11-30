@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.chat_event import ChatEventKind
 from app.models.conversation import MessageRole
@@ -523,6 +523,16 @@ class ExecutionStepOut(BaseModel):
     logs: list[ExecutionLogOut]
 
 
+class PublicExecutionStepOut(ExecutionStepOut):
+    """Une étape telle que la voit toute personne qui voit le dossier : sans son journal, réservé aux administrateurs
+    (`GET /api/dossiers/{id}/logs`)."""
+
+    @field_validator("logs", mode="before")
+    @classmethod
+    def _hide_logs(cls, _logs) -> list:  # noqa: ANN001
+        return []
+
+
 class ExecutionStepCompleteIn(BaseModel):
     status: ExecutionStepStatus
     output: str | None = None
@@ -893,5 +903,5 @@ class DossierOut(BaseModel):
     # Suggestions d'analyse pour un dossier « à ranger » (issue #54).
     suggested_analyses: list[dict] | None = None
     suggestion_status: SuggestionStatus
-    execution_steps: list[ExecutionStepOut]
+    execution_steps: list[PublicExecutionStepOut]
     documents: list[DossierDocumentOut]

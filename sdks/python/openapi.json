@@ -5965,7 +5965,7 @@
      },
      "execution_steps": {
       "items": {
-       "$ref": "#/components/schemas/ExecutionStepOut"
+       "$ref": "#/components/schemas/PublicExecutionStepOut"
       },
       "title": "Execution Steps",
       "type": "array"
@@ -8269,7 +8269,7 @@
      },
      "execution_steps": {
       "items": {
-       "$ref": "#/components/schemas/ExecutionStepOut"
+       "$ref": "#/components/schemas/PublicExecutionStepOut"
       },
       "title": "Execution Steps",
       "type": "array"
@@ -14696,6 +14696,73 @@
     "title": "ProposalStatus",
     "type": "string"
    },
+   "PublicExecutionStepOut": {
+    "description": "Une étape telle que la voit toute personne qui voit le dossier : sans son journal, réservé aux administrateurs\n(`GET /api/dossiers/{id}/logs`).",
+    "properties": {
+     "ended_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ExecutionStepKind"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "logs": {
+      "items": {
+       "$ref": "#/components/schemas/ExecutionLogOut"
+      },
+      "title": "Logs",
+      "type": "array"
+     },
+     "output": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output"
+     },
+     "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ExecutionStepStatus"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "label",
+     "status",
+     "started_at",
+     "ended_at",
+     "output",
+     "logs"
+    ],
+    "title": "PublicExecutionStepOut",
+    "type": "object"
+   },
    "QuestionAnswer": {
     "description": "La réponse à une question : des options proposées (une seule sauf question à réponses multiples) et/ou un texte\nlibre (« Autre »).",
     "properties": {
@@ -18975,7 +19042,7 @@
  },
  "info": {
   "title": "mille-feuille BFF",
-  "version": "0.86.1"
+  "version": "0.87.2"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -31943,6 +32010,59 @@
      }
     ],
     "summary": "Launch Dossier",
+    "tags": [
+     "Dossiers"
+    ]
+   }
+  },
+  "/api/dossiers/{dossier_id}/logs": {
+   "get": {
+    "description": "Le journal de chaque tâche de l'exécution du dossier, pour le débogage. **Réservé aux administrateurs.**",
+    "operationId": "get_dossier_logs_api_dossiers__dossier_id__logs_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExecutionStepOut"
+         },
+         "title": "Response Get Dossier Logs Api Dossiers  Dossier Id  Logs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Dossier Logs",
     "tags": [
      "Dossiers"
     ]

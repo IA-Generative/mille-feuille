@@ -768,6 +768,16 @@ class DossierRepository:
         )
         return result.scalar_one_or_none()
 
+    async def steps_with_logs(self, dossier_id: uuid.UUID) -> Sequence[ExecutionStep]:
+        """Les étapes de la dernière exécution et leurs journaux, sans charger le reste du dossier."""
+        result = await self.db.execute(
+            select(ExecutionStep)
+            .options(selectinload(ExecutionStep.logs))
+            .where(ExecutionStep.dossier_id == dossier_id)
+            .order_by(ExecutionStep.started_at, ExecutionStep.label)
+        )
+        return result.scalars().all()
+
     async def add_log(self, step: ExecutionStep, level: ExecutionLogLevel, message: str) -> ExecutionStep:
         self.db.add(ExecutionLog(execution_step_id=step.id, level=level, message=message))
         await self.db.commit()
