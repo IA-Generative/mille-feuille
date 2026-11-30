@@ -136,6 +136,10 @@ class EphemeralEntityResult(BaseModel):
         description="`textual` : extraite par le LLM. `gliner` : extraite par GLiNER2.5 (modèle d'extraction sur le "
         "texte de la page). Chaque page reçoit les deux : une même entité peut apparaître avec chaque source."
     )
+    in_scope: bool | None = Field(
+        default=None,
+        description="Entité limitée à des labels ou des zones : trouvée là où demandé (true) ou ailleurs (false).",
+    )
     pages: list[int] = Field(description="Toutes les pages sur lesquelles l'entité a été trouvée.")
     boxes: list[EphemeralBox] = Field(
         default=[],

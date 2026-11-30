@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Column, Computed, Enum, Float, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import Boolean, Column, Computed, Enum, Float, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -203,6 +203,9 @@ class DocumentPrediction(UUIDMixin, TimestampMixin, Base):
         PG_UUID(as_uuid=True), ForeignKey("label_examples.id", ondelete="SET NULL"), nullable=True
     )
     example_page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # kind == ENTITY, définition limitée à des labels ou des zones : trouvée là où c'était demandé (True) ou ailleurs
+    # dans le dossier (False). NULL : la définition ne demandait rien de particulier.
+    in_scope: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     label_definition: Mapped["LabelDefinition | None"] = relationship()
     entity_definition: Mapped["EntityDefinition | None"] = relationship()

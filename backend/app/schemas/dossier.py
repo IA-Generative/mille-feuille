@@ -134,6 +134,7 @@ class DocumentPredictionSummaryOut(BaseModel):
     confidence: float | None
     # Méthode : textuelle (LLM) ou visuelle (CLIP) pour une classification ; textuelle (LLM) ou gliner pour une entité.
     source: PredictionSource
+    in_scope: bool | None = None
     # Présent seulement si la définition existe encore (voir le commentaire
     # sur DocumentPrediction.label_definition_id/entity_definition_id).
     label_definition_id: uuid.UUID | None
@@ -161,6 +162,7 @@ class DossierResultRowOut(BaseModel):
     name: str
     value: str
     confidence: float | None
+    in_scope: bool | None = None
     document_id: uuid.UUID
     document_name: str
     # Pages du fichier couvertes par la prédiction et zones qui les surlignent : de quoi ouvrir la page source.
@@ -207,6 +209,8 @@ class DocumentPredictionIn(BaseModel):
     # Classification visuelle : la page d'exemple du label à laquelle la page ressemble le plus.
     example_id: uuid.UUID | None = None
     example_page_number: int | None = Field(default=None, ge=1)
+    # Entité à portée limitée : trouvée là où c'était demandé, ou ailleurs (None : rien de demandé).
+    in_scope: bool | None = None
     # Pages/bbox additionnelles au-delà de la page de l'URL (POST
     # .../pages/{page_id}/predictions) : toujours incluse dans le résultat,
     # inutile de la répéter ici. Les bbox doivent déjà exister (voir POST

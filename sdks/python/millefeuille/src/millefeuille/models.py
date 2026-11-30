@@ -447,6 +447,8 @@ class Prediction(_Out):
     label_definition_id: uuid.UUID | None
     entity_definition_id: uuid.UUID | None
     source: PredictionSource
+    # Entité à portée limitée : trouvée là où c'était demandé, ou ailleurs.
+    in_scope: bool | None = None
     bounding_boxes: list[BoundingBox]
     validations: list[PredictionValidation]
     passages: list[PredictionPassage] = []

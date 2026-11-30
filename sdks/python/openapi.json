@@ -4692,6 +4692,17 @@
       ],
       "title": "Example Page Number"
      },
+     "in_scope": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Scope"
+     },
      "kind": {
       "$ref": "#/components/schemas/PredictionKind"
      },
@@ -4793,6 +4804,17 @@
       "format": "uuid",
       "title": "Id",
       "type": "string"
+     },
+     "in_scope": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Scope"
      },
      "kind": {
       "$ref": "#/components/schemas/PredictionKind"
@@ -4896,6 +4918,17 @@
       "format": "uuid",
       "title": "Id",
       "type": "string"
+     },
+     "in_scope": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Scope"
      },
      "kind": {
       "$ref": "#/components/schemas/PredictionKind"
@@ -6260,6 +6293,17 @@
       "format": "uuid",
       "title": "Id",
       "type": "string"
+     },
+     "in_scope": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Scope"
      },
      "name": {
       "title": "Name",
@@ -7942,6 +7986,18 @@
        }
       ],
       "title": "Confidence"
+     },
+     "in_scope": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Entité limitée à des labels ou des zones : trouvée là où demandé (true) ou ailleurs (false).",
+      "title": "In Scope"
      },
      "name": {
       "title": "Name",
@@ -19110,7 +19166,7 @@
  },
  "info": {
   "title": "mille-feuille BFF",
-  "version": "0.87.2"
+  "version": "0.88.0"
  },
  "openapi": "3.1.0",
  "paths": {

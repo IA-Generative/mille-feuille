@@ -83,6 +83,7 @@ def to_extracted_pages(document) -> list[EphemeralExtractedPage]:
                     value=p.value,
                     confidence=p.confidence,
                     source=p.source,
+                    in_scope=p.in_scope,
                     pages=sorted(pages_of[p.id]),
                     # Une entité multi-pages porte les zones de toutes ses pages : on ne garde ici que celles de cette
                     # page.
