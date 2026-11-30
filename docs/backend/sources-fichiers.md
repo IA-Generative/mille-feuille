@@ -48,7 +48,7 @@ document (`created_at`) au dernier lancement (`started_at`) et propose de relanc
 
 L'API interne renvoie la source (`name`, `description`) avec chaque document, et les workers la donnent en contexte :
 
-- **classification** : dans le prompt de chaque page du document (la classification visuelle CLIP ne la voit pas) ;
+- **classification** : dans le prompt de chaque page du document (la classification visuelle, qui compare des images, ne la voit pas) ;
 - **extraction** : en tête du texte des pages (mode « par document ») ;
 - **agents et chat** : dans le libellé du document, et avec le contenu d'une page lue ;
 - **résumés** : en tête du texte à résumer.

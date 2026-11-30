@@ -1,11 +1,11 @@
 # Classification et extraction d'un document : guide d'utilisation (API + clé)
 
 Ce guide montre comment classer les pages d'un document et en extraire les entités **avec une clé d'API**, en
-`curl`. Chaque page / chaque document reçoit **deux résultats**, un par méthode :
+`curl`. Chaque page / chaque document peut recevoir **deux résultats**, un par méthode :
 
 | Route | Source `textual` | Autre source |
 |---|---|---|
-| Classification | texte de la page : OCR + description VLM + LLM | `visual` : apparence de la capture, **CLIP** (CPU) |
+| Classification | texte de la page : OCR + description VLM + LLM | `visual` : la capture comparée aux **pages d'exemple** des labels (SigLIP2 en ONNX, CPU) ; seulement pour les labels qui ont des exemples |
 | Extraction | LLM, sur le texte des pages | `gliner` : **GLiNER2.5** (CPU), qui reçoit vos définitions comme descriptions |
 
 Le principe général de l'API éphémère (TTL, purge, `persist`) est décrit dans [ephemeral-api.md](ephemeral-api.md).
@@ -151,11 +151,13 @@ Comment le lire :
   décroissante. Ici la page 2 est classée « RIB » par le texte mais « Facture » par l'apparence : c'est l'intérêt
   d'avoir les deux.
 - **Filtrez sur `source`** plutôt que de supposer que les deux sont présents. Une page n'a pas de label `visual`
-  si elle n'a pas de capture ou si CLIP a échoué sur elle (la classification textuelle n'en est jamais affectée).
-- Avec `multi_label=true`, chaque source peut renvoyer plusieurs labels. En visuel, un label est retenu à partir de
-  0,25 de probabilité (le meilleur est toujours retourné).
-- La confiance `visual` est une probabilité relative **entre vos labels** (softmax) : elle est élevée dès qu'il y a peu
-  de labels, même si aucun ne convient vraiment. Elle ne se compare pas directement à la confiance `textual`.
+  si aucun label de l'analyse n'a de document d'exemple (les labels passés directement dans la requête n'en ont
+  jamais), si elle n'a pas de capture, si elle ne ressemble assez à aucun exemple, ou si la comparaison a échoué (la
+  classification textuelle n'en est jamais affectée).
+- Avec `multi_label=true`, chaque source peut renvoyer plusieurs labels. En visuel, tous les labels dont un exemple
+  atteint le seuil de ressemblance (0,80 par défaut) sont retenus.
+- La confiance `visual` est la **ressemblance** (cosinus, de 0 à 1) entre la page et la page d'exemple la plus proche
+  du label, pas une part partagée entre vos labels. Elle ne se compare pas directement à la confiance `textual`.
 
 Ne garder qu'une source avec `jq` :
 
@@ -164,11 +166,12 @@ curl -sS "$BASE/api/ephemeral/classifications/$RUN" -H "X-App-Token: $KEY" \
   | jq '[.documents[].pages[] | {page: .page_number, visual: [.labels[] | select(.source=="visual")]}]'
 ```
 
-### Conseils pour CLIP (source `visual`)
+### Conseils pour la source `visual`
 
-CLIP compare l'image de la page au texte `nom: définition` de chaque label. Il a surtout vu de l'anglais et ne lit
-que 77 jetons : des **noms et définitions courts et descriptifs**, avec des mots que l'on voit sur le document,
-donnent de meilleurs résultats que de longues définitions, qui sont coupées.
+La page est comparée aux **documents d'exemple** de chaque label (un PDF compte une page d'exemple par page, chacune
+indexée tournée des quatre façons). Ajoutez un exemple par variante du document (recto, verso, ancienne et nouvelle
+version d'un formulaire) : c'est ce qui marche le mieux pour les documents à mise en page stable. Un courrier libre
+se reconnaît mieux par son texte.
 
 ## 3. Extraction d'entités : définitions et résultat par page
 
@@ -391,7 +394,8 @@ Le même script fonctionne pour l'extraction en remplaçant `classifications` pa
 
 ## Pour les exploitants
 
-Les deux sources supplémentaires tournent **sur CPU**, dans les workers dédiés `worker/classification` (CLIP) et
-`worker/extraction` (GLiNER2.5), qui embarquent leur modèle dans l'image (rien n'est téléchargé au démarrage) ; prévoir
-~1,5 Go de mémoire chacun. Elles se désactivent sans toucher au code avec `CLIP_ENABLED=false` et
+Les deux sources supplémentaires tournent **sur CPU**, dans les workers dédiés `worker/template_matching` (SigLIP2 en
+ONNX, vecteurs des exemples dans Qdrant, appelé par `worker/classification`) et `worker/extraction` (GLiNER2.5), qui
+embarquent leur modèle dans l'image (rien n'est téléchargé au démarrage) ; prévoir ~1 Go et ~1,5 Go de mémoire. Elles
+se désactivent sans toucher au code avec `VISUAL_CLASSIFICATION_ENABLED=false` (worker de classification) et
 `GLINER_ENABLED=false` : l'API répond alors avec la seule source `textual`. Détails dans les README des workers.
