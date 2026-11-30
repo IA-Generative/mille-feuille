@@ -12,8 +12,12 @@ def test_extract_document_text_writes_pages_bboxes_screenshots_and_status(monkey
     bbox_bodies: list[dict] = []
     status_bodies: list[dict] = []
     page_ids = iter(["page-1", "page-2"])
+    journal: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/logs"):
+            journal.append(json.loads(request.content))
+            return httpx.Response(204)
         calls.append((request.method, request.url.path))
         if request.url.path.endswith("/extraction-status"):
             status_bodies.append(json.loads(request.content))
@@ -86,6 +90,12 @@ def test_extract_document_text_writes_pages_bboxes_screenshots_and_status(monkey
     ]
     assert bbox_bodies == [{"x_min": 0.1, "y_min": 0.14285714285714285, "x_max": 0.5, "y_max": 0.17857142857142858}]
     assert status_bodies == [{"status": "en_cours", "error": None}, {"status": "terminé", "error": None}]
+    # Le journal compte les pages et leurs volumes, sans le texte lu.
+    assert [line["message"].split(" :")[0] for line in journal if line["message"].startswith("Page ")] == [
+        "Page 1",
+        "Page 2",
+    ]
+    assert not any("Page une" in line["message"] for line in journal)
     # Le résumé et l'indexation du document sont lancés par le backend à la réception du statut « terminé ».
     assert sent_tasks == []
 

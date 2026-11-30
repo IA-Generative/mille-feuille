@@ -1,6 +1,10 @@
+import logging
+
 import httpx
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 def get_client() -> httpx.Client:
@@ -30,6 +34,16 @@ def set_extraction_status(client: httpx.Client, document_id: str, *, status: str
     response = client.put(f"/documents/{document_id}/extraction-status", json={"status": status, "error": error})
     response.raise_for_status()
     return response.json()
+
+
+def journal(client: httpx.Client, document_id: str, message: str, level: str = "info") -> None:
+    """Une ligne du journal de l'extraction, lu par les administrateurs : numéros de page, volumes et durées, jamais le
+    contenu du document. Un journal qui ne passe pas ne fait pas échouer l'extraction."""
+    try:
+        response = client.post(f"/documents/{document_id}/logs", json={"level": level, "message": message[:1000]})
+        response.raise_for_status()
+    except Exception:
+        logger.warning("Journal du document %s indisponible", document_id, exc_info=True)
 
 
 def set_file_hash(client: httpx.Client, document_id: str, *, file_hash: str) -> dict:
