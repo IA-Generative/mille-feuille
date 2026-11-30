@@ -1289,3 +1289,24 @@ def test_a_value_annotated_on_a_page_keeps_its_place_and_can_be_withdrawn(client
     [copy] = client.get(f"{base}/analyses-dossier/{latest}").json()["elements"]
     assert (copy["passage"], copy["first_page_number"], copy["definition_name"]) == (body["passage"], 3, "loyer")
     assert copy["retained_version"]["validation_status"] == "rejeté"
+
+
+def test_a_page_is_marked_fully_verified_with_its_history(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, "Analyse vérification")
+    dossier = client.post("/api/dossiers", json={"name": "Dossier vérifié", "analyse_id": analyse_id}).json()
+    base = f"/api/dossiers/{dossier['id']}"
+    uploaded = client.post(f"{base}/documents", files=[("files", ("cni.pdf", b"x", "application/pdf"))]).json()
+    page = client.post(
+        f"/api/internal/documents/{uploaded['documents'][0]['id']}/pages",
+        json={"page_number": 1, "content": "x"},
+        headers=INTERNAL_HEADERS,
+    ).json()
+    url = f"{base}/pages/{page['id']}/verification"
+
+    assert client.put(f"{base}/pages/{uuid.uuid4()}/verification", json={"verified": True}).status_code == 404
+    for verified in (True, True, False, True):
+        assert client.put(url, json={"verified": verified}).json()["verified"] is verified
+    # Redire la même chose n'ajoute rien.
+    assert [h["verified"] for h in client.get(url).json()] == [True, False, True]
+    [current] = client.get(f"{base}/verified-pages").json()
+    assert (current["page_id"], current["user_id"]) == (page["id"], "dev-user")

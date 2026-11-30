@@ -55,6 +55,7 @@ from app.repositories.dossier_access_repository import DossierAccessRepository
 from app.repositories.dossier_event_repository import EventActor, actor_of
 from app.repositories.dossier_repository import DossierRepository
 from app.repositories.execution_log_repository import ExecutionLogRepository
+from app.repositories.page_verification_repository import PageVerificationRepository
 from app.repositories.user_directory_repository import UserDirectoryRepository
 from app.schemas.document_source import DocumentSourceAssignIn, DocumentSourceIn, DocumentSourceOut
 from app.schemas.dossier import (
@@ -90,6 +91,8 @@ from app.schemas.dossier import (
     MessageIn,
     MessageOut,
     MessagePage,
+    PageVerificationIn,
+    PageVerificationOut,
     PredictionValidationIn,
     PredictionValidationOut,
     WorkflowStatusUpdate,
@@ -911,6 +914,38 @@ async def get_dossier_extractions(
         DossierExtractedDocument(id=document.id, name=document.name, pages=to_extracted_pages(document))
         for document in dossier.documents
     ]
+
+
+@router.get("/{dossier_id}/verified-pages", response_model=list[PageVerificationOut])
+async def get_verified_pages(
+    dossier_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]
+) -> list[PageVerificationOut]:
+    """Les pages du dossier vérifiées en entier."""
+    return await PageVerificationRepository(db).verified_pages(dossier_id)
+
+
+@router.get("/{dossier_id}/pages/{page_id}/verification", response_model=list[PageVerificationOut])
+async def get_page_verification_history(
+    dossier_id: uuid.UUID, page_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]
+) -> list[PageVerificationOut]:
+    return await PageVerificationRepository(db).history(dossier_id, page_id)
+
+
+@router.put("/{dossier_id}/pages/{page_id}/verification", response_model=PageVerificationOut)
+async def set_page_verification(
+    dossier_id: uuid.UUID,
+    page_id: uuid.UUID,
+    body: PageVerificationIn,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[RequestContext, Depends(get_current_user)],
+) -> PageVerificationOut:
+    """Marque une page « vérifiée en entier », ou retire la mention (droit « valider »)."""
+    recorded = await PageVerificationRepository(db).record(
+        dossier_id, page_id, verified=body.verified, user_id=user.user_id
+    )
+    if recorded is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page introuvable")
+    return recorded
 
 
 @router.get("/{dossier_id}/asked-zones", response_model=list[AskedZoneOut])

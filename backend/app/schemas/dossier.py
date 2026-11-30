@@ -129,6 +129,22 @@ class PredictionPassageOut(BaseModel):
     char_end: int
 
 
+class PageVerificationIn(BaseModel):
+    verified: bool
+
+
+class PageVerificationOut(BaseModel):
+    """Une décision « vérifiée en entier » (ou son retrait) sur une page."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    page_id: uuid.UUID
+    verified: bool
+    user_id: str
+    analyse_version: str | None
+    created_at: datetime
+
+
 class ZoneRectOut(BaseModel):
     x0: float = Field(ge=0, le=1)
     y0: float = Field(ge=0, le=1)

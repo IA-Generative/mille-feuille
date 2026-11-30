@@ -171,6 +171,22 @@ class PageTextBox(UUIDMixin, TimestampMixin, Base):
     page: Mapped["DocumentPage"] = relationship(back_populates="text_boxes")
 
 
+class PageVerification(UUIDMixin, TimestampMixin, Base):
+    """Une personne dit qu'une page est **vérifiée en entier** (tout ce qu'il fallait y trouver y est), ou retire cette
+    mention. En ajout seul : la dernière ligne d'une page fait foi, les précédentes sont son historique. C'est ce qui
+    permet de mesurer ce que le modèle a manqué (jeu de référence)."""
+
+    __tablename__ = "page_verifications"
+
+    document_page_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("document_pages.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, nullable=False)
+    # Version de l'analyse en place au moment de la décision.
+    analyse_version: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
 class AskedZone(UUIDMixin, TimestampMixin, Base):
     """Où une entité a été **demandée** sur une page lors de la dernière extraction : les zones de sa définition,
     recalées sur la page quand elle a été reconnue (`carried`), sinon telles que tracées. Remplacées à chaque

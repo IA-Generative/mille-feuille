@@ -66,6 +66,15 @@ def test_a_reader_reads_and_changes_nothing(client: TestClient, world: dict) -> 
         assert client.post(f"{dossier}/conversations").status_code == 201  # discuter, c'est consulter
 
 
+def test_marking_a_page_verified_needs_the_validate_permission(client: TestClient, world: dict) -> None:
+    url = f"/api/dossiers/{world['dossier']}/pages/{uuid.uuid4()}/verification"
+    with signed_in(world["reader"], world["group"]):
+        assert _denied(client.put(url, json={"verified": True})) == "dossier.validate"
+    with signed_in(world["instructor"], world["group"]):
+        assert client.put(url, json={"verified": True}).status_code == 404  # permis, mais la page n'existe pas
+    assert required_permission.for_dossier("PUT", "/pages/x/verification") == Permission.DOSSIER_VALIDATE
+
+
 def test_an_instructor_works_on_dossiers_but_neither_deletes_nor_configures(client: TestClient, world: dict) -> None:
     dossier = f"/api/dossiers/{world['dossier']}"
     prompt = f"/api/analyses/{world['analyse']}/classification/prompt"
