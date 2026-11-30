@@ -85,6 +85,9 @@ export interface DocumentPage {
   pageNumber: number;
   content: string;
   hasScreenshot: boolean;
+  /** Les prédictions déposées sur la page, toutes exécutions confondues : seule l'analyse courante dit lesquelles
+   * comptent ; elles servent à savoir comment un résultat a été obtenu (texte ou image). */
+  predictions?: { id: string; source: string }[];
 }
 
 export interface DossierDocument {

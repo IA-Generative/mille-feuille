@@ -1,0 +1,64 @@
+import { ref } from "vue";
+
+import type { DocumentPage } from "@/types/dossier";
+import { apiFetch, userMessage } from "@/utils/api";
+
+// La classification de chaque page d'un document, telle que l'analyse **courante** du dossier la retient : une relance
+// laisse les anciennes prédictions sur les pages, on ne les lit donc pas directement. La correction d'un instructeur
+// prime, un label rejeté ne s'affiche pas.
+
+export interface PageLabel {
+  id: string;
+  label: string;
+  confidence?: number;
+  /** Comment le modèle l'a obtenu ; absent pour un label ajouté à la main. */
+  method?: "texte" | "image";
+  state: "modèle" | "validé" | "corrigé";
+}
+
+/** Les labels par numéro de page, à partir des éléments d'une analyse (forme de l'API). */
+export function labelsByPage(elements: any[], documentId: string, pages: DocumentPage[]): Map<number, PageLabel[]> {
+  const sources = new Map(pages.flatMap((p) => (p.predictions ?? []).map((q) => [q.id, q.source] as const)));
+  const result = new Map<number, PageLabel[]>();
+  for (const element of elements) {
+    const retained = element.retained_version;
+    if (element.kind !== "classification" || element.document_id !== documentId || !retained) continue;
+    if (retained.validation_status === "rejeté" || !retained.value?.label) continue;
+    const source = sources.get(element.latest_model_version?.prediction_id ?? retained.prediction_id);
+    const state =
+      retained.validation_status === "validé" ? "validé" : retained.origin === "instructor" ? "corrigé" : "modèle";
+    const list = result.get(element.first_page_number) ?? [];
+    list.push({
+      id: element.id,
+      label: retained.value.label,
+      // La confiance est celle du modèle : elle ne dit rien d'une valeur choisie par une personne.
+      confidence: state === "corrigé" ? undefined : (retained.confidence ?? undefined),
+      // De même pour la méthode : un label corrigé ne vient ni du texte ni de l'image.
+      method: source && state !== "corrigé" ? (source === "visual" ? "image" : "texte") : undefined,
+      state,
+    });
+    result.set(element.first_page_number, list);
+  }
+  return result;
+}
+
+export function usePageClassifications(dossierId: string) {
+  /** `null` tant qu'on ne sait pas, ou si le dossier n'a pas d'analyse : rien à dire des pages. */
+  const labels = ref<Map<number, PageLabel[]> | null>(null);
+  const error = ref("");
+
+  async function load(documentId: string, pages: DocumentPage[]) {
+    error.value = "";
+    try {
+      const base = `/api/dossiers/${dossierId}/analyses-dossier`;
+      const [latest] = await apiFetch<any[]>(base);
+      if (!latest) return;
+      const analysis = await apiFetch<any>(`${base}/${latest.id}`);
+      labels.value = labelsByPage(analysis.elements ?? [], documentId, pages);
+    } catch (e) {
+      error.value = userMessage(e, "Impossible de charger la classification.");
+    }
+  }
+
+  return { labels, error, load };
+}
