@@ -16,6 +16,7 @@ from app.repositories.document_draft_repository import (
 )
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
 from app.repositories.dossier_repository import DossierRepository
+from app.repositories.execution_log_repository import ExecutionLogRepository
 from app.schemas.dossier import (
     BoundingBoxIn,
     BoundingBoxOut,
@@ -86,6 +87,16 @@ async def get_document(document_id: uuid.UUID, db: Annotated[AsyncSession, Depen
     if document is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable")
     return document
+
+
+@router.post("/documents/{document_id}/logs", status_code=status.HTTP_204_NO_CONTENT)
+async def add_document_log(
+    document_id: uuid.UUID, body: ExecutionLogIn, db: Annotated[AsyncSession, Depends(get_db)]
+) -> None:
+    if await DossierRepository(db).get_document_by_id(document_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable")
+    await ExecutionLogRepository(db).add_document_log(document_id, body.message, body.level)
+    await db.commit()
 
 
 @router.put("/documents/{document_id}/extraction-status", response_model=DossierDocumentOut)

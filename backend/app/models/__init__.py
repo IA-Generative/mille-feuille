@@ -90,7 +90,7 @@ from .element_verdict import ElementVerdict, VerdictReason, VerdictValue
 from .ephemeral_feedback import EphemeralFeedback, EphemeralVerdict
 from .ephemeral_result import EphemeralResult
 from .ephemeral_run_metrics import EphemeralRunMetrics
-from .execution_log import ExecutionLog, ExecutionLogLevel
+from .execution_log import DocumentLog, DossierLogRun, ExecutionLog, ExecutionLogLevel
 from .feedback import Feedback, FeedbackReason, FeedbackReasonCode, FeedbackValue
 from .generated_document import VISIBILITY_INTERNAL, GeneratedDocument
 from .generation_prompt import GenerationPromptVersion
@@ -214,6 +214,8 @@ __all__ = [
     "EntityDefinition",
     "EntityNature",
     "EntityType",
+    "DocumentLog",
+    "DossierLogRun",
     "ExecutionLog",
     "ExecutionLogLevel",
     "ExecutionStep",

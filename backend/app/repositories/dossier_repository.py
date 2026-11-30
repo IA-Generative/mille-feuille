@@ -65,6 +65,7 @@ from app.repositories.analyse_repository import AnalyseRepository
 from app.repositories.document_source_repository import DocumentSourceRepository
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
 from app.repositories.dossier_event_repository import DossierEventRepository, actor_of
+from app.repositories.execution_log_repository import ExecutionLogRepository
 from app.services.custom_fields import default_values
 from app.services.dossier_access import visible_clause
 from app.services.due_date import today_in_paris
@@ -389,8 +390,16 @@ class DossierRepository:
         status: TextExtractionStatus,
         error: str | None = None,
     ) -> None:
+        previous = document.text_extraction_status
         document.text_extraction_status = status
         document.text_extraction_error = error
+        journal = ExecutionLogRepository(self.db)
+        if status == TextExtractionStatus.EN_COURS and previous != status:
+            await journal.start_attempt(document.id, "Extraction de texte démarrée")
+        elif status == TextExtractionStatus.ECHEC:
+            await journal.add_document_log(document.id, error or "Extraction en échec", ExecutionLogLevel.ERROR)
+        elif status == TextExtractionStatus.TERMINE:
+            await journal.add_document_log(document.id, "Extraction de texte terminée")
         await self.db.commit()
 
     async def set_document_label(self, document: DossierDocument, label: str | None) -> None:
@@ -1060,6 +1069,8 @@ class DossierRepository:
             return
 
         now = datetime.now(UTC)
+        # Le journal de l'exécution précédente est gardé : ses étapes vont disparaître.
+        await ExecutionLogRepository(self.db).archive_run(dossier.id)
         for existing in list(dossier.execution_steps):
             await self.db.delete(existing)
 
