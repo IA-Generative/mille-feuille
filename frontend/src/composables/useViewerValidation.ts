@@ -87,11 +87,11 @@ export function useViewerValidation(dossierId: string, documentId: () => string,
     run(() => apiFetch(`${elementUrl(elementId)}/restore`, { method: "POST", body: JSON.stringify({ version_id: versionId }) }));
 
   /** Une valeur ajoutée à la main se corrige par une nouvelle version, et se retire par une version « rejetée ». */
-  const revise = (target: Decidable, value: string, reason: string, status?: "rejeté") =>
+  const revise = (target: Decidable, value: string, reason: string, status?: "rejeté", field: "value" | "label" = "value") =>
     run(() =>
       apiFetch(`${elementUrl(target.elementId)}/versions`, {
         method: "POST",
-        body: JSON.stringify({ value: { value }, reason, base_version_id: target.versionId, validation_status: status }),
+        body: JSON.stringify({ value: { [field]: value }, reason, base_version_id: target.versionId, validation_status: status }),
       }),
     );
 
@@ -115,5 +115,14 @@ export function useViewerValidation(dossierId: string, documentId: () => string,
       }),
     );
 
-  return { busy, error, decide, lock, unlock, versions, restore, revise, annotate };
+  /** Classer à la main une page, avec un label de l'analyse. */
+  const classify = (label: { id: string; name: string }, pageId: string) =>
+    run(() =>
+      apiFetch(`/api/dossiers/${dossierId}/analyses-dossier/${analysisId()}/elements`, {
+        method: "POST",
+        body: JSON.stringify({ kind: "classification", value: { label: label.name }, definition_id: label.id, page_id: pageId }),
+      }),
+    );
+
+  return { busy, error, decide, lock, unlock, versions, restore, revise, annotate, classify };
 }

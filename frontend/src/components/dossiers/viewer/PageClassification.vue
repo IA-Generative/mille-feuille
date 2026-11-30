@@ -7,7 +7,7 @@ const emit = defineEmits<{ select: [id: string | null] }>();
 
 const percent = (value: number) => `${Math.round(value * 100)} %`;
 const details = (l: PageLabel) =>
-  [l.method && `par ${l.method === "image" ? "l'image" : "le texte"}`, l.confidence !== undefined && percent(l.confidence)]
+  [l.manual && "ajouté à la main", l.method && `par ${l.method === "image" ? "l'image" : "le texte"}`, l.confidence !== undefined && percent(l.confidence)]
     .filter(Boolean)
     .join(" · ");
 </script>
