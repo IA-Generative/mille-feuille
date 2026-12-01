@@ -22,6 +22,7 @@ import type {
 import { defaultField, isValidFieldName, validateTemplate } from "@/utils/documentTemplateValidation";
 
 import AssistedTextarea from "./AssistedTextarea.vue";
+import GroupBlockHelper from "./GroupBlockHelper.vue";
 import TemplateFieldRow from "./TemplateFieldRow.vue";
 
 /** Écrit un placeholder comme dans le fichier : {{ nom }} (hors gabarit, où « }} » fermerait l'interpolation). */
@@ -430,6 +431,8 @@ const downloadUrl = computed(() => (current.value ? api.fileUrl(current.value.id
         <DsfrButton label="Ajouter" secondary size="sm" :disabled="!newFieldName.trim() || newFieldNameInvalid" @click="addField" />
       </div>
     </fieldset>
+
+    <GroupBlockHelper :analyse-id="analyseId" />
 
     <div class="template-editor__actions">
       <DsfrButton :label="isNew ? 'Créer le modèle' : 'Enregistrer une nouvelle version'" :disabled="!canSave" @click="save" />
