@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
+import type { ObjectChoice } from "@/composables/annotationObjects";
+
 // Ajouter une valeur que le modèle a manquée : choisir l'entité, saisir la valeur (préremplie par le texte
 // sélectionné), encadrer l'endroit sur l'image si on le souhaite.
 const props = defineProps<{
   entities: { id: string; name: string }[];
+  /** Pour les champs d'un groupe répété : les objets où ranger la valeur. */
+  objects?: Record<string, ObjectChoice>;
   initialValue: string;
   fromText: boolean;
   hasZone: boolean;
   zoneAvailable: boolean;
   busy: boolean;
 }>();
-const emit = defineEmits<{ save: [definitionId: string, value: string]; cancel: []; zone: [] }>();
+const emit = defineEmits<{ save: [definitionId: string, value: string, object?: number]; cancel: []; zone: [] }>();
 
 const definitionId = ref(props.entities.length === 1 ? props.entities[0].id : "");
 const value = ref(props.initialValue);
@@ -19,8 +23,22 @@ watch(
   () => props.initialValue,
   (next) => (value.value = next),
 );
-const ready = computed(() => !!definitionId.value && !!value.value.trim() && !props.busy);
-const save = () => ready.value && emit("save", definitionId.value, value.value.trim());
+const choice = computed(() => props.objects?.[definitionId.value]);
+const object = ref(0);
+// Changer d'entité change de groupe : le choix repart de zéro. Sans objet existant, c'est forcément le premier.
+watch(
+  choice,
+  (next) => (object.value = next && next.objects.length === 0 ? next.next : 0),
+  { immediate: true },
+);
+const ready = computed(
+  () => !!definitionId.value && !!value.value.trim() && !props.busy && (!choice.value || object.value > 0),
+);
+function save() {
+  if (!ready.value) return;
+  if (choice.value) emit("save", definitionId.value, value.value.trim(), object.value);
+  else emit("save", definitionId.value, value.value.trim());
+}
 </script>
 
 <template>
@@ -30,6 +48,17 @@ const save = () => ready.value && emit("save", definitionId.value, value.value.t
       <option value="" disabled>Quelle entité ?</option>
       <option v-for="entity in entities" :key="entity.id" :value="entity.id">{{ entity.name }}</option>
     </select>
+    <template v-if="choice">
+      <label class="fr-sr-only" for="av-object">{{ choice.group }} concerné</label>
+      <select id="av-object" v-model="object" class="fr-select">
+        <option :value="0" disabled>Quel objet « {{ choice.group }} » ?</option>
+        <option v-for="item in choice.objects" :key="item.number" :value="item.number">
+          {{ choice.group }} {{ item.number }} — {{ item.summary }}
+        </option>
+        <option :value="choice.next">Nouvel objet ({{ choice.group }} {{ choice.next }})</option>
+      </select>
+      <p class="av__hint">Aperçu : l'objet choisi n'est pas encore enregistré.</p>
+    </template>
     <label class="fr-sr-only" for="av-value">Valeur</label>
     <input id="av-value" v-model="value" class="fr-input" type="text" placeholder="Valeur" />
     <p class="av__hint">
