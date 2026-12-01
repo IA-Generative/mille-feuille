@@ -93,6 +93,8 @@ Un document où le groupe a été trouvé là où il était attendu (labels, zon
 
 **Pages vérifiées.** Pour un champ de groupe, ce qu'une page « vérifiée en entier » couvre inclut le groupe, sa cardinalité, sa consigne et « plusieurs valeurs » : les changer remet la page « à revérifier » pour ces champs seulement. Changer les labels, les zones ou les champs d'identification ne le fait pas.
 
+**Agents et conversation.** L'outil `view_entities` (agents, conversation, réponses préparées) rend les valeurs des groupes **par objet**, d'après l'analyse courante, avec les champs absents ; elles ne figurent plus dans la liste à plat, qui fusionne les valeurs identiques.
+
 **Pas encore fait** : agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
 
 ## Texte brut, span et bbox d'une valeur sémantique
