@@ -20,8 +20,10 @@ export interface PageEntity {
   /** Ajoutée à la main : elle se corrige et se retire, sans prédiction à juger. */
   manual?: boolean;
   outOfScope: boolean;
-  /** Objet d'un groupe d'extraction auquel la valeur appartient. */
+  /** Objet d'un groupe d'extraction auquel la valeur appartient (« Infraction 2 »). */
   object?: string;
+  groupName?: string;
+  groupObject?: number;
   boxes: NonNullable<PagePrediction["boxes"]>;
   passages: NonNullable<PagePrediction["passages"]>;
 }
@@ -33,6 +35,21 @@ const versionState = (version: any): PageEntity["state"] => {
   if (version?.validation_status === "validé") return "validé";
   return version?.origin === "instructor" ? "corrigé" : "modèle";
 };
+
+/** L'objet d'une valeur : ce que dit l'élément fait foi (elle a pu être déplacée), sinon la prédiction. */
+function objectOf(element: any, predicted?: string): Pick<PageEntity, "object" | "groupName" | "groupObject"> {
+  const [name, number] = [element?.group_name, element?.retained_version?.group_object];
+  if (name && number) return { object: `${name} ${number}`, groupName: name, groupObject: number };
+  const found = predicted?.match(/^(.*) (\d+)$/);
+  return found ? { object: predicted, groupName: found[1], groupObject: Number(found[2]) } : {};
+}
+
+/** Hors groupe d'abord, puis par groupe et numéro d'objet ; par nom et valeur à l'intérieur. */
+const byObjectThenName = (a: PageEntity, b: PageEntity) =>
+  (a.groupName ?? "").localeCompare(b.groupName ?? "", "fr") ||
+  (a.groupObject ?? 0) - (b.groupObject ?? 0) ||
+  a.name.localeCompare(b.name, "fr") ||
+  a.value.localeCompare(b.value, "fr");
 
 export function entitiesOfPage(page: DocumentPage, documentId: string, elements: any[]): PageEntity[] {
   const entityElements = elements.filter((e) => e.kind === "entity" && e.retained_version);
@@ -66,7 +83,7 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
       elementId: element?.id,
       versionId: retained?.id,
       outOfScope: prediction.inScope === false,
-      object: prediction.object,
+      ...objectOf(element, prediction.object),
       // Une valeur rejetée reste dans la liste, sans zone ni surlignage.
       boxes: state === "rejeté" ? [] : boxes,
       zoneCorrected: !!drawn && state !== "rejeté",
@@ -89,9 +106,10 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
       origin: "ajoutée à la main",
       state: rejected ? "rejeté" : "modèle",
       outOfScope: false,
+      ...objectOf(element),
       boxes: box && !rejected ? [{ xMin: box.xMin, yMin: box.yMin, xMax: box.xMax, yMax: box.yMax }] : [],
       passages: element.passage && !rejected ? [{ start: element.passage.char_start, end: element.passage.char_end }] : [],
     });
   }
-  return result.sort((a, b) => a.name.localeCompare(b.name, "fr") || a.value.localeCompare(b.value, "fr"));
+  return result.sort(byObjectThenName);
 }

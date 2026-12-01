@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import type { ExtractionBox } from "@/types/dossierExtraction";
 
-/** Image d'une page avec des rectangles numérotés par-dessus. `active` : indice du groupe mis en avant. */
-defineProps<{
+/** Image d'une page avec des rectangles numérotés par-dessus. `active` : indice du ou des groupes mis en avant. */
+const props = defineProps<{
   src: string;
   alt: string;
   groups: { label: string; boxes: ExtractionBox[] }[];
-  active: number | null;
+  active: number | number[] | null;
   /** Où les valeurs ont été **demandées** : en pointillés, nommées, derrière les zones trouvées. */
   asked?: { label: string; boxes: ExtractionBox[] }[];
 }>();
 const emit = defineEmits<{ select: [index: number] }>();
+const isActive = (index: number) => (Array.isArray(props.active) ? props.active.includes(index) : props.active === index);
 
 const style = (box: ExtractionBox) => ({
   left: `${box.xMin * 100}%`,
@@ -36,8 +37,8 @@ const style = (box: ExtractionBox) => ({
         :key="i"
         class="extraction-viewer__box"
         :class="{
-          'extraction-viewer__box--active': active === index,
-          'extraction-viewer__box--dim': active !== null && active !== index,
+          'extraction-viewer__box--active': isActive(index),
+          'extraction-viewer__box--dim': active !== null && !isActive(index),
         }"
         :style="style(box)"
         aria-hidden="true"

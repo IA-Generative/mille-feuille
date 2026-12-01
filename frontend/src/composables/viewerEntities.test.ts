@@ -92,3 +92,29 @@ describe("valeurs d'une page", () => {
     expect([withdrawn.state, withdrawn.boxes, withdrawn.passages]).toEqual(["rejeté", [], []]);
   });
 });
+
+describe("objets dans la liseuse", () => {
+  it("suit l'objet de l'élément après un déplacement, et range par objet", () => {
+    const prediction = (id: string, name: string, object: string) => ({ id, kind: "entity", name, value: id, source: "textual", object });
+    const page = {
+      id: "p1",
+      pageNumber: 1,
+      predictions: [prediction("a", "lieu", "Infraction 2"), prediction("b", "date", "Infraction 1"), prediction("c", "avocat", "")],
+    } as any;
+    const moved = {
+      id: "e",
+      kind: "entity",
+      group_name: "Infraction",
+      latest_model_version: { prediction_id: "a" },
+      retained_version: { value: { value: "a" }, group_object: 1, origin: "instructor" },
+    };
+
+    const entities = entitiesOfPage(page, "doc", [moved]);
+
+    expect(entities.map((e) => [e.name, e.object])).toEqual([
+      ["avocat", undefined],
+      ["date", "Infraction 1"],
+      ["lieu", "Infraction 1"],
+    ]);
+  });
+});

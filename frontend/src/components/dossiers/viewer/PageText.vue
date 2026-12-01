@@ -5,7 +5,8 @@ import { segments, selectionIn, type Range, type Selected } from "@/composables/
 
 // Le texte extrait d'une page, avec les passages d'où viennent les valeurs, numérotés comme leurs zones. Les numéros
 // sont dessinés par le style : une sélection copiée ne les emporte pas.
-const props = defineProps<{ content: string; ranges: Range[]; active: number | null; selected: number | null }>();
+const props = defineProps<{ content: string; ranges: Range[]; active: number | number[] | null; selected: number | null }>();
+const isActive = (index: number) => (Array.isArray(props.active) ? props.active.includes(index) : props.active === index);
 const emit = defineEmits<{ select: [index: number]; selection: [selected: Selected | null] }>();
 const readSelection = () => root.value && emit("selection", selectionIn(root.value, window.getSelection()));
 
@@ -28,7 +29,7 @@ watch(
   <pre ref="root" class="pt" tabindex="0" @mouseup="readSelection" @keyup="readSelection"><template v-for="(part, i) in parts" :key="i"><mark
     v-if="part.indexes.length"
     class="pt__mark"
-    :class="{ 'pt__mark--active': active !== null && part.indexes.includes(active), 'pt__mark--overlap': part.indexes.length > 1 }"
+    :class="{ 'pt__mark--active': part.indexes.some(isActive), 'pt__mark--overlap': part.indexes.length > 1 }"
     :data-values="part.indexes.join(' ')"
     :data-number="part.starts.length ? part.starts.map((n) => n + 1).join(',') : null"
     @click="emit('select', part.indexes[0])"
