@@ -12,7 +12,7 @@ import type { EntityResult } from "@/types";
 const props = defineProps<{ entity: EntityResult; src?: string; pageNumber: number }>();
 const emit = defineEmits<{ close: [] }>();
 
-const SOURCES: Record<string, string> = { textual: "Texte", visual: "Visuel", gliner: "GLiNER" };
+const SOURCES: Record<string, string> = { textual: "Texte", visual: "Visuel", gliner: "Simple" };
 
 const dialog = ref<HTMLDialogElement | null>(null);
 const natural = ref<{ width: number; height: number } | null>(null);

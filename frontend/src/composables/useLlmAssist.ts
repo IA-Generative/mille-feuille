@@ -12,7 +12,7 @@ export function hasEnoughWords(text: string): boolean {
   return text.trim().split(/\s+/).filter(Boolean).length >= MIN_ASSIST_WORDS;
 }
 
-export const ASSIST_MIN_WORDS_HINT = `Saisissez au moins ${MIN_ASSIST_WORDS} mots pour utiliser l'aide LLM.`;
+export const ASSIST_MIN_WORDS_HINT = `Saisissez au moins ${MIN_ASSIST_WORDS} mots pour utiliser l'aide IA.`;
 
 export async function suggestClassificationPrompt(draft: string = "", model: string | null = null): Promise<string> {
   const context = draft.trim()

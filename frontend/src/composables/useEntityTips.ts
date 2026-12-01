@@ -8,15 +8,15 @@ export interface EntityWarning {
 // Mots entiers seulement (« passeport » ne compte pas), lettres accentuées comprises.
 const NEGATION = /(?<!\p{L})(jamais|pas|ni|sauf)(?!\p{L})/iu;
 
-/** Ce qui, dans une entité confiée à GLiNER, la ferait mieux traiter par le LLM. Rien pour une entité sémantique. */
+/** Ce qui, dans une entité de nature simple, la ferait mieux traiter par l'IA. Rien pour une entité sémantique. */
 export function entityWarnings(entity: Pick<EntityDefinition, "nature" | "type" | "definition">): EntityWarning[] {
   if (entity.nature === "sémantique") return [];
   const warnings: EntityWarning[] = [];
   if (entity.type === "booléen") {
-    warnings.push({ key: "boolean", message: "Un oui ou non n'est pas un morceau de texte : GLiNER ne sait pas l'extraire." });
+    warnings.push({ key: "boolean", message: "Un oui ou non n'est pas un morceau de texte : l'extraction simple ne sait pas le traiter." });
   }
   if (NEGATION.test(entity.definition)) {
-    warnings.push({ key: "negation", message: "La définition dit ce qu'il ne faut pas prendre : GLiNER ne comprend pas les négations." });
+    warnings.push({ key: "negation", message: "La définition dit ce qu'il ne faut pas prendre : l'extraction simple ne comprend pas les négations." });
   }
   return warnings;
 }

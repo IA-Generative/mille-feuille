@@ -80,7 +80,7 @@ function formatOutputVersionContent(output: boolean) {
       :prompt="agent.prompt"
       :versions="agent.promptVersions"
       :suggest-prompt="suggestAgentPrompt"
-      suggest-label="Structurer la description avec le LLM"
+      suggest-label="Structurer la description avec l'IA"
       @save="savePrompt"
       @restore="restorePromptVersion"
     />

@@ -7,7 +7,7 @@ import { useModels } from "@/composables/useModels";
 withDefaults(
   defineProps<{ label?: string; compact?: boolean; loading?: boolean; disabled?: boolean; disabledHint?: string; describedby?: string }>(),
   {
-    label: "Aide LLM",
+    label: "Aide IA",
     compact: false,
     loading: false,
     disabled: false,

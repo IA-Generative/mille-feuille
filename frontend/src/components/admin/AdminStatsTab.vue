@@ -100,7 +100,7 @@ defineExpose({ fetchStats });
         </div>
 
         <div class="admin-stats__panel">
-          <h3 class="fr-text--lg fr-mb-1w">Top modèles LLM</h3>
+          <h3 class="fr-text--lg fr-mb-1w">Top modèles d'IA</h3>
           <div v-if="adminStats.top_models.length === 0" class="fr-text--sm">Aucun modèle utilisé.</div>
           <ul v-else class="admin-stats__models">
             <li v-for="(model, i) in adminStats.top_models" :key="model.model" class="admin-stats__model">

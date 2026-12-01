@@ -41,7 +41,7 @@ async function applySuggestion(model: string | null) {
   try {
     description.value = await suggestAnalyseDescription(description.value, model);
   } catch (failure) {
-    error.value = userMessage(failure, "Échec de l'aide LLM.");
+    error.value = userMessage(failure, "Échec de l'aide IA.");
   } finally {
     isSuggesting.value = false;
   }
@@ -95,7 +95,7 @@ async function save() {
       class="fr-mt-2w"
     />
     <LlmAssistButton
-      label="Structurer la description avec le LLM"
+      label="Structurer la description avec l'IA"
       class="fr-mt-2w"
       :loading="isSuggesting"
       :disabled="!hasEnoughWords(description)"

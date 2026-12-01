@@ -33,7 +33,7 @@ async function applySuggestion(suggestionModel: string | null) {
   try {
     description.value = await suggestAnalyseDescription(description.value, suggestionModel);
   } catch (error) {
-    alert(error instanceof Error ? error.message : "Échec de l'aide LLM.");
+    alert(error instanceof Error ? error.message : "Échec de l'aide IA.");
   } finally {
     isSuggesting.value = false;
   }
@@ -75,7 +75,7 @@ async function submit() {
     <CreationGroupsField v-if="opened" v-model="groupIds" />
     <p v-if="error" class="fr-error-text" role="alert">{{ error }}</p>
     <LlmAssistButton
-      label="Structurer la description avec le LLM"
+      label="Structurer la description avec l'IA"
       class="fr-mt-2w"
       :loading="isSuggesting"
       :disabled="!hasEnoughWords(description)"

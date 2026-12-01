@@ -57,7 +57,7 @@ async function applySuggestion(model: string | null) {
     announce("Prompt généré, aperçu affiché.");
   } catch (error) {
     statusMessage.value = "";
-    alert(error instanceof Error ? error.message : "Échec de l'aide LLM.");
+    alert(error instanceof Error ? error.message : "Échec de l'aide IA.");
   } finally {
     isSuggesting.value = false;
   }

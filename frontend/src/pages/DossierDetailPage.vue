@@ -665,7 +665,7 @@ async function onDeleteConversation() {
         v-if="dossier.suggestionStatus === 'en_cours'"
         type="info"
         title="Génération en cours..."
-        description="Le LLM analyse les résumés des documents pour identifier les analyses les plus pertinentes."
+        description="L'IA analyse les résumés des documents pour identifier les analyses les plus pertinentes."
         small
       />
 
@@ -673,7 +673,7 @@ async function onDeleteConversation() {
         v-else-if="dossier.suggestionStatus === 'en_attente'"
         type="info"
         title="Aucune suggestion générée"
-        description="Cliquez sur « Générer les suggestions » pour que le LLM propose des analyses pertinentes à partir des résumés des documents."
+        description="Cliquez sur « Générer les suggestions » pour que l'IA propose des analyses pertinentes à partir des résumés des documents."
         small
       />
 

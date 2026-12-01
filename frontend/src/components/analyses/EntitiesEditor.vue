@@ -28,9 +28,12 @@ const emit = defineEmits<{ save: [EntityDefinition[]]; restore: [string] }>();
 
 const entityTypes: EntityType[] = ["texte", "date", "nombre", "booléen", "identifiant"];
 const entityNatures: { value: EntityNature; text: string }[] = [
-  { value: "entité", text: "Entité (GLiNER)" },
-  { value: "sémantique", text: "Sémantique (LLM)" },
+  { value: "entité", text: "Simple" },
+  { value: "sémantique", text: "Sémantique (IA)" },
 ];
+
+// La valeur enregistrée reste « entité » ; à l'écran, cette nature s'appelle « simple ».
+const natureLabel = (nature: EntityNature | undefined) => (nature === "sémantique" ? "sémantique" : "simple");
 
 const draftEntities = ref<EntityDefinition[]>(cloneEntities(props.entities));
 const isDirty = ref(false);
@@ -105,7 +108,7 @@ async function applySuggestions(model: string | null) {
     announce("Liste proposée : vérifiez-la, puis enregistrez.");
   } catch (error) {
     statusMessage.value = "";
-    alert(error instanceof Error ? error.message : "Échec de l'aide LLM.");
+    alert(error instanceof Error ? error.message : "Échec de l'aide IA.");
   } finally {
     isSuggestingList.value = false;
   }
@@ -119,7 +122,7 @@ async function applyDefinitionSuggestion(entity: EntityDefinition, model: string
     entity.type = suggestion.type;
     if (suggestion.nature) entity.nature = suggestion.nature;
   } catch (error) {
-    alert(error instanceof Error ? error.message : "Échec de l'aide LLM.");
+    alert(error instanceof Error ? error.message : "Échec de l'aide IA.");
   } finally {
     suggestingDefinitionId.value = null;
   }
@@ -132,7 +135,7 @@ function save() {
 
 function formatVersionContent(entities: EntityDefinition[]) {
   return entities.length > 0
-    ? entities.map((entity) => `${entity.name || "(sans nom)"} (${entity.nature ?? "entité"}, ${entity.type})`).join(", ")
+    ? entities.map((entity) => `${entity.name || "(sans nom)"} (${natureLabel(entity.nature)}, ${entity.type})`).join(", ")
     : "(aucune entité)";
 }
 </script>
@@ -168,7 +171,7 @@ function formatVersionContent(entities: EntityDefinition[]) {
               <span>{{ item.name || "(sans nom)" }}</span>
               <span class="fr-badge fr-badge--sm fr-badge--blue-ecume">{{ item.type }}</span>
               <span class="fr-badge fr-badge--sm fr-badge--no-icon" :class="item.nature === 'sémantique' ? 'fr-badge--purple-glycine' : 'fr-badge--green-menthe'">
-                {{ item.nature }}
+                {{ natureLabel(item.nature) }}
               </span>
               <span v-for="name in labelNamesOf(item)" :key="name" class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">{{ name }}</span>
               <span v-if="item.zones.length > 0" class="fr-badge fr-badge--sm fr-badge--no-icon">

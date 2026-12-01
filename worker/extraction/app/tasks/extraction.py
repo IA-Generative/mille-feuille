@@ -462,7 +462,7 @@ def _extract_with_gliner(
             api_client.journal(
                 client,
                 step_id,
-                f"Document {str(document['id'])[:8]} : GLiNER en échec, {type(error).__name__} : {error}",
+                f"Document {str(document['id'])[:8]} : extraction simple en échec, {type(error).__name__} : {error}",
                 "warning",
             )
             failed += 1
@@ -546,7 +546,7 @@ def _extract_scoped(
                 api_client.journal(
                     client,
                     step_id,
-                    f"{names}{where} : {semantic} entité(s) par le LLM en {time.monotonic() - started:.1f} s",
+                    f"{names}{where} : {semantic} entité(s) par l'IA en {time.monotonic() - started:.1f} s",
                 )
                 if settings.GLINER_ENABLED:
                     started = time.monotonic()
@@ -556,10 +556,10 @@ def _extract_scoped(
                     api_client.journal(
                         client,
                         step_id,
-                        f"{names}{where} : {found} entité(s) par GLiNER en {time.monotonic() - started:.1f} s",
+                        f"{names}{where} : {found} entité(s) par l'extraction simple en {time.monotonic() - started:.1f} s",
                     )
                     if failed:
-                        notes.append(f"{names} : GLiNER en échec sur {failed} document(s)")
+                        notes.append(f"{names} : extraction simple en échec sur {failed} document(s)")
         pages_read = max(pages_read, len(group_pages))
         if elsewhere:
             notes.append(f"{names} : {elsewhere} valeur(s) trouvée(s) hors de l'endroit demandé")
@@ -588,11 +588,11 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
             definitions = api_client.get_analyse_definitions(client, analyse_id)
             entity_defs = definitions["extraction"]["entities"]
             extraction_prompt = definitions["extraction"]["prompt"]
-            gliner = f", {settings.GLINER_MODEL} (entités nommées)" if settings.GLINER_ENABLED else ""
+            simple = ", et extraction simple" if settings.GLINER_ENABLED else ""
             api_client.journal(
                 client,
                 step_id,
-                f"{len(entity_defs)} entité(s) définie(s). Modèles : {settings.LLM_MODEL}{gliner}",
+                f"{len(entity_defs)} entité(s) définie(s). Modèle : {settings.LLM_MODEL}{simple}",
             )
 
             if not entity_defs:
@@ -629,9 +629,9 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
             for note in notes:
                 api_client.journal(client, step_id, note, "warning")
 
-            output = f"{llm_entities} entité(s) extraite(s) par le LLM sur {pages_read} page(s)"
+            output = f"{llm_entities} entité(s) extraite(s) par l'IA sur {pages_read} page(s)"
             if settings.GLINER_ENABLED:
-                output += f", {gliner_entities} par GLiNER"
+                output += f", {gliner_entities} par l'extraction simple"
             if notes:
                 output += " — " + " ; ".join(notes)
             if step_id:
