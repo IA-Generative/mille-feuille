@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.94.0](https://github.com/IA-Generative/mille-feuille/compare/v0.93.0...v0.94.0) (2026-12-01)
+
+
+### Features
+
+* **backend:** donner les objets des groupes aux agents et à la conversation ([a6a4660](https://github.com/IA-Generative/mille-feuille/commit/a6a4660478061204952705c614172d77fb05449f))
+* enregistrer l'objet d'une valeur annotée dans la liseuse ([d446ee5](https://github.com/IA-Generative/mille-feuille/commit/d446ee5abf7a5a0531841295eb8238cc45ec39f0))
+* enregistrer les corrections des objets et les garder d'une relance à l'autre ([177d750](https://github.com/IA-Generative/mille-feuille/commit/177d750fd574f2952e9067187add99b018ccfe5f))
+* enregistrer les groupes d'extraction et extraire un objet par ligne ([75523c1](https://github.com/IA-Generative/mille-feuille/commit/75523c1846dd54f5636994fcf080c27a3779c9d0))
+* **frontend:** afficher la mesure par objet des groupes (données simulées) ([996e93e](https://github.com/IA-Generative/mille-feuille/commit/996e93ef19b02cbb523ee459e0ec7c39a9b270ab))
+* **frontend:** choisir l'objet d'une valeur annotée dans la liseuse (pas encore enregistré) ([316794a](https://github.com/IA-Generative/mille-feuille/commit/316794a8e7b01397989eb3157e28095e3f4b65b1))
+* **frontend:** corriger les objets d'un groupe (données simulées) ([68f7d00](https://github.com/IA-Generative/mille-feuille/commit/68f7d0082c674b6a8e4164bc4b43ba2f058e27e1))
+* **frontend:** définir des groupes d'extraction (données simulées) ([37e492a](https://github.com/IA-Generative/mille-feuille/commit/37e492a1adc3383c8bba2b9c31c472bcf06d50a4))
+* **frontend:** modifier les champs dans le groupe et masquer les entités rangées ([677e90f](https://github.com/IA-Generative/mille-feuille/commit/677e90fa168bd86802d6848afcc6a1949e34dccc))
+* **frontend:** montrer comment reprendre un groupe dans un modèle de document (aperçu) ([5508260](https://github.com/IA-Generative/mille-feuille/commit/550826001cb9011eedb902bc23bed287467ff7b6))
+* **frontend:** ranger la liseuse par objet et valider un objet d'un geste ([76bd27f](https://github.com/IA-Generative/mille-feuille/commit/76bd27f6259fa41765dc6fd845dfca9d4985a269))
+* mesurer les objets des groupes sur le jeu de référence ([c0d5dac](https://github.com/IA-Generative/mille-feuille/commit/c0d5dace5eb4a3c628926a6ae26f13b9a7cb3510))
+* mettre à revoir les valeurs des objets gardés distincts par doute ([c397682](https://github.com/IA-Generative/mille-feuille/commit/c397682079a793645177df41d624faa57cd7bf2c))
+* présenter les objets d'un dossier et ne rapprocher que les valeurs d'un même objet ([b88e884](https://github.com/IA-Generative/mille-feuille/commit/b88e884cd476aeaf113f688ec6130fa737e94b21))
+* ranger les résultats d'un dossier par groupe, un objet par ligne ([6ed3d72](https://github.com/IA-Generative/mille-feuille/commit/6ed3d72049f59cf8c8806e4e5f18931ecf737b68))
+* remplir les modèles de documents avec les objets d'un groupe ([f2a42a8](https://github.com/IA-Generative/mille-feuille/commit/f2a42a86ce07aff0a5f3a3f172c429f1b2cb6590))
+* retirer les entités liées, remplacées par les groupes d'extraction ([c4454a9](https://github.com/IA-Generative/mille-feuille/commit/c4454a9dcf6d3edbd5635ae27da6d8d0ffd34e82))
+
+
+### Bug Fixes
+
+* **backend:** ne pas reporter à la relance un geste annulé ([517f8a2](https://github.com/IA-Generative/mille-feuille/commit/517f8a2500f0042c959b31a9603ff5b8ea9f0d81))
+* **backend:** remettre à revérifier les pages quand un groupe change ([982076f](https://github.com/IA-Generative/mille-feuille/commit/982076f39d66e882f867f61e9abfdbc482712e6d))
+* rattacher à une page les valeurs ajoutées dans les objets ([ec6335c](https://github.com/IA-Generative/mille-feuille/commit/ec6335cc43d16c72e27b37c7b777b24e308a3eb9))
+
 ## [0.93.0](https://github.com/IA-Generative/mille-feuille/compare/v0.92.0...v0.93.0) (2026-12-01)
 
 
