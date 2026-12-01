@@ -3,14 +3,24 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import ExtractionExplorer from "@/components/dossiers/extraction/ExtractionExplorer.vue";
+import ExtractionObjects from "@/components/dossiers/extraction/ExtractionObjects.vue";
+import { objectTables } from "@/composables/groupObjects";
 import { useDossierExtractions } from "@/composables/useDossierExtractions";
 
 const props = defineProps<{ dossierId: string }>();
 
-const { documents, isLoading, error, load } = useDossierExtractions(props.dossierId);
+const { documents, groups, isLoading, error, load } = useDossierExtractions(props.dossierId);
 const selectedId = ref<string | undefined>(undefined);
 
 const selected = computed(() => documents.value.find((d) => d.id === selectedId.value) ?? documents.value[0]);
+
+const tables = computed(() => (selected.value ? objectTables(selected.value, groups.value) : []));
+const explorer = ref<InstanceType<typeof ExtractionExplorer>>();
+
+function showPage(pageNumber: number) {
+  explorer.value?.goToPage(pageNumber);
+  explorer.value?.$el.scrollIntoView?.({ behavior: "smooth", block: "start" });
+}
 
 // Le sélecteur démarre sur le premier document (sans valeur, il s'afficherait vide).
 watch(documents, (all) => {
@@ -35,7 +45,9 @@ onMounted(load);
       </div>
       <h3 v-else class="fr-text--md extraction-results__title">{{ documents[0].name }}</h3>
 
-      <ExtractionExplorer :key="selected.id" :dossier-id="dossierId" :document="selected" />
+      <ExtractionObjects v-for="table in tables" :key="`${selected.id}-${table.name}`" :table="table" @goto="showPage" />
+
+      <ExtractionExplorer ref="explorer" :key="selected.id" :dossier-id="dossierId" :document="selected" />
     </template>
   </div>
 </template>

@@ -85,9 +85,9 @@ Un **groupe** réunit des entités qui décrivent un même objet : le requérant
 
 Un document où le groupe a été trouvé là où il était attendu (labels, zones) n'est pas relu ailleurs pour lui. Une réponse illisible fait échouer l'étape.
 
-**Résultats.** Chaque prédiction d'un champ porte `group_name` et `group_object` (numéro de l'objet dans le document).
+**Résultats.** Chaque prédiction d'un champ porte `group_name` et `group_object` (numéro de l'objet dans le document). La vue des résultats d'un dossier les range en fiche (groupe unique) ou en tableau, avec les champs de `GET /api/dossiers/{id}/extraction-groups` ; une valeur mène à sa page.
 
-**Pas encore fait** : corriger ou déplacer des objets et les retrouver d'une relance à l'autre (#781), affichage en tableau (#782), mesure par objet (#783), agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
+**Pas encore fait** : corriger ou déplacer des objets et les retrouver d'une relance à l'autre (#781), mesure par objet (#783), agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
 
 ## Texte brut, span et bbox d'une valeur sémantique
 

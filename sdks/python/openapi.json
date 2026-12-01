@@ -6074,6 +6074,33 @@
     "title": "DossierExtractedDocument",
     "type": "object"
    },
+   "DossierExtractionGroupOut": {
+    "description": "Un groupe d'extraction de l'analyse du dossier et ses champs, dans l'ordre : de quoi ranger les valeurs par objet\net montrer les champs restés vides.",
+    "properties": {
+     "cardinality": {
+      "title": "Cardinality",
+      "type": "string"
+     },
+     "fields": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "cardinality",
+     "fields"
+    ],
+    "title": "DossierExtractionGroupOut",
+    "type": "object"
+   },
    "DossierGroupOut": {
     "properties": {
      "created_at": {
@@ -33532,6 +33559,59 @@
     "summary": "List Dossier Event Actors",
     "tags": [
      "Journal du dossier"
+    ]
+   }
+  },
+  "/api/dossiers/{dossier_id}/extraction-groups": {
+   "get": {
+    "description": "Les groupes d'extraction de l'analyse du dossier, tels qu'ils sont définis aujourd'hui.",
+    "operationId": "get_dossier_extraction_groups_api_dossiers__dossier_id__extraction_groups_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DossierExtractionGroupOut"
+         },
+         "title": "Response Get Dossier Extraction Groups Api Dossiers  Dossier Id  Extraction Groups Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Dossier Extraction Groups",
+    "tags": [
+     "Dossiers"
     ]
    }
   },

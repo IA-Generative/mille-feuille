@@ -1,7 +1,7 @@
 import { ref } from "vue";
 
 import { reviseExtractions } from "@/composables/reviseExtractions";
-import type { ExtractedDocument } from "@/types/dossierExtraction";
+import type { ExtractedDocument, ExtractionGroupFields } from "@/types/dossierExtraction";
 import { apiFetch, userMessage } from "@/utils/api";
 
 function mapDocument(api: any): ExtractedDocument {
@@ -20,6 +20,8 @@ function mapDocument(api: any): ExtractedDocument {
         source: entity.source,
         inScope: entity.in_scope ?? undefined,
         object: entity.group_name ? `${entity.group_name} ${entity.group_object}` : undefined,
+        groupName: entity.group_name ?? undefined,
+        groupObject: entity.group_object ?? undefined,
         pages: entity.pages,
         passages: (entity.passages ?? []).map((p: any) => ({ text: p.text, charStart: p.char_start, charEnd: p.char_end })),
         boxes: entity.boxes.map((b: any) => ({ xMin: b.x_min, yMin: b.y_min, xMax: b.x_max, yMax: b.y_max })),
@@ -42,6 +44,7 @@ async function currentElements(dossierId: string): Promise<any[]> {
 /** Entités d'un dossier, document par document puis page par page, avec leurs zones. */
 export function useDossierExtractions(dossierId: string) {
   const documents = ref<ExtractedDocument[]>([]);
+  const groups = ref<ExtractionGroupFields[]>([]);
   const isLoading = ref(false);
   const error = ref<string | undefined>(undefined);
 
@@ -51,6 +54,8 @@ export function useDossierExtractions(dossierId: string) {
     try {
       const data = await apiFetch<any[]>(`/api/dossiers/${dossierId}/extractions`);
       documents.value = reviseExtractions(data.map(mapDocument), await currentElements(dossierId));
+      // Un complément : sans eux, les objets s'affichent avec les seuls champs trouvés.
+      groups.value = await apiFetch<ExtractionGroupFields[]>(`/api/dossiers/${dossierId}/extraction-groups`).catch(() => []);
     } catch (e) {
       error.value = userMessage(e, "Impossible de charger les documents extraits.");
     } finally {
@@ -58,5 +63,5 @@ export function useDossierExtractions(dossierId: string) {
     }
   }
 
-  return { documents, isLoading, error, load };
+  return { documents, groups, isLoading, error, load };
 }
