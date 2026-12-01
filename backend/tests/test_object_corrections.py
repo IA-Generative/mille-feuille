@@ -182,3 +182,16 @@ def test_objects_are_matched_on_what_identifies_them() -> None:
 
 def test_correcting_objects_needs_the_right_to_validate() -> None:
     assert for_dossier("POST", "/analyses-dossier/abc/objects") == Permission.DOSSIER_VALIDATE
+
+
+def test_an_undone_gesture_is_not_carried_over(client: TestClient) -> None:
+    dossier = Grouped(client)
+    dossier.extract(TWO, FP_EXT)
+    dossier.change([_of(dossier.element(2, "lieu"), 1)])
+    moved = next(e for e in dossier.elements() if e["retained_version"]["value"]["value"] == "Bourg")
+    dossier.change([_of(moved, 2)])
+
+    dossier.extract(TWO, FP_EXT_CHANGED)
+
+    assert len(dossier.table()) == 4
+    assert not any(e["needs_review"] for e in dossier.elements())
