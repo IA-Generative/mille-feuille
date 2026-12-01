@@ -4,6 +4,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from app.agent.documents import load_dossier
+from app.db import async_session_factory
 from app.services.object_carryover import match_objects
 from app.services.permissions import Permission
 from app.services.required_permission import for_dossier
@@ -256,3 +258,21 @@ def test_an_annotation_cannot_give_an_object_to_what_has_none(client: TestClient
     assert annotate("avocat", group_object=1).status_code == 422
     assert annotate("nom", group_object=2).status_code == 422
     assert annotate("nom").json()["retained_version"]["group_object"] == 1
+
+
+def test_agents_read_the_objects_as_they_stand(client: TestClient) -> None:
+    dossier = Grouped(client)
+    dossier.extract(TWO, FP_EXT)
+    dossier.change([_of(dossier.element(2, "lieu"), 1)])
+    dossier.change([{"definition_name": "lieu", "value": "Rocade", "object": 2}])
+
+    async def read():
+        async with async_session_factory() as db:
+            return await load_dossier(db, dossier.id)
+
+    objects = client.portal.call(read)["objects"]
+
+    assert [(o["number"], [v["value"] for v in o["values"]], o["missing"]) for o in objects] == [
+        (1, ["2026-02-02", "Villefictive", "Bourg"], []),
+        (2, ["2026-03-14", "Rocade"], []),
+    ]

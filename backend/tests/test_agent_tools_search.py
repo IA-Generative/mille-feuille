@@ -369,3 +369,39 @@ def test_values_and_labels_added_by_hand_are_listed_unless_withdrawn() -> None:
     entities = tools.view_entities()
     assert "loyer: 800 (CNI.pdf p.1, ajoutée à la main)" in entities and "900" not in entities
     assert "CNI.pdf p.1: Avenant (ajouté à la main)" in tools.view_classifications()
+
+
+def test_view_entities_gives_each_object_with_its_own_values() -> None:
+    def predicted(name: str, value: str, number: int) -> dict:
+        return {"kind": "entity", "name": name, "value": value, "group_name": "Infraction", "group_object": number}
+
+    def item(number: int, date: str, missing: list[str]) -> dict:
+        values = [
+            {"field": "date", "value": date, "page": 1, "review": False},
+            {"field": "lieu", "value": "Villefictive", "page": 1, "review": number == 2},
+        ]
+        return {"document_id": "d1", "group": "Infraction", "number": number, "values": values, "missing": missing}
+
+    page = {
+        "id": "p1",
+        "page_number": 1,
+        "content": "",
+        "predictions": [
+            predicted("lieu", "Villefictive", 1),
+            predicted("lieu", "Villefictive", 2),
+            {"kind": "entity", "name": "avocat", "value": "Me Exemple"},
+        ],
+    }
+    dossier = {
+        "documents": [{"id": "d1", "name": "requete.pdf", "pages": [page]}],
+        "objects": [item(1, "02/02", ["points"]), item(2, "14/03", [])],
+    }
+
+    result = AgentTools(dossier).view_entities()
+
+    # Le même lieu apparaît dans chaque objet, et pas une troisième fois dans la liste à plat.
+    assert result.count("lieu: Villefictive") == 2
+    assert "avocat: Me Exemple" in result
+    assert "Infraction 1 :\n    date: 02/02 (p.1)" in result
+    assert "Infraction 2 :\n    date: 14/03 (p.1)\n    lieu: Villefictive (p.1, à revoir)" in result
+    assert "absents : points" in result

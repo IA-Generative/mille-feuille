@@ -376,13 +376,15 @@ class AgentTools:
         source_note = f"Source du document : {source['name']}" + (f" — {description}" if description else "")
         return f"{header}\n{source_note}\n\n{content}"
 
-    def _manual(self, kind: str) -> list[tuple[str, str, str]]:
+    def _manual(self, kind: str, *, without_groups: bool = False) -> list[tuple[str, str, str]]:
         """(définition, valeur, « fichier p.N ») des éléments ajoutés à la main."""
         source = self._analysis or (self._reader.elements if self._reader else None)
         if source is None:
             return []
         found = []
         for element in source.manual_elements(kind):
+            if without_groups and element.get("group_name"):
+                continue
             value = element["retained_version"].get("value") or {}
             name = self._document_names.get(str(element["document_id"]), "")
             where = f"{name} p.{element.get('first_page_number')}"
@@ -412,11 +414,13 @@ class AgentTools:
         """Liste toutes les valeurs extraites : chaque valeur distincte d'une entité, avec les pages où elle est. La
         valeur d'un instructeur prime sur celle du modèle, une valeur rejetée ne compte pas."""
         seen: dict[tuple[str, str], dict] = {}
+        # Les valeurs des groupes sont rendues par objet, plus bas : les fusionner ici perdrait qui va avec quoi.
+        by_object = self._dossier.get("objects") is not None
         for page in self._pages_by_id.values():
             where = f"{page.get('_document_name', '')} p.{page['page_number']}"
             for pred in page.get("predictions", []):
                 value = _retained(pred)
-                if pred.get("kind") != "entity" or value is None:
+                if pred.get("kind") != "entity" or value is None or (by_object and pred.get("group_name")):
                     continue
                 entity = seen.setdefault(
                     (pred["name"], " ".join(value.split()).casefold()),
@@ -431,9 +435,13 @@ class AgentTools:
                 if where not in entity["pages"]:
                     entity["pages"].append(where)
                 entity["out"].append(pred.get("in_scope") is False)
-        manual = [f"  {name}: {value} ({where}, ajoutée à la main)" for name, value, where in self._manual("entity")]
+        manual = [
+            f"  {name}: {value} ({where}, ajoutée à la main)"
+            for name, value, where in self._manual("entity", without_groups=by_object)
+        ]
+        objects = self._objects_lines()
         if not seen and not manual:
-            return "Aucune entité extraite."
+            return "\n".join(objects) if objects else "Aucune entité extraite."
         lines = ["Entités extraites :"]
         for entity in sorted(seen.values(), key=lambda e: e["name"].casefold()):
             outside = ", trouvée hors de l'endroit demandé" if all(entity["out"]) else ""
@@ -441,7 +449,30 @@ class AgentTools:
                 f"  {entity['name']}: {entity['value']} "
                 f"(confiance: {entity.get('confidence', '?')}, {'; '.join(entity['pages'])}{outside})"
             )
-        return "\n".join(lines + manual)
+        return "\n".join(lines + manual + ([""] + objects if objects else []))
+
+    def _objects_lines(self) -> list[str]:
+        """Les objets des groupes, fichier par fichier : les valeurs d'un même objet vont ensemble."""
+        found = self._dossier.get("objects") or []
+        if not found:
+            return []
+        lines = [
+            "Objets extraits (les valeurs d'un même objet vont ensemble ; ne les mélange pas entre objets, et un champ "
+            "absent d'un objet n'est pas connu pour lui) :"
+        ]
+        current = None
+        for item in found:
+            if item["document_id"] != current:
+                current = item["document_id"]
+                lines.append(f" {self._document_names.get(current, '')} :")
+            lines.append(f"  {item['group']} {item['number']} :")
+            for value in item["values"]:
+                where = f"p.{value['page']}" if value.get("page") else "sans page"
+                review = ", à revoir" if value.get("review") else ""
+                lines.append(f"    {value['field']}: {value['value']} ({where}{review})")
+            if item["missing"]:
+                lines.append(f"    absents : {', '.join(item['missing'])}")
+        return lines
 
     def documents_overview(self) -> str:
         """Les fichiers du dossier et l'état de leur texte, à connaître avant de dire qu'il n'y a rien."""
