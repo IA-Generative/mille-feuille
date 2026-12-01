@@ -446,3 +446,55 @@ def test_a_page_says_which_example_page_it_was_visually_recognised_as(client: Te
     assert list(matches) == [page_1]
     assert matches[page_1]["example_id"] == example["id"] and matches[page_1]["page_number"] == 2
     assert matches[page_1]["key"].endswith(".pages/2.png")
+
+
+# --- Entités liées (#773) ---
+
+
+def test_a_link_holds_both_ways_and_follows_a_rename(client: TestClient) -> None:
+    analyse_id = _analyse(client)
+
+    nom, date, avocat = _put_entities(
+        client, analyse_id, [_entity("nom", linked_names=["avocat", "nom"]), _entity("date"), _entity("avocat")]
+    ).json()["extraction"]["entities"]
+
+    assert [nom["linked_names"], date["linked_names"], avocat["linked_names"]] == [["avocat"], [], ["nom"]]
+
+    # La liste est remplacée d'un bloc : l'écran envoie les noms tels qu'ils sont désormais.
+    renamed = _put_entities(
+        client, analyse_id, [{**nom, "linked_names": ["conseil"]}, {**avocat, "name": "conseil", "linked_names": []}]
+    ).json()["extraction"]["entities"]
+
+    assert [e["linked_names"] for e in renamed] == [["conseil"], ["nom"]]
+
+
+def test_a_link_to_an_entity_that_is_not_in_the_list_is_refused(client: TestClient) -> None:
+    response = _put_entities(client, _analyse(client), [_entity("nom", linked_names=["avocat"])])
+
+    assert response.status_code == 422
+    assert "avocat" in response.json()["detail"]
+
+
+def test_links_are_versioned_and_restored(client: TestClient) -> None:
+    analyse_id = _analyse(client)
+    saved = _put_entities(client, analyse_id, [_entity("nom", linked_names=["avocat"]), _entity("avocat")]).json()
+    unlinked = [{**e, "linked_names": []} for e in saved["extraction"]["entities"]]
+    after = _put_entities(client, analyse_id, unlinked).json()["extraction"]
+    assert [e["linked_names"] for e in after["entities"]] == [[], []]
+
+    version = next(v for v in after["entities_versions"] if v["content"] and v["content"][0].get("linked_names"))
+    restored = client.post(f"/api/analyses/{analyse_id}/extraction/entities/restore/{version['id']}").json()
+
+    assert [e["linked_names"] for e in restored["extraction"]["entities"]] == [["avocat"], ["nom"]]
+
+
+def test_the_worker_receives_the_links(client: TestClient) -> None:
+    analyse_id = _analyse(client)
+    _put_entities(client, analyse_id, [_entity("nom", linked_names=["avocat"]), _entity("avocat")])
+
+    definitions = client.get(
+        f"/api/internal/analyses/{analyse_id}",
+        headers={"X-App-Token": "dev-only-worker-token-not-for-prod"},
+    )
+
+    assert [e["linked_names"] for e in definitions.json()["extraction"]["entities"]] == [["avocat"], ["nom"]]

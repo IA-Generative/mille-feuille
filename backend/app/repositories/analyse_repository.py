@@ -67,6 +67,7 @@ class EntityInput:
     id: uuid.UUID | None = None
     label_ids: list[uuid.UUID] = field(default_factory=list)
     zones: list[dict] = field(default_factory=list)
+    linked_names: list[str] = field(default_factory=list)
 
 
 class StatusInUseError(Exception):
@@ -369,6 +370,7 @@ class AnalyseRepository:
                 "nature": entity.nature,
                 "label_ids": [str(label_id) for label_id in entity.label_ids],
                 "zones": entity.zones or [],
+                "linked_names": entity.linked_names or [],
             }
             for entity in entities
         ]
@@ -385,7 +387,25 @@ class AnalyseRepository:
             nature=item.get("nature", EntityNature.ENTITE),
             label_ids=[uuid.UUID(label_id) for label_id in item.get("label_ids") or []],
             zones=item.get("zones") or [],
+            linked_names=item.get("linked_names") or [],
         )
+
+    @staticmethod
+    def _entity_links(entities, *, strict: bool) -> list[list[str]]:
+        """Les liens de chaque entité de la liste, rendus symétriques et rangés dans l'ordre de la liste. Un nom absent
+        de la liste est refusé (écarté à la restauration d'une version) ; un lien sur soi-même est ignoré."""
+        names = [entity.name for entity in entities]
+        links: list[set[int]] = [set() for _ in entities]
+        for index, entity in enumerate(entities):
+            for name in entity.linked_names or []:
+                targets = [other for other, candidate in enumerate(names) if candidate == name]
+                if strict and not targets:
+                    raise DefinitionValidationError(f"« {entity.name} » : l'entité liée « {name} » n'existe pas.")
+                for other in targets:
+                    if names[other] != entity.name:
+                        links[index].add(other)
+                        links[other].add(index)
+        return [list(dict.fromkeys(names[other] for other in sorted(linked))) for linked in links]
 
     async def update_extraction_entities(
         self, analyse: Analyse, entities: "list[EntityInput | EntityDefinition]", *, allow_unknown_ids: bool = False
@@ -416,6 +436,8 @@ class AnalyseRepository:
                     zone["example_id"] = zone["page_number"] = None
             resolved.append(([labels[label_id] for label_id in wanted if label_id in labels], zones))
 
+        links = self._entity_links(entities, strict=not allow_unknown_ids)
+
         self._record_version(analyse, VersionedField.EXTRACTION_ENTITIES, self._entity_snapshot(analyse.entities))
         kept: list[EntityDefinition] = []
         for position, (incoming, (entity_labels, zones)) in enumerate(zip(entities, resolved, strict=True)):
@@ -425,6 +447,7 @@ class AnalyseRepository:
             row.name, row.definition = incoming.name, incoming.definition
             row.type, row.nature, row.position = incoming.type, incoming.nature, position
             row.labels, row.zones = entity_labels, zones
+            row.linked_names = links[position]
             kept.append(row)
         for entity_id, entity in existing.items():
             if entity_id not in ids:

@@ -170,6 +170,8 @@ class EntityDefinitionIn(_In):
     # Où chercher : les pages classées dans l'un de ces labels (aucun : tout le dossier) et, facultatif, ces zones.
     label_ids: list[uuid.UUID] = []
     zones: list[EntityZone] = Field(default_factory=list, max_length=20)
+    # Noms des entités qu'on peut confondre avec celle-ci : elles sont extraites dans le même appel.
+    linked_names: list[str] = Field(default_factory=list, max_length=20)
 
 
 class AgentCreate(_In):
@@ -264,6 +266,7 @@ class EntityDefinition(_Out):
     nature: EntityNature = EntityNature.ENTITE
     label_ids: list[uuid.UUID] = []
     zones: list[EntityZone] = []
+    linked_names: list[str] = []
 
 
 class Classification(_Out):

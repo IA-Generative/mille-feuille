@@ -42,6 +42,8 @@ Le worker `extraction` applique la portée (`worker/extraction/app/scope.py`) :
 
 Les empreintes de la relance incrémentale suivent les pages et le texte lus : changer un label ou une zone recalcule les unités de ce groupe, pas celles des autres.
 
+Des entités sémantiques **liées** sont lues aux endroits de chacune d'elles : voir [extraction par document](extraction-par-document.md#entités-liées).
+
 ## Pas encore fait
 
 - Les agents et les réponses préparées lisent les valeurs sans distinguer celles trouvées ailleurs.

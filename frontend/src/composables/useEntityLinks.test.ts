@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forgetEntity, linkEntities, linkedTo, unlinkEntities } from "@/composables/useEntityLinks";
+import { forgetEntity, linkedNamesOf, linkEntities, linkedTo, unlinkEntities, withLinkedIds } from "@/composables/useEntityLinks";
 import type { EntityDefinition } from "@/types/analyse";
 
 function entity(id: string): EntityDefinition {
@@ -26,6 +26,14 @@ describe("useEntityLinks", () => {
     unlinkEntities(entities, "avocat", "nom");
 
     expect(entities.map((item) => item.linkedIds)).toEqual([[], []]);
+  });
+
+  it("passe des noms de l'API aux identifiants, et retour après un renommage", () => {
+    const read = withLinkedIds([entity("nom"), entity("avocat")], [["avocat", "inconnue"], ["nom"]]);
+
+    expect(read.map((item) => item.linkedIds)).toEqual([["avocat"], ["nom"]]);
+    read[1].name = "conseil";
+    expect(linkedNamesOf(read, read[0])).toEqual(["conseil"]);
   });
 
   it("oublie une entité supprimée", () => {
