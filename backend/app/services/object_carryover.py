@@ -44,6 +44,17 @@ def _by_human(element: AnalysisElement) -> bool:
     return retained is not None and retained.origin == ElementVersionOrigin.INSTRUCTOR
 
 
+def _undone(element: AnalysisElement) -> bool:
+    """La personne est revenue à ce que le modèle avait dit (geste annulé) : il n'y a rien à reporter."""
+    retained, model = _retained(element), _model(element)
+    return (
+        model is not None
+        and retained.validation_status is None
+        and retained.group_object == model.group_object
+        and _normalized(retained.value) == _normalized(model.value)
+    )
+
+
 def _signatures(elements: list[AnalysisElement]) -> dict[int, set[tuple[str, str]]]:
     """Ce que le modèle avait mis dans chaque objet : (champ, valeur)."""
     found: dict[int, set[tuple[str, str]]] = defaultdict(set)
@@ -175,7 +186,7 @@ async def carry_over_objects(repository: DossierAnalysisRepository, analysis: Do
                     await copy_element(repository, source, analysis.id, unit_id=None)
                     count += 1
             continue
-        humans = [e for e in before if _by_human(e)]
+        humans = [e for e in before if _by_human(e) and not _undone(e)]
         if not humans:
             continue
         fresh = [e for e in after if e.origin_element_id is None and _model(e) is not None]
