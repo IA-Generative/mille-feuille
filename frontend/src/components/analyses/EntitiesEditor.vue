@@ -21,8 +21,10 @@ const props = withDefaults(
     labels?: LabelDefinition[];
     /** Lecture seule : le rôle de la personne ne permet pas de modifier les entités. */
     readonly?: boolean;
+    /** Nom du groupe d'extraction de chaque entité qui en a un. */
+    groupNames?: Record<string, string>;
   }>(),
-  { labels: () => [] },
+  { labels: () => [], groupNames: () => ({}) },
 );
 const emit = defineEmits<{ save: [EntityDefinition[]]; restore: [string] }>();
 
@@ -173,6 +175,7 @@ function formatVersionContent(entities: EntityDefinition[]) {
               <span class="fr-badge fr-badge--sm fr-badge--no-icon" :class="item.nature === 'sémantique' ? 'fr-badge--purple-glycine' : 'fr-badge--green-menthe'">
                 {{ natureLabel(item.nature) }}
               </span>
+              <span v-if="groupNames[item.id]" class="fr-badge fr-badge--sm fr-badge--no-icon">Groupe : {{ groupNames[item.id] }}</span>
               <span v-for="name in labelNamesOf(item)" :key="name" class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">{{ name }}</span>
               <span v-if="item.zones.length > 0" class="fr-badge fr-badge--sm fr-badge--no-icon">
                 {{ item.zones.length }} zone{{ item.zones.length > 1 ? "s" : "" }}

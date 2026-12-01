@@ -10,7 +10,8 @@ import type { EntityZone, LabelDefinition, ZoneRect } from "@/types/analyse";
 // dans quelles zones. Les zones se tracent sur les pages des documents d'exemple des labels choisis (un PDF en a une par
 // page) ; elles sont enregistrées avec l'entité. Sur une page du dossier reconnue comme cette page d'exemple
 // (classification visuelle), la zone y est reportée même si le document est décalé ou tourné.
-const props = defineProps<{ labels: LabelDefinition[] }>();
+// `subject` : ce qu'on cherche, pour les phrases d'explication (une entité, ou un groupe d'extraction).
+const props = withDefaults(defineProps<{ labels: LabelDefinition[]; subject?: string }>(), { subject: "l'entité" });
 const labelIds = defineModel<string[]>("labelIds", { required: true });
 const zones = defineModel<EntityZone[]>("zones", { required: true });
 
@@ -105,7 +106,7 @@ function removeZone(pageId: string, index: number) {
   <div class="entity-location">
     <DsfrCheckboxSet
       :model-value="labelIds"
-      legend="Où elle est attendue"
+      :legend="subject.startsWith('l\'') ? 'Où elle est attendue' : 'Où il est attendu'"
       :options="labelOptions"
       small
       @update:model-value="setLabels"
@@ -113,9 +114,9 @@ function removeZone(pageId: string, index: number) {
     <p class="entity-location__note">
       {{
         labels.length === 0
-          ? "Aucun label de classification défini : l'entité est cherchée dans toutes les pages."
+          ? `Aucun label de classification défini : ${subject} est cherché${subject.startsWith("l'") ? "e" : ""} dans toutes les pages.`
           : labelIds.length === 0
-            ? "Aucun label coché : l'entité est cherchée dans toutes les pages du dossier."
+            ? `Aucun label coché : ${subject} est cherché${subject.startsWith("l'") ? "e" : ""} dans toutes les pages du dossier.`
             : "Les pages classées dans les labels cochés sont lues d'abord, puis le reste du dossier : une valeur trouvée ailleurs est signalée."
       }}
     </p>
