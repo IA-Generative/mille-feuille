@@ -57,7 +57,6 @@ function save() {
         </option>
         <option :value="choice.next">Nouvel objet ({{ choice.group }} {{ choice.next }})</option>
       </select>
-      <p class="av__hint">Aperçu : l'objet choisi n'est pas encore enregistré.</p>
     </template>
     <label class="fr-sr-only" for="av-value">Valeur</label>
     <input id="av-value" v-model="value" class="fr-input" type="text" placeholder="Valeur" />

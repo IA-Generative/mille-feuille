@@ -207,3 +207,52 @@ def test_an_added_value_is_on_a_page(client: TestClient) -> None:
 
     assert [of_object["first_page_number"], chosen["first_page_number"], first["first_page_number"]] == [1, 2, 1]
     dossier.change([{"definition_name": "lieu", "value": "x", "object": 1, "page_number": 9}], expected=422)
+
+
+def test_a_value_annotated_on_a_page_joins_its_object(client: TestClient) -> None:
+    dossier = Grouped(client)
+    dossier.extract(TWO, FP_EXT)
+    ids = {
+        e["name"]: e["id"] for e in client.get(f"/api/analyses/{dossier.analyse_id}").json()["extraction"]["entities"]
+    }
+    elements = f"/api/dossiers/{dossier.id}/analyses-dossier/{dossier.current()['id']}/elements"
+
+    def annotate(**extra):
+        body = {"kind": "entity", "value": {"value": "Rocade"}, "definition_id": ids["lieu"]}
+        return client.post(elements, json={**body, "page_id": dossier.pages[1]["id"], **extra})
+
+    added = annotate(group_object=2).json()
+
+    assert (added["group_name"], added["retained_version"]["group_object"], added["first_page_number"]) == (GROUP, 2, 2)
+    assert (2, "lieu", "Rocade") in dossier.table()
+    # Sans numéro, comme avant : la valeur n'appartient à aucun objet.
+    assert annotate().json()["group_name"] is None
+
+
+def test_an_annotation_cannot_give_an_object_to_what_has_none(client: TestClient) -> None:
+    dossier = Grouped(client)
+    entities = client.get(f"/api/analyses/{dossier.analyse_id}").json()["extraction"]["entities"]
+    client.put(
+        f"/api/analyses/{dossier.analyse_id}/extraction/entities",
+        json={
+            "entities": [
+                *entities,
+                {"name": "avocat", "type": "texte"},
+                {"name": "nom", "type": "texte", "group": "Requérant"},
+            ],
+            "groups": [{"name": GROUP, "cardinality": "plusieurs"}, {"name": "Requérant", "cardinality": "unique"}],
+        },
+    ).raise_for_status()
+    ids = {
+        e["name"]: e["id"] for e in client.get(f"/api/analyses/{dossier.analyse_id}").json()["extraction"]["entities"]
+    }
+    dossier.extract(TWO, FP_EXT)
+    elements = f"/api/dossiers/{dossier.id}/analyses-dossier/{dossier.current()['id']}/elements"
+
+    def annotate(name: str, **extra):
+        body = {"kind": "entity", "value": {"value": "x"}, "definition_id": ids[name]}
+        return client.post(elements, json={**body, "page_id": dossier.pages[0]["id"], **extra})
+
+    assert annotate("avocat", group_object=1).status_code == 422
+    assert annotate("nom", group_object=2).status_code == 422
+    assert annotate("nom").json()["retained_version"]["group_object"] == 1

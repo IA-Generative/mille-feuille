@@ -95,7 +95,7 @@ export function useViewerValidation(dossierId: string, documentId: () => string,
       }),
     );
 
-  const annotate = (annotation: { definitionId: string; value: string; pageId: string; passage?: { start: number; end: number }; zone?: Rect }) =>
+  const annotate = (annotation: { definitionId: string; value: string; pageId: string; passage?: { start: number; end: number }; zone?: Rect; object?: number }) =>
     run(() =>
       apiFetch(`/api/dossiers/${dossierId}/analyses-dossier/${analysisId()}/elements`, {
         method: "POST",
@@ -103,6 +103,7 @@ export function useViewerValidation(dossierId: string, documentId: () => string,
           kind: "entity",
           value: { value: annotation.value },
           definition_id: annotation.definitionId,
+          group_object: annotation.object,
           page_id: annotation.pageId,
           passage: annotation.passage && { char_start: annotation.passage.start, char_end: annotation.passage.end },
           bounding_box: annotation.zone && {

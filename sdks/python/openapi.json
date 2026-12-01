@@ -7325,6 +7325,19 @@
       ],
       "title": "Definition Name"
      },
+     "group_object": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Object"
+     },
      "kind": {
       "$ref": "#/components/schemas/AnalysisElementKind"
      },
