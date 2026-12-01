@@ -1,6 +1,5 @@
 import { computed, reactive, ref } from "vue";
 
-import { linkedNamesOf, withLinkedIds } from "@/composables/useEntityLinks";
 import type { CustomField } from "@/types/tracking";
 import { examplesExist, seedExamples } from "@/composables/useLabelExamples";
 import { apiFetch } from "@/utils/api";
@@ -23,13 +22,6 @@ function mapVersion<TApi, T>(v: { id: string; content: TApi; created_at: string 
 
 const identity = <T,>(value: T) => value;
 
-function mapEntities(items: Parameters<typeof mapEntity>[0][]): EntityDefinition[] {
-  return withLinkedIds(
-    items.map(mapEntity),
-    items.map((item) => item.linked_names ?? []),
-  );
-}
-
 function mapLabel(api: { id: string; name: string; definition: string }): LabelDefinition {
   return { id: api.id, name: api.name, definition: api.definition };
 }
@@ -41,7 +33,6 @@ function mapEntity(api: {
   type: EntityDefinition["type"];
   nature?: EntityDefinition["nature"];
   label_ids?: string[];
-  linked_names?: string[];
   zones?: { example_id: string | null; page_number?: number | null; x0: number; y0: number; x1: number; y1: number }[];
 }): EntityDefinition {
   return {
@@ -139,9 +130,9 @@ function mapAnalyse(api: any): Analyse {
     extraction: {
       prompt: api.extraction.prompt,
       promptVersions: api.extraction.prompt_versions.map((v: any) => mapVersion(v, identity<string>)),
-      entities: mapEntities(api.extraction.entities),
+      entities: api.extraction.entities.map(mapEntity),
       entitiesVersions: api.extraction.entities_versions.map((v: any) =>
-        mapVersion(v, mapEntities),
+        mapVersion(v, (content: any[]) => content.map(mapEntity)),
       ),
     },
     statuses: (api.statuses ?? []).map(mapStatus),
@@ -331,13 +322,12 @@ export function useAnalyses() {
     const data = await apiFetch<any>(`/api/analyses/${analyseId}/extraction/entities`, {
       method: "PUT",
       body: JSON.stringify({
-        entities: entities.map(({ id, name, definition, type, nature, labelIds, zones, linkedIds }) => ({
+        entities: entities.map(({ id, name, definition, type, nature, labelIds, zones }) => ({
           id: serverId(id),
           name,
           definition,
           type,
           nature,
-          linked_names: linkedNamesOf(entities, { linkedIds } as EntityDefinition),
           label_ids: labelIds.filter((labelId) => serverId(labelId)),
           // Une zone tracée sur un exemple retiré depuis garde son rectangle, sans exemple.
           zones: zones.map(({ exampleId, pageNumber, x0, y0, x1, y1 }) => ({

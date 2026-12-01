@@ -17,8 +17,6 @@ de vrais dossiers.
 
 from collections.abc import Iterable
 
-from app import links
-
 _CHARS_PER_TOKEN = 4
 # Texte minimal d'un lot même si les définitions et le prompt sont volumineux.
 _MIN_TEXT_BUDGET = 500
@@ -36,20 +34,12 @@ def estimate_tokens(text: str | None) -> int:
 def group_definitions(definitions: list[dict], size: int) -> list[list[dict]]:
     """Groupes de taille fixe, dans l'ordre de l'analyse. Ajouter une définition
     à la fin ne change que le dernier groupe ; en insérer une au milieu décale
-    les suivants. ``size`` <= 0 : un seul groupe avec toutes les définitions.
-    Des définitions liées ne sont jamais séparées : leur bloc passe au groupe
-    suivant s'il ne tient plus, et forme un groupe à lui s'il dépasse la taille."""
+    les suivants. ``size`` <= 0 : un seul groupe avec toutes les définitions."""
     if not definitions:
         return []
     if size <= 0:
         return [list(definitions)]
-    groups: list[list[dict]] = []
-    for block in links.components(definitions):
-        if groups and len(groups[-1]) + len(block) <= size:
-            groups[-1].extend(block)
-        else:
-            groups.append(list(block))
-    return groups
+    return [definitions[i : i + size] for i in range(0, len(definitions), size)]
 
 
 def text_budget(*, max_tokens: int, reserved_output_tokens: int, prompt: str, definitions: list[dict]) -> int:

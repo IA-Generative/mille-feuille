@@ -11,7 +11,7 @@ const advice = [
     title: "Où chercher",
     items: [
       "Choisissez les labels des pièces où la valeur est attendue, et vérifiez que la classification les reconnaît.",
-      "Entités qu'on peut confondre (nom, prénom, avocat) : liez-les (« Entités liées »).",
+      "Entités qu'on peut confondre (nom, prénom, avocat) : donnez-leur les mêmes labels et placez-les à la suite.",
     ],
   },
   {
