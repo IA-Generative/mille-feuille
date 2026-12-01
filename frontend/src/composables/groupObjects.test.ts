@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { objectTables } from "@/composables/groupObjects";
+import { objectTables, reviewNotes } from "@/composables/groupObjects";
 import type { ExtractedDocument, ExtractedEntity } from "@/types/dossierExtraction";
 
 function entity(id: string, name: string, value: string, object?: number, group = "Infraction"): ExtractedEntity {
@@ -55,5 +55,17 @@ describe("objectTables", () => {
     const document: ExtractedDocument = { id: "d", name: "doc", pages: [page(1, [entity("x", "avocat", "Me X")])] };
 
     expect(objectTables(document, groups)).toEqual([]);
+  });
+});
+
+describe("reviewNotes", () => {
+  it("says once per object why its values are to review", () => {
+    const reason = "Peut-être le même objet que Infraction 2.";
+    const doubted = (id: string, name: string) => ({ ...entity(id, name, "x", 1), review: true, reviewReason: reason });
+    const document = { id: "d", name: "d", pages: [page(1, [doubted("a", "date"), doubted("b", "lieu"), entity("c", "lieu", "y", 2)])] };
+
+    const [offences] = objectTables(document, groups);
+
+    expect(reviewNotes(offences)).toEqual([`Infraction 1 : ${reason}`]);
   });
 });

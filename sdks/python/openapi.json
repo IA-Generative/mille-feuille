@@ -4930,6 +4930,18 @@
       "title": "Passages",
       "type": "array"
      },
+     "review_reason": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Review Reason"
+     },
      "source": {
       "$ref": "#/components/schemas/PredictionSource",
       "default": "textual"

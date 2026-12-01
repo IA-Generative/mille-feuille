@@ -83,6 +83,8 @@ Un **groupe** réunit des entités qui décrivent un même objet : le requérant
 - groupe `unique` : un seul objet ; deux valeurs différentes d'un champ sont gardées toutes les deux et signalées dans le journal ;
 - groupe `plusieurs` : deux objets de lots différents sont le même si leurs champs d'identification sont présents et égaux ; à défaut, seulement s'ils sont identiques. Deux objets d'un même lot restent distincts.
 
+**Doutes.** Deux objets restent distincts mais sont signalés quand ils viennent de lots différents (le modèle ne les a pas vus côte à côte), ont une valeur en commun et qu'aucun champ à une seule valeur ne les oppose. Leurs valeurs, comme les valeurs contradictoires d'un champ à une seule valeur, sont déposées avec `review_reason` : leurs éléments d'analyse sont « à revoir », la raison est affichée au-dessus du groupe et le journal du traitement les cite.
+
 Un document où le groupe a été trouvé là où il était attendu (labels, zones) n'est pas relu ailleurs pour lui. Une réponse illisible fait échouer l'étape.
 
 **Résultats.** Chaque prédiction d'un champ porte `group_name` et `group_object` (numéro de l'objet dans le document). La vue des résultats d'un dossier les range en fiche (groupe unique) ou en tableau, avec les champs de `GET /api/dossiers/{id}/extraction-groups` ; une valeur mène à sa page.
