@@ -62,4 +62,26 @@ describe("ExtractionObjects", () => {
     expect(wrapper.find('[role="status"]').text()).toBe("Valeur déplacée : date, Infraction 2 vers Infraction 1. Enregistré.");
     wrapper.unmount();
   });
+
+  it("demande la page d'une valeur ajoutée, par défaut celle de l'objet", async () => {
+    const table = {
+      name: "Infraction",
+      single: false,
+      fields: ["date", "lieu"],
+      rows: [{ number: 1, cells: [[{ ...value("2026-03-14", 3), elements: [{ id: "e1", versionId: "v1" }] }], []] }],
+    };
+    const save = vi.fn(async () => [{ id: "e2", versionId: "v1" }]);
+    const wrapper = mount(ExtractionObjects, { props: { table, save, pages: [1, 2, 3] } });
+
+    await wrapper.findAll("button").find((b) => b.text() === "Corriger")!.trigger("click");
+    await wrapper.find('button[aria-label="Ajouter lieu, Infraction 1"]').trigger("click");
+    const select = wrapper.find<HTMLSelectElement>(".object-editor__page");
+    expect(select.element.value).toBe("3");
+    await select.setValue(2);
+    await wrapper.find(".object-editor input").setValue("Bourg");
+    await wrapper.find(".object-editor form").trigger("submit");
+    await flushPromises();
+
+    expect(save).toHaveBeenCalledWith([{ field: "lieu", value: "Bourg", object: 1, page: 2 }]);
+  });
 });

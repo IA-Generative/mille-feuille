@@ -241,6 +241,8 @@ class ObjectChangeIn(BaseModel):
     value: str | None = Field(default=None, min_length=1, max_length=4000)
     object: int = Field(ge=1, le=10_000)
     rejected: bool = False
+    # Valeur ajoutée : la page du document où elle est écrite. Absente : celle de l'objet, sinon la première.
+    page_number: int | None = Field(default=None, ge=1)
 
 
 class ObjectChangesIn(BaseModel):

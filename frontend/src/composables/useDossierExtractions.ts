@@ -58,6 +58,8 @@ export interface ObjectChange {
   value?: string;
   object: number;
   rejected?: boolean;
+  /** Valeur ajoutée : la page du document où elle est écrite. */
+  page?: number;
 }
 
 export interface SavedElement {
@@ -109,6 +111,7 @@ export function useDossierExtractions(dossierId: string) {
             value: change.value,
             object: change.object,
             rejected: !!change.rejected,
+            page_number: change.page,
           })),
         }),
       });

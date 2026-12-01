@@ -2,9 +2,10 @@
 (déplacer, fusionner, supprimer un objet) touche plusieurs valeurs : il est enregistré en entier ou pas du tout. Chaque
 changement ajoute une version à son élément, rien n'est effacé."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models.analyse import Analyse
+from app.models.document_page import DocumentPage
 from app.models.dossier import Dossier, DossierDocument
 from app.models.dossier_analysis import (
     AnalysisElement,
@@ -28,6 +29,35 @@ class ObjectConflictError(Exception):
     """Une valeur a changé depuis que la personne l'a vue."""
 
 
+async def _page(
+    repository: DossierAnalysisRepository,
+    analysis: DossierAnalysis,
+    body: ObjectChangesIn,
+    number: int,
+    wanted: int | None,
+) -> int | None:
+    """La page d'une valeur ajoutée : sans page, elle n'entrerait pas dans le jeu de référence."""
+    db = repository.db
+    pages = set(
+        await db.scalars(select(DocumentPage.page_number).where(DocumentPage.dossier_document_id == body.document_id))
+    )
+    if wanted is not None:
+        if wanted not in pages:
+            raise ObjectChangeError(f"Ce document n'a pas de page {wanted}.")
+        return wanted
+    of_object = await db.scalar(
+        select(func.min(AnalysisElement.first_page_number))
+        .join(AnalysisElementVersion, AnalysisElementVersion.id == AnalysisElement.retained_version_id)
+        .where(
+            AnalysisElement.analysis_id == analysis.id,
+            AnalysisElement.document_id == body.document_id,
+            AnalysisElement.group_name == body.group_name,
+            AnalysisElementVersion.group_object == number,
+        )
+    )
+    return of_object or min(pages, default=None)
+
+
 async def apply(
     repository: DossierAnalysisRepository, analysis: DossierAnalysis, body: ObjectChangesIn, user_id: str
 ) -> list[AnalysisElement]:
@@ -49,6 +79,7 @@ async def apply(
             definition = fields.get(change.definition_name or "")
             if definition is None or change.value is None or change.rejected:
                 raise ObjectChangeError("Une valeur ajoutée demande un champ du groupe et un texte.")
+            page = await _page(repository, analysis, body, change.object, change.page_number)
             element = await repository.create_element(
                 analysis,
                 kind=AnalysisElementKind.ENTITY,
@@ -57,6 +88,7 @@ async def apply(
                 definition_id=definition.id,
                 definition_name=definition.name,
                 document_id=document.id,
+                first_page_number=page,
                 group_name=body.group_name,
                 group_object=change.object,
                 author_id=user_id,
