@@ -14,7 +14,7 @@ const warnings = computed(() => entityWarnings(props.entity));
   <div class="entity-nature-help">
     <p class="fr-hint-text fr-mb-0">
       Faut-il comprendre le texte pour choisir la bonne valeur (un rôle, une date parmi d'autres, une déduction) ? Oui :
-      <strong>sémantique</strong>. Non, sa forme suffit à la reconnaître (un code, un numéro d'article) : <strong>entité</strong>. En cas de
+      <strong>sémantique</strong>. Non, sa forme suffit à la reconnaître (un code, un numéro d'article) : <strong>simple</strong>. En cas de
       doute : sémantique.
     </p>
     <div role="status">

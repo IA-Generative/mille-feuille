@@ -6,7 +6,7 @@ const keys = (nature: "entité" | "sémantique", definition: string, type: "text
   entityWarnings({ nature, type, definition }).map((warning) => warning.key);
 
 describe("entityWarnings", () => {
-  it("signale une négation dans une définition GLiNER", () => {
+  it("signale une négation dans une définition simple", () => {
     expect(keys("entité", "Nom du requérant. Jamais celui de l'avocat.")).toEqual(["negation"]);
     expect(keys("entité", "Adresse. Pas celle du cabinet.")).toEqual(["negation"]);
   });
@@ -15,7 +15,7 @@ describe("entityWarnings", () => {
     expect(keys("entité", "Numéro de passeport du titulaire, délivré à Paris.")).toEqual([]);
   });
 
-  it("signale un booléen confié à GLiNER", () => {
+  it("signale un booléen de nature simple", () => {
     expect(keys("entité", "", "booléen")).toEqual(["boolean"]);
   });
 

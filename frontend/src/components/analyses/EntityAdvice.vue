@@ -3,8 +3,8 @@ const advice = [
   {
     title: "Quelle nature choisir",
     items: [
-      "Sémantique (LLM) : il faut comprendre le texte pour choisir la bonne valeur. Un rôle (nom du requérant, et pas celui de l'avocat), une date parmi plusieurs, une déduction, un oui ou non.",
-      "Entité (GLiNER) : la forme suffit à reconnaître la valeur (numéro d'article, code). En cas de doute, choisissez sémantique.",
+      "Sémantique (IA) : il faut comprendre le texte pour choisir la bonne valeur. Un rôle (nom du requérant, et pas celui de l'avocat), une date parmi plusieurs, une déduction, un oui ou non.",
+      "Simple : la forme suffit à reconnaître la valeur (numéro d'article, code). En cas de doute, choisissez sémantique.",
     ],
   },
   {
@@ -17,7 +17,7 @@ const advice = [
   {
     title: "Pour de meilleurs résultats",
     items: [
-      "Mettez les règles communes (rôle du requérant, format des dates, « ne devine rien ») dans le prompt d'extraction : GLiNER ne le lit pas.",
+      "Mettez les règles communes (rôle du requérant, format des dates, « ne devine rien ») dans le prompt d'extraction : l'extraction simple ne le lit pas.",
       "Mesurez avant et après avec le jeu de référence, en changeant une chose à la fois.",
     ],
   },

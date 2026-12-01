@@ -78,7 +78,7 @@ async function applySuggestions(model: string | null) {
     announce("Liste proposée : vérifiez-la, puis enregistrez.");
   } catch (error) {
     statusMessage.value = "";
-    alert(error instanceof Error ? error.message : "Échec de l'aide LLM.");
+    alert(error instanceof Error ? error.message : "Échec de l'aide IA.");
   } finally {
     isSuggestingList.value = false;
   }
@@ -89,7 +89,7 @@ async function applyDefinitionSuggestion(label: LabelDefinition, model: string |
   try {
     label.definition = await suggestLabelDefinition(label.name, model);
   } catch (error) {
-    alert(error instanceof Error ? error.message : "Échec de l'aide LLM.");
+    alert(error instanceof Error ? error.message : "Échec de l'aide IA.");
   } finally {
     suggestingDefinitionId.value = null;
   }

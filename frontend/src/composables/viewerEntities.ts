@@ -9,7 +9,7 @@ export interface PageEntity {
   name: string;
   value: string;
   confidence?: number;
-  /** « modèle de langage », « GLiNER » ou « ajoutée à la main ». */
+  /** « IA », « extraction simple » ou « ajoutée à la main ». */
   origin: string;
   state: "modèle" | "validé" | "corrigé" | "rejeté";
   predictionId?: string;
@@ -24,7 +24,7 @@ export interface PageEntity {
   passages: NonNullable<PagePrediction["passages"]>;
 }
 
-const ORIGINS: Record<string, string> = { gliner: "GLiNER", textual: "modèle de langage" };
+const ORIGINS: Record<string, string> = { gliner: "extraction simple", textual: "IA" };
 
 const versionState = (version: any): PageEntity["state"] => {
   if (version?.validation_status === "rejeté") return "rejeté";

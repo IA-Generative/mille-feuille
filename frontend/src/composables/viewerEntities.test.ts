@@ -31,8 +31,8 @@ describe("valeurs d'une page", () => {
       [],
     );
     expect(result.map((e) => [e.value, e.origin, e.outOfScope, e.boxes.length])).toEqual([
-      ["800", "modèle de langage", false, 1],
-      ["900", "GLiNER", true, 0],
+      ["800", "IA", false, 1],
+      ["900", "extraction simple", true, 0],
     ]);
   });
 
