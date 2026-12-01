@@ -38,6 +38,14 @@ watchEffect(() => {
 const groups = computed(() =>
   explorer.currentEntities.value.map((entity, i) => ({ label: String(i + 1), boxes: entity.boxes })),
 );
+// Depuis le tableau des objets : afficher la page d'une valeur.
+defineExpose({
+  goToPage(pageNumber: number) {
+    const index = props.document.pages.findIndex((page) => page.pageNumber === pageNumber);
+    if (index >= 0) explorer.goTo(index);
+  },
+});
+
 const url = computed(() => (explorer.current.value ? screenshots.urls[explorer.current.value.id] : undefined));
 const status = computed(() => (explorer.current.value ? screenshots.state[explorer.current.value.id] : undefined));
 </script>

@@ -174,6 +174,15 @@ class EphemeralExtractedDocument(BaseModel):
     pages: list[EphemeralExtractedPage]
 
 
+class DossierExtractionGroupOut(BaseModel):
+    """Un groupe d'extraction de l'analyse du dossier et ses champs, dans l'ordre : de quoi ranger les valeurs par objet
+    et montrer les champs restés vides."""
+
+    name: str
+    cardinality: str
+    fields: list[str]
+
+
 class DossierExtractedDocument(BaseModel):
     """Entités d'un document de dossier, page par page, avec leurs zones (GET /api/dossiers/{id}/extractions). Même
     découpage que le résultat d'un run éphémère, plus l'id du document : l'image d'une page se lit avec

@@ -97,7 +97,7 @@ from app.schemas.dossier import (
     PredictionValidationOut,
     WorkflowStatusUpdate,
 )
-from app.schemas.ephemeral import DossierExtractedDocument
+from app.schemas.ephemeral import DossierExtractedDocument, DossierExtractionGroupOut
 from app.schemas.pagination import Page
 from app.services import chat_stream, role_permissions
 from app.services.analyse_access import can_see_analyse
@@ -913,6 +913,27 @@ async def get_dossier_extractions(
     return [
         DossierExtractedDocument(id=document.id, name=document.name, pages=to_extracted_pages(document))
         for document in dossier.documents
+    ]
+
+
+@router.get("/{dossier_id}/extraction-groups", response_model=list[DossierExtractionGroupOut])
+async def get_dossier_extraction_groups(
+    dossier_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[RequestContext, Depends(get_current_user)],
+) -> list[DossierExtractionGroupOut]:
+    """Les groupes d'extraction de l'analyse du dossier, tels qu'ils sont définis aujourd'hui."""
+    dossier = await _get_or_404(DossierRepository(db), dossier_id, user)
+    analyse = await AnalyseRepository(db).get(dossier.analyse_id) if dossier.analyse_id else None
+    if analyse is None:
+        return []
+    return [
+        DossierExtractionGroupOut(
+            name=group["name"],
+            cardinality=group["cardinality"],
+            fields=[entity.name for entity in analyse.entities if entity.group_name == group["name"]],
+        )
+        for group in analyse.extraction_groups or []
     ]
 
 

@@ -1588,3 +1588,26 @@ def test_a_grouped_value_keeps_its_object_number(client: TestClient) -> None:
     extractions = client.get(f"/api/dossiers/{dossier['id']}/extractions").json()
     listed = extractions[0]["pages"][0]["entities"]
     assert sorted(e["group_object"] for e in listed) == [1, 2]
+
+
+def test_a_dossier_lists_the_groups_of_its_analysis(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, f"Analyse tableau {uuid.uuid4().hex[:6]}")
+    client.put(
+        f"/api/analyses/{analyse_id}/extraction/entities",
+        json={
+            "entities": [
+                {"name": "date_infraction", "type": "date", "group": "Infraction"},
+                {"name": "lieu_infraction", "type": "texte", "group": "Infraction"},
+                {"name": "avocat", "type": "texte"},
+            ],
+            "groups": [{"name": "Infraction", "cardinality": "plusieurs"}],
+        },
+    )
+    dossier = client.post("/api/dossiers", json={"name": "Dossier tableau", "analyse_id": analyse_id}).json()
+
+    response = client.get(f"/api/dossiers/{dossier['id']}/extraction-groups")
+
+    assert response.json() == [
+        {"name": "Infraction", "cardinality": "plusieurs", "fields": ["date_infraction", "lieu_infraction"]}
+    ]
+    assert client.get(f"/api/dossiers/{uuid.uuid4()}/extraction-groups").status_code == 404

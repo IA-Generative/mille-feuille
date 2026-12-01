@@ -24,12 +24,21 @@ export interface ExtractedEntity {
   inScope?: boolean;
   /** Champ d'un groupe d'extraction : l'objet auquel la valeur appartient (« Infraction 2 »). */
   object?: string;
+  groupName?: string;
+  groupObject?: number;
   /** Numéros de toutes les pages de l'entité. */
   pages: number[];
   /** Où la valeur se trouve sur cette page ; vide si elle n'a pas pu être localisée. */
   boxes: ExtractionBox[];
   /** Texte brut de cette page sur lequel repose la valeur (sémantique : la valeur peut être reformulée). */
   passages: ExtractionPassage[];
+}
+
+/** Un groupe d'extraction de l'analyse du dossier et ses champs. */
+export interface ExtractionGroupFields {
+  name: string;
+  cardinality: "unique" | "plusieurs";
+  fields: string[];
 }
 
 export interface ExtractedPage {
