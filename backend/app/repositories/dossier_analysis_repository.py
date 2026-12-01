@@ -122,6 +122,7 @@ class DossierAnalysisRepository:
             kind=element.kind,
             definition_id=element.definition_id,
             definition_name=element.definition_name,
+            group_name=element.group_name,
             document_id=element.document_id,
             first_page_number=element.first_page_number,
             passage=element.passage,
@@ -283,6 +284,8 @@ class DossierAnalysisRepository:
         source_id: uuid.UUID | None = None,
         passage: dict | None = None,
         bounding_box_id: uuid.UUID | None = None,
+        group_name: str | None = None,
+        group_object: int | None = None,
         commit: bool = True,
     ) -> AnalysisElement:
         """Crée un élément et sa première version. Lève
@@ -300,12 +303,14 @@ class DossierAnalysisRepository:
             first_page_number=first_page_number,
             source_prediction_id=source_prediction_id,
             passage=passage,
+            group_name=group_name,
         )
         self.db.add(element)
         await self.db.flush()
         version = AnalysisElementVersion(
             element_id=element.id,
             version_number=1,
+            group_object=group_object,
             value=clean_value,
             confidence=confidence,
             origin=origin,
@@ -348,7 +353,9 @@ class DossierAnalysisRepository:
         origin_version_id: uuid.UUID | None = None,
         validation_status: str | None = None,
         bounding_box_id: uuid.UUID | None = None,
+        group_object: int | None = None,
         commit: bool = True,
+        notify: bool = True,
     ) -> AnalysisElementVersion:
         """Ajoute une version à un élément et met à jour ses pointeurs.
 
@@ -372,9 +379,13 @@ class DossierAnalysisRepository:
             if element.retained_version_id
             else None
         )
+        # Sans objet précisé, la valeur reste dans le sien.
+        if group_object is None and retained is not None:
+            group_object = retained.group_object
         version = AnalysisElementVersion(
             element_id=element.id,
             version_number=number,
+            group_object=group_object,
             value=clean_value,
             confidence=confidence,
             origin=origin,
@@ -401,7 +412,7 @@ class DossierAnalysisRepository:
                 element.review_reason = None
                 await self._flag_stale_syntheses(element)
         await self._finish(commit)
-        if origin == ElementVersionOrigin.INSTRUCTOR:
+        if origin == ElementVersionOrigin.INSTRUCTOR and notify:
             await self._refresh_question_answers(element)
         return version
 
@@ -441,6 +452,7 @@ class DossierAnalysisRepository:
             author_id=author_id,
             reason=reason,
             restored_from_version_id=version.id,
+            group_object=version.group_object,
             # La zone fait partie de ce qu'on restaure (aucune : celle du modèle).
             bounding_box_id=version.bounding_box_id,
         )

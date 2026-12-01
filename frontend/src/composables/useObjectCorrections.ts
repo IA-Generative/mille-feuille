@@ -1,97 +1,123 @@
 import { computed, ref, type Ref } from "vue";
 
 import type { ObjectTable, ObjectValue } from "@/composables/groupObjects";
+import type { ObjectChange, SavedElement } from "@/composables/useDossierExtractions";
+
+export type SaveObjects = (changes: ObjectChange[]) => Promise<SavedElement[]>;
 
 /**
- * Corrections des objets d'un groupe : changer, retirer ou ajouter une valeur, la déplacer vers un autre objet, ajouter,
- * supprimer ou fusionner des objets. Chaque geste s'annule.
- *
- * Données simulées (#781) : les corrections restent à l'écran et ne sont pas enregistrées.
+ * Corrections des objets d'un groupe : changer, retirer ou ajouter une valeur, la déplacer vers un autre objet,
+ * supprimer ou fusionner des objets. Chaque geste est enregistré tout de suite, en bloc, et peut être annulé (ce qui
+ * enregistre le geste inverse : l'historique garde les deux).
  */
-export function useObjectCorrections(source: Ref<ObjectTable>) {
-  const history = ref<{ label: string; rows: ObjectTable["rows"] }[]>([]);
-  const corrected = ref<ObjectTable["rows"] | null>(null);
+export function useObjectCorrections(source: Ref<ObjectTable>, save: () => SaveObjects | undefined) {
+  const history = ref<{ label: string; inverse: ObjectChange[] }[]>([]);
+  // Objets ajoutés encore vides : ils n'existent qu'à l'écran tant qu'aucune valeur n'y est.
+  const pending = ref<number[]>([]);
+  const busy = ref(false);
+  const error = ref("");
+  // La dernière version connue de chaque élément touché : celle que le geste inverse doit remplacer.
+  const versions = new Map<string, string>();
 
-  const table = computed<ObjectTable>(() => ({ ...source.value, rows: corrected.value ?? source.value.rows }));
+  const table = computed<ObjectTable>(() => {
+    const numbers = new Set(source.value.rows.map((row) => row.number));
+    const empty = pending.value
+      .filter((number) => !numbers.has(number))
+      .map((number) => ({ number, cells: source.value.fields.map(() => [] as ObjectValue[]) }));
+    return { ...source.value, rows: [...source.value.rows, ...empty].sort((a, b) => a.number - b.number) };
+  });
   const actions = computed(() => history.value.map((step) => step.label));
 
-  const copy = (rows: ObjectTable["rows"]) =>
-    rows.map((row) => ({ number: row.number, cells: row.cells.map((cell) => cell.map((value) => ({ ...value }))) }));
-
-  const column = (field: string) => table.value.fields.indexOf(field);
   const title = (number: number) => `${table.value.name} ${number}`;
+  const cell = (number: number, field: string) =>
+    table.value.rows.find((row) => row.number === number)?.cells[table.value.fields.indexOf(field)];
+  const nextNumber = () => Math.max(source.value.highest ?? 0, ...pending.value, ...source.value.rows.map((r) => r.number)) + 1;
 
-  /** Applique un geste sur une copie ; l'état d'avant est gardé pour l'annuler. */
-  function apply(label: string, change: (rows: ObjectTable["rows"]) => void) {
-    const before = table.value.rows;
-    const next = copy(before);
-    change(next);
-    history.value.push({ label, rows: copy(before) });
-    corrected.value = next;
+  /** Les changements d'une valeur (un par élément qui la porte), et ceux qui les défont. */
+  function change(value: ObjectValue, number: number, next: { object?: number; value?: string; rejected?: boolean }) {
+    return (value.elements ?? []).map((element) => ({
+      forward: { elementId: element.id, versionId: element.versionId, object: next.object ?? number, value: next.value, rejected: next.rejected },
+      backward: { elementId: element.id, object: number, value: value.value },
+    }));
   }
 
-  const cell = (rows: ObjectTable["rows"], number: number, field: string): ObjectValue[] | undefined =>
-    rows.find((row) => row.number === number)?.cells[column(field)];
+  async function send(changes: ObjectChange[]): Promise<SavedElement[] | null> {
+    const perform = save();
+    if (!perform || changes.length === 0) return null;
+    busy.value = true;
+    error.value = "";
+    try {
+      const saved = await perform(changes);
+      for (const element of saved) versions.set(element.id, element.versionId);
+      return saved;
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : "La correction n'a pas été enregistrée.";
+      return null;
+    } finally {
+      busy.value = false;
+    }
+  }
 
-  const nextNumber = (rows: ObjectTable["rows"]) => Math.max(0, ...rows.map((row) => row.number)) + 1;
+  async function apply(label: string, changes: ReturnType<typeof change>) {
+    if (await send(changes.map((c) => c.forward))) {
+      history.value.push({ label, inverse: changes.map((c) => c.backward) });
+    }
+  }
 
   /** Remplace la valeur d'indice `index` ; sans valeur à cet indice, en ajoute une. Un texte vide la retire. */
-  function setValue(number: number, field: string, index: number, text: string) {
+  async function setValue(number: number, field: string, index: number, text: string) {
     const wanted = text.trim();
-    const current = cell(table.value.rows, number, field);
-    if (!current || (current[index]?.value ?? "") === wanted) return;
-    const verb = !wanted ? "Valeur retirée" : current[index] ? "Valeur modifiée" : "Valeur ajoutée";
-    apply(`${verb} : ${field}, ${title(number)}`, (rows) => {
-      const values = cell(rows, number, field)!;
-      if (!wanted) values.splice(index, 1);
-      // Une valeur écrite à la main n'a pas de page, et n'est plus à vérifier.
-      else values[index] = { value: wanted, page: values[index]?.page ?? 0, outOfScope: false };
-    });
+    const current = cell(number, field)?.[index];
+    if ((current?.value ?? "") === wanted) return;
+    if (current) {
+      const verb = wanted ? "Valeur modifiée" : "Valeur retirée";
+      await apply(`${verb} : ${field}, ${title(number)}`, change(current, number, wanted ? { value: wanted } : { rejected: true }));
+      return;
+    }
+    const saved = await send([{ field, value: wanted, object: number }]);
+    if (saved) {
+      history.value.push({
+        label: `Valeur ajoutée : ${field}, ${title(number)}`,
+        inverse: saved.map((element) => ({ elementId: element.id, object: number, rejected: true })),
+      });
+    }
   }
 
   /** Déplace une valeur vers un autre objet (`null` : un nouvel objet). Rien n'y est écrasé. */
-  function moveValue(number: number, field: string, index: number, to: number | null) {
-    const value = cell(table.value.rows, number, field)?.[index];
-    if (!value || to === number) return;
-    const target = to ?? nextNumber(table.value.rows);
-    apply(`Valeur déplacée : ${field}, ${title(number)} vers ${title(target)}`, (rows) => {
-      if (!rows.some((row) => row.number === target)) rows.push({ number: target, cells: table.value.fields.map(() => []) });
-      cell(rows, number, field)!.splice(index, 1);
-      const values = cell(rows, target, field)!;
-      if (!values.some((other) => other.value === value.value)) values.push({ ...value });
-    });
+  async function moveValue(number: number, field: string, index: number, to: number | null) {
+    const value = cell(number, field)?.[index];
+    const target = to ?? nextNumber();
+    if (!value || target === number) return;
+    await apply(`Valeur déplacée : ${field}, ${title(number)} vers ${title(target)}`, change(value, number, { object: target }));
   }
 
   function addObject() {
-    const number = nextNumber(table.value.rows);
-    apply(`${title(number)} ajouté`, (rows) => rows.push({ number, cells: table.value.fields.map(() => []) }));
+    const number = nextNumber();
+    pending.value.push(number);
     return number;
   }
 
-  function removeObject(number: number) {
-    apply(`${title(number)} supprimé`, (rows) => rows.splice(rows.findIndex((row) => row.number === number), 1));
+  const everyValue = (number: number) => table.value.rows.find((row) => row.number === number)?.cells.flat() ?? [];
+
+  async function removeObject(number: number) {
+    const changes = everyValue(number).flatMap((value) => change(value, number, { rejected: true }));
+    pending.value = pending.value.filter((other) => other !== number);
+    await apply(`${title(number)} supprimé`, changes);
   }
 
   /** Verse un objet dans un autre ; deux valeurs différentes d'un champ restent toutes les deux. */
-  function mergeObjects(number: number, into: number) {
+  async function mergeObjects(number: number, into: number) {
     if (number === into) return;
-    apply(`${title(number)} fusionné dans ${title(into)}`, (rows) => {
-      const from = rows.find((row) => row.number === number);
-      const target = rows.find((row) => row.number === into);
-      if (!from || !target) return;
-      from.cells.forEach((values, i) => {
-        for (const value of values) {
-          if (!target.cells[i].some((other) => other.value === value.value)) target.cells[i].push(value);
-        }
-      });
-      rows.splice(rows.indexOf(from), 1);
-    });
+    const changes = everyValue(number).flatMap((value) => change(value, number, { object: into }));
+    await apply(`${title(number)} fusionné dans ${title(into)}`, changes);
   }
 
-  function undo() {
-    const step = history.value.pop();
-    if (step) corrected.value = history.value.length > 0 ? step.rows : null;
+  async function undo() {
+    const step = history.value.at(-1);
+    if (!step) return;
+    const inverse = step.inverse.map((item) => ({ ...item, versionId: versions.get(item.elementId!) }));
+    if (await send(inverse)) history.value.pop();
   }
 
-  return { table, actions, setValue, moveValue, addObject, removeObject, mergeObjects, undo };
+  return { table, actions, busy, error, setValue, moveValue, addObject, removeObject, mergeObjects, undo };
 }

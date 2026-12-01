@@ -152,6 +152,8 @@ class AnalysisElement(UUIDMixin, TimestampMixin, Base):
     # définition est conservé même si la définition est ensuite supprimée.
     definition_id: Mapped[uuid.UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     definition_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Champ d'un groupe d'extraction : le groupe. L'objet est porté par les versions, pour que le déplacer s'historise.
+    group_name: Mapped[str | None] = mapped_column(String, nullable=True)
     document_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("dossier_documents.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -223,6 +225,8 @@ class AnalysisElementVersion(UUIDMixin, TimestampMixin, Base):
         PG_UUID(as_uuid=True), ForeignKey("analysis_elements.id", ondelete="CASCADE"), nullable=False, index=True
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Champ d'un groupe : le numéro de l'objet auquel la valeur appartient dans le document.
+    group_object: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Forme selon le type d'élément (voir app.schemas.dossier_analysis).
     value: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)

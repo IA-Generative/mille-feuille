@@ -1281,6 +1281,17 @@
       ],
       "title": "First Page Number"
      },
+     "group_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Name"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
@@ -7521,6 +7532,17 @@
       "title": "Element Id",
       "type": "string"
      },
+     "group_object": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Object"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
@@ -13565,6 +13587,115 @@
      "category"
     ],
     "title": "NotificationOut",
+    "type": "object"
+   },
+   "ObjectChangeIn": {
+    "description": "Un changement d'une valeur d'un objet. Avec `element_id` : la valeur existante est changée, déplacée\n(`object`) ou retirée (`rejected`). Sans : une valeur est ajoutée au champ `definition_name`.",
+    "properties": {
+     "base_version_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base Version Id"
+     },
+     "definition_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Definition Name"
+     },
+     "element_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Element Id"
+     },
+     "object": {
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Object",
+      "type": "integer"
+     },
+     "rejected": {
+      "default": false,
+      "title": "Rejected",
+      "type": "boolean"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "object"
+    ],
+    "title": "ObjectChangeIn",
+    "type": "object"
+   },
+   "ObjectChangesIn": {
+    "description": "Un geste sur les objets d'un groupe dans un document, enregistré en bloc.",
+    "properties": {
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/ObjectChangeIn"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Changes",
+      "type": "array"
+     },
+     "document_id": {
+      "format": "uuid",
+      "title": "Document Id",
+      "type": "string"
+     },
+     "group_name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Group Name",
+      "type": "string"
+     },
+     "reason": {
+      "default": "Correction des objets",
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document_id",
+     "group_name",
+     "changes"
+    ],
+    "title": "ObjectChangesIn",
     "type": "object"
    },
    "OcrSettings": {
@@ -29608,6 +29739,79 @@
     "summary": "Stream Live",
     "tags": [
      "Travail à plusieurs"
+    ]
+   }
+  },
+  "/api/dossiers/{dossier_id}/analyses-dossier/{analysis_id}/objects": {
+   "post": {
+    "description": "Corrige les objets d'un groupe dans un document (droit « valider ») : changer, retirer, ajouter, déplacer des\nvaleurs. Tout est enregistré, ou rien.",
+    "operationId": "change_objects_api_dossiers__dossier_id__analyses_dossier__analysis_id__objects_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "analysis_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Analysis Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ObjectChangesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AnalysisElementOut"
+         },
+         "title": "Response Change Objects Api Dossiers  Dossier Id  Analyses Dossier  Analysis Id  Objects Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Change Objects",
+    "tags": [
+     "Analyse de dossier"
     ]
    }
   },
