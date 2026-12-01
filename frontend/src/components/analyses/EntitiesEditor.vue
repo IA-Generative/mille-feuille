@@ -4,12 +4,14 @@ import { nextTick, ref, watch } from "vue";
 import CollapsibleText from "@/components/analyses/CollapsibleText.vue";
 import EntityAdvice from "@/components/analyses/EntityAdvice.vue";
 import EntityDefinitionTips from "@/components/analyses/EntityDefinitionTips.vue";
+import EntityLinks from "@/components/analyses/EntityLinks.vue";
 import EntityNatureHelp from "@/components/analyses/EntityNatureHelp.vue";
 import EntityLocation from "@/components/analyses/EntityLocation.vue";
 import LlmAssistButton from "@/components/analyses/LlmAssistButton.vue";
 import PaginationBar from "@/components/PaginationBar.vue";
 import VersionHistory from "@/components/analyses/VersionHistory.vue";
 import EditorIntro from "@/components/analyses/EditorIntro.vue";
+import { forgetEntity, linkedTo } from "@/composables/useEntityLinks";
 import { useListView } from "@/composables/useListView";
 import { suggestEntities, suggestEntityDefinition } from "@/composables/useLlmAssist";
 import type { EntityDefinition, EntityNature, EntityType, LabelDefinition, Version } from "@/types/analyse";
@@ -54,7 +56,7 @@ function labelNamesOf(entity: EntityDefinition): string[] {
 }
 
 function cloneEntities(entities: EntityDefinition[]): EntityDefinition[] {
-  return entities.map((entity) => ({ ...entity, labelIds: [...entity.labelIds], zones: entity.zones.map((zone) => ({ ...zone })) }));
+  return entities.map((entity) => ({ ...entity, labelIds: [...entity.labelIds], linkedIds: entity.linkedIds && [...entity.linkedIds], zones: entity.zones.map((zone) => ({ ...zone })) }));
 }
 
 watch(
@@ -90,6 +92,7 @@ function addEntity() {
 
 function removeEntity(id: string) {
   draftEntities.value = draftEntities.value.filter((entity) => entity.id !== id);
+  forgetEntity(draftEntities.value, id);
   if (editingId.value === id) editingId.value = null;
 }
 
@@ -179,6 +182,9 @@ function formatVersionContent(entities: EntityDefinition[]) {
               </span>
             </p>
             <CollapsibleText v-if="item.definition" :text="item.definition" />
+            <p v-if="linkedTo(draftEntities, item).length > 0" class="fr-hint-text fr-mb-0">
+              Liée à : {{ linkedTo(draftEntities, item).map((other) => other.name).join(", ") }}
+            </p>
           </div>
           <div v-if="!readonly" class="entities-editor__buttons">
             <DsfrButton :label="`Modifier l'entité « ${item.name || 'sans nom'} »`" icon-only tertiary no-outline icon="ri-edit-line" size="sm" @click="editingId = item.id" />
@@ -203,6 +209,7 @@ function formatVersionContent(entities: EntityDefinition[]) {
           <EntityNatureHelp :entity="item" @semantic="item.nature = 'sémantique'" />
           <DsfrInput v-model="item.definition" label="Définition" label-visible is-textarea rows="3" />
           <EntityDefinitionTips :nature="item.nature" />
+          <EntityLinks :entity="item" :entities="draftEntities" />
           <EntityLocation v-model:label-ids="item.labelIds" v-model:zones="item.zones" :labels="labels" />
           <div class="entities-editor__form-actions">
             <LlmAssistButton

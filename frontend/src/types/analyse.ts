@@ -64,6 +64,8 @@ export interface EntityDefinition {
   labelIds: string[];
   /** Zones où chercher (facultatif, aucune : la page entière). */
   zones: EntityZone[];
+  /** Entités qu'on pourrait confondre avec elle (voir useEntityLinks). Données simulées : pas encore enregistrées. */
+  linkedIds?: string[];
 }
 
 /**
