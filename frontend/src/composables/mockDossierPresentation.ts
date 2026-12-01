@@ -26,6 +26,16 @@ const READY: DossierPresentation = {
     { name: "Date du justificatif de domicile", value: "2 juin 2025", page: 6 },
     { name: "Numéro fiscal", value: "13 05 123 456 789", page: 4 },
   ],
+  groups: [
+    {
+      name: "Incident de paiement",
+      single: false,
+      objects: [
+        { number: 1, values: [{ name: "Date", value: "3 février 2025", page: 7 }, { name: "Montant", value: "620 €", page: 7 }] },
+        { number: 2, values: [{ name: "Date", value: "4 mai 2025", page: 8, review: true }, { name: "Montant", value: "620 €", page: 8 }] },
+      ],
+    },
+  ],
   agents: [
     {
       name: "Juriste",

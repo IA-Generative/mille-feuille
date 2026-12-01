@@ -23,6 +23,15 @@ interface PresentationOut {
   summary_error: string | null;
   classification: { label: string; confidence: number | null } | null;
   entities: { name: string; value: string; page: number | null }[];
+  groups?: {
+    name: string;
+    single: boolean;
+    objects: {
+      number: number;
+      document: string | null;
+      values: { name: string; value: string; page: number | null; review: boolean }[];
+    }[];
+  }[];
   agents: { name: string; output: string }[];
   documents: { id: string; name: string; label: string | null; page_count: number }[];
   suggestions: { id: string; question: string; answer: string; sources: SourceOut[] }[];
@@ -48,6 +57,14 @@ function toPresentation(out: PresentationOut): DossierPresentation {
       ? { label: out.classification.label, confidence: out.classification.confidence ?? undefined }
       : undefined,
     entities: out.entities.map((e) => ({ name: e.name, value: e.value, page: e.page ?? undefined })),
+    groups: (out.groups ?? []).map((group) => ({
+      ...group,
+      objects: group.objects.map((object) => ({
+        number: object.number,
+        document: object.document ?? undefined,
+        values: object.values.map((v) => ({ ...v, page: v.page ?? undefined })),
+      })),
+    })),
     agents: out.agents,
     documents: out.documents.map((d) => ({ id: d.id, name: d.name, label: d.label ?? undefined, pageCount: d.page_count })),
     suggestions: out.suggestions.map(

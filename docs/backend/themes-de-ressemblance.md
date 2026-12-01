@@ -19,6 +19,7 @@ Les propositions d'entités demandent `QDRANT_URL` et `SEARCH_EMBEDDING_MODEL`. 
 Nom, description, un à cinq critères **tous obligatoires**, portée, certitude annoncée, actif ou non. Chaque modification garde l'état précédent (restaurable). Supprimer un thème supprime aussi son historique.
 
 - **Critère d'entités :** les entités tenues pour équivalentes, choisies ou acceptées par l'administrateur. Sans équivalence, seule l'entité choisie est comparée.
+- **Groupes d'extraction :** deux critères sur des champs différents d'un même groupe (la nature et le lieu d'une infraction) ne s'accordent, dans un dossier, que s'ils viennent du même objet.
 - **Même fichier :** même empreinte de contenu.
 - **Portée :** tous les dossiers ; au sein d'un même thème d'analyse ; ou entre au moins deux thèmes d'analyse.
 

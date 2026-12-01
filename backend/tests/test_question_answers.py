@@ -355,3 +355,13 @@ def test_regenerating_asks_for_the_answers_again(client: TestClient, monkeypatch
     response = client.post(f"/api/dossiers/{ids['dossier']}/question-answers/regenerate")
 
     assert response.status_code == 202 and asked == [(ids["dossier"],)]
+
+
+def test_moving_a_value_to_another_object_makes_the_answer_out_of_date() -> None:
+    def element(group_object: int | None) -> list[dict]:
+        return [{"id": "e1", "retained_version": {"value": {"value": "Lyon"}, "group_object": group_object}}]
+
+    dossier = {"documents": []}
+    prints = {job._fingerprint("Où ?", dossier, element(number)) for number in (None, 1, 2)}
+
+    assert len(prints) == 3

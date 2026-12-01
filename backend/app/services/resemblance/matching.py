@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.analyse import Analyse
 from app.models.dossier import Dossier, DossierDocument
-from app.models.dossier_analysis import AnalysisElement
+from app.models.dossier_analysis import AnalysisElement, AnalysisElementVersion
 from app.repositories.dossier_link_repository import (
     LINKED_KINDS,
     MAX_OCCURRENCES_PER_DOSSIER,
@@ -40,10 +40,48 @@ class Group:
     occurrences: list[LinkOccurrenceOut] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class _Place:
+    """D'où vient une valeur de groupe. `object` est vide pour un groupe unique : un seul objet par dossier."""
+
+    definition: uuid.UUID | None
+    group: tuple
+    object: tuple
+
+
+def _place(row) -> _Place | None:
+    if not row.group_name or not row.group_object:
+        return None
+    unique = any(g["name"] == row.group_name and g["cardinality"] == "unique" for g in row.extraction_groups or [])
+    return _Place(
+        row.definition_id,
+        (row.analyse_id, row.group_name),
+        () if unique else (row.document_id, row.group_object),
+    )
+
+
+def _fit(first: _Place | None, second: _Place | None) -> bool:
+    """Deux champs différents d'un même groupe ne vont ensemble que dans le même objet."""
+    if first is None or second is None or first.group != second.group or first.definition == second.definition:
+        return True
+    return first.object == second.object
+
+
+def _together(places: list[list[_Place | None]], chosen: tuple = ()) -> bool:
+    """Vrai s'il existe, pour chaque critère, une occurrence compatible avec celles des autres."""
+    if len(chosen) == len(places):
+        return True
+    return any(
+        _together(places, (*chosen, place))
+        for place in dict.fromkeys(places[len(chosen)])
+        if all(_fit(place, other) for other in chosen)
+    )
+
+
 async def _values(
     db: AsyncSession, criterion: dict, where: list[ColumnElement[bool]]
 ) -> dict[uuid.UUID, dict[str, list[tuple[str, LinkOccurrenceOut]]]]:
-    """Par dossier, par clé : (libellé, preuve) de ce que le critère y trouve."""
+    """Par dossier, par clé : (libellé, preuve, objet d'origine) de ce que le critère y trouve."""
     found: dict = defaultdict(lambda: defaultdict(list))
     if criterion["origin"] == "file":
         rows = await db.execute(
@@ -54,7 +92,7 @@ async def _values(
         )
         for dossier_id, document_id, name, file_hash in rows:
             proof = LinkOccurrenceOut(dossier_id=dossier_id, document_id=document_id, document_name=name)
-            found[dossier_id][file_hash].append((name, proof))
+            found[dossier_id][file_hash].append((name, proof, None))
         return found
 
     rows = await db.execute(
@@ -66,7 +104,12 @@ async def _values(
             AnalysisElement.document_id,
             AnalysisElement.first_page_number,
             AnalysisElement.definition_name,
+            AnalysisElement.definition_id,
+            AnalysisElement.group_name,
+            AnalysisElementVersion.group_object,
+            Dossier.analyse_id,
             Analyse.name.label("analyse_name"),
+            Analyse.extraction_groups,
             DossierDocument.name.label("document_name"),
         )
         .outerjoin(Analyse, Analyse.id == Dossier.analyse_id)
@@ -86,7 +129,7 @@ async def _values(
             text=row.value,
             origin=origin or None,
         )
-        found[row.dossier_id][row.key].append((row.value, proof))
+        found[row.dossier_id][row.key].append((row.value, proof, _place(row)))
     return found
 
 
@@ -117,6 +160,12 @@ async def find_groups(
         # Au sein d'un même thème d'analyse : un groupe par thème.
         part = str(themes.get(dossier_id) or "") if scope == "within" else ""
         for combination in itertools.islice(itertools.product(*keys), MAX_COMBINATIONS_PER_DOSSIER):
+            places = [
+                [place for _, _, place in values[dossier_id][key]]
+                for values, key in zip(per_criterion, combination, strict=True)
+            ]
+            if not _together(places):
+                continue
             members[(combination, part)].append(dossier_id)
 
     groups = {}
@@ -127,8 +176,8 @@ async def find_groups(
         group = Group(key=hashlib.sha256(signature.encode()).hexdigest(), dossiers=dossiers)
         for values, key in zip(per_criterion, combination, strict=True):
             found = [pair for d in dossiers for pair in values[d][key]]
-            group.labels.append(Counter(label for label, _ in found).most_common(1)[0][0])
+            group.labels.append(Counter(label for label, _, _ in found).most_common(1)[0][0])
             for d in dossiers:
-                group.occurrences += [proof for _, proof in values[d][key][:MAX_OCCURRENCES_PER_DOSSIER]]
+                group.occurrences += [proof for _, proof, _ in values[d][key][:MAX_OCCURRENCES_PER_DOSSIER]]
         groups[group.key] = group
     return groups

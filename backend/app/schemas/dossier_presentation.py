@@ -19,6 +19,31 @@ class PresentationEntityOut(BaseModel):
     page: int | None = None
 
 
+class PresentationValueOut(BaseModel):
+    name: str
+    value: str
+    page: int | None = None
+    # La valeur est « à revoir ».
+    review: bool = False
+
+
+class PresentationObjectOut(BaseModel):
+    """Un objet d'un groupe d'extraction (une infraction, le requérant) : les valeurs qui vont ensemble."""
+
+    # Numéro de l'objet dans son document, comme dans les résultats.
+    number: int
+    # Le document, quand le groupe en couvre plusieurs.
+    document: str | None = None
+    values: list[PresentationValueOut]
+
+
+class PresentationGroupOut(BaseModel):
+    name: str
+    # Un seul objet attendu : il se présente sans numéro.
+    single: bool
+    objects: list[PresentationObjectOut]
+
+
 class PresentationAgentOut(BaseModel):
     name: str
     output: str
@@ -56,7 +81,9 @@ class DossierPresentationOut(BaseModel):
     # Le résumé n'a pas pu être généré : la raison, pour proposer de réessayer.
     summary_error: str | None = None
     classification: PresentationClassificationOut | None = None
+    # Les valeurs hors groupe ; celles d'un groupe sont dans `groups`, par objet.
     entities: list[PresentationEntityOut] = []
+    groups: list[PresentationGroupOut] = []
     agents: list[PresentationAgentOut] = []
     documents: list[PresentationDocumentOut] = []
     suggestions: list[SuggestedQuestionOut] = []

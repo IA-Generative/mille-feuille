@@ -34,7 +34,7 @@ def _entity(client: TestClient, analyse: dict, name: str, definition: str = "") 
     return client.portal.call(add)
 
 
-def _value(client: TestClient, dossier_id: str, entity_id: str, value: str) -> None:
+def _value(client: TestClient, dossier_id: str, entity_id: str, value: str, obj: int | None = None) -> None:
     async def add() -> None:
         async with async_session_factory() as db:
             repository = DossierAnalysisRepository(db)
@@ -48,6 +48,8 @@ def _value(client: TestClient, dossier_id: str, entity_id: str, value: str) -> N
                 value={"value": value},
                 definition_id=uuid.UUID(entity_id),
                 definition_name="Nom",
+                group_name="Infraction" if obj else None,
+                group_object=obj,
             )
 
     client.portal.call(add)
@@ -250,3 +252,22 @@ def test_similar_definitions_are_suggested(client, analyse, monkeypatch) -> None
     found = client.post("/api/resemblances/entities/suggestions", json={"entity_ids": [demandeur]}).json()
 
     assert (found["available"], [e["id"] for e in found["items"]]) == (True, [requerant])
+
+
+def test_two_fields_of_a_group_only_match_within_the_same_object(client, analyse) -> None:
+    nature, place = _word(), _word()
+    kind = _entity(client, analyse, "Nature")
+    where = _entity(client, analyse, "Lieu")
+    first, second, mixed = (_dossier(client, analyse) for _ in range(3))
+    for dossier_id in (first, second):
+        _value(client, dossier_id, kind, nature, 1)
+        _value(client, dossier_id, where, place, 1)
+    # Les deux valeurs sont là, mais dans deux infractions différentes.
+    _value(client, mixed, kind, nature, 1)
+    _value(client, mixed, where, place, 2)
+
+    theme = _theme(client, _criterion(kind, name="Nature"), _criterion(where, name="Lieu", key="c2"))
+    _compute(client, theme)
+
+    [group] = _groups(client, theme)["items"]
+    assert _members(group) == sorted([first, second])

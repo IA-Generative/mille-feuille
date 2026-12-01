@@ -71,10 +71,14 @@ def _fingerprint(question: str, dossier: dict, elements: list[dict]) -> str:
         for document in dossier.get("documents", [])
         for page in document.get("pages", [])
     ]
-    retained = [
-        [element["id"], json.dumps((element.get("retained_version") or {}).get("value"), sort_keys=True)]
-        for element in elements
-    ]
+    retained = []
+    for element in elements:
+        version = element.get("retained_version") or {}
+        entry = [element["id"], json.dumps(version.get("value"), sort_keys=True)]
+        # Le numéro d'objet, pour qu'un déplacement périme la réponse ; absent hors groupe, l'empreinte ne change pas.
+        if version.get("group_object"):
+            entry.append(version["group_object"])
+        retained.append(entry)
     syntheses = [[s["label"], s["output"]] for s in extract_syntheses(dossier)]
     payload = json.dumps([question, pages, retained, syntheses], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode()).hexdigest()[:24]

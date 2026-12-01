@@ -97,7 +97,18 @@ Un document où le groupe a été trouvé là où il était attendu (labels, zon
 
 **Modèles de documents.** Un champ de modèle peut avoir pour source un groupe (`element_kind: group`, type `objects`). Le brouillon reprend les objets de la révision de l'analyse, en tableau que la personne corrige (cela ne change que le document). Le fichier ODT répète une ligne par objet (`{%tr for objet in infraction %}{{ objet.date }}`) ; un groupe unique se lit `{{ requerant.nom }}`. Les clés viennent des noms de champs (`app/services/document_objects.py`, même règle à l'écran). L'agent de rédaction ne remplit pas ces champs.
 
-**Pas encore fait** : agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
+**Présentation et rapprochements.** La présentation d'un dossier (`GET /api/dossiers/{id}/presentation`) rend les objets dans `groups` (`name`, `single`, `objects[].values`) ; `entities` ne garde que les valeurs hors groupe. Les thèmes de ressemblance n'accordent deux champs d'un même groupe que dans le même objet. La recherche et les points communs comparent des valeurs une à une : les groupes n'y changent rien.
+
+**Lire les valeurs par l'API et les SDK.** Il n'y a pas de liste d'objets toute faite : on range les valeurs par (document, `group_name`, `group_object`). Le numéro d'objet n'a de sens qu'à l'intérieur d'un document.
+
+| Source | Où est l'objet |
+|---|---|
+| Prédictions d'un dossier, résultats de l'API éphémère et son SDK | `group_name` et `group_object` de chaque entité |
+| Analyse d'un dossier (corrections comprises, à préférer) | `group_name` de l'élément, `group_object` de sa version retenue |
+
+La réponse préparée d'un dossier est recalculée quand une valeur change d'objet. Les résumés lisent les documents et les synthèses des agents, pas les entités.
+
+**Pas encore fait** : l'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes (#793).
 
 ## Texte brut, span et bbox d'une valeur sémantique
 
