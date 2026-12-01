@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.92.0](https://github.com/IA-Generative/mille-feuille/compare/v0.91.0...v0.92.0) (2026-12-01)
+
+
+### Features
+
+* **backend:** enregistrer ce que couvre une page vérifiée en entier ([58e7879](https://github.com/IA-Generative/mille-feuille/commit/58e7879618bee1cfe66d59667f4c9a88265f61e1))
+* **backend:** figer des versions du jeu de référence d'une analyse ([0a45373](https://github.com/IA-Generative/mille-feuille/commit/0a45373c928e8a3186c99403d0ef24d6a27968ff))
+* **backend:** mesurer précision et rappel sur le jeu de référence ([659c60e](https://github.com/IA-Generative/mille-feuille/commit/659c60ed389cf112c0d70ee4110d6f5f05297cfc))
+* **frontend:** aperçu du jeu de référence et de ses mesures ([166b2ac](https://github.com/IA-Generative/mille-feuille/commit/166b2acd8c5c39ac26d4f3f1e3d5abff6bf61a4b))
+* **frontend:** brancher les versions du jeu de référence ([23d5b8c](https://github.com/IA-Generative/mille-feuille/commit/23d5b8c47ec404569c0e24e0565014e4d1b0e43a))
+* **frontend:** expliquer les mesures en phrases au-dessus des tableaux ([d2dddca](https://github.com/IA-Generative/mille-feuille/commit/d2dddcaa9db9313308f33a5568eb11ff14464421))
+* **frontend:** lancer et lire les mesures du jeu de référence ([dd638ea](https://github.com/IA-Generative/mille-feuille/commit/dd638ea1541a0e2741a4f0db97616625e9d21c9c))
+* **frontend:** mettre en évidence les différences entre deux versions mesurées ([30d65d9](https://github.com/IA-Generative/mille-feuille/commit/30d65d9b4f8c274de10e3f34a6d882f321638cca))
+* **frontend:** montrer l'évolution des mesures d'une version du jeu à l'autre ([cc33760](https://github.com/IA-Generative/mille-feuille/commit/cc33760c65ec958a3d7cbda4db8601b96fb9f61e))
+* **frontend:** ouvrir la page d'une erreur de mesure dans la liseuse ([481acff](https://github.com/IA-Generative/mille-feuille/commit/481acffeac0ec2e06cf0192612243f6cb26ed553))
+* **frontend:** paginer les tableaux et les erreurs du jeu de référence ([40288a0](https://github.com/IA-Generative/mille-feuille/commit/40288a05c420f55e6c6d8085ea1097fb30b74c9b))
+* **frontend:** signaler les pages vérifiées à revérifier ([8c840b4](https://github.com/IA-Generative/mille-feuille/commit/8c840b461fc9769f5039e74ea9f963828792b498))
+* **worker:** classer et extraire les pages d'une mesure sans toucher aux dossiers ([ca64c84](https://github.com/IA-Generative/mille-feuille/commit/ca64c84474c42a4119f9d1aa4bb181571ca03e38))
+
+
+### Bug Fixes
+
+* **backend:** rechiffrer le nom de qui a figé une version du jeu à la rotation des clés ([8062a16](https://github.com/IA-Generative/mille-feuille/commit/8062a16482cf835860e5782b2ccf48c6d0f5a54a))
+* **frontend:** mettre les versions de l'analyse en abscisse de l'évolution ([7faddcd](https://github.com/IA-Generative/mille-feuille/commit/7faddcd02f64d168dd8363bca2897ac474d02de3))
+
 ## [0.91.0](https://github.com/IA-Generative/mille-feuille/compare/v0.90.1...v0.91.0) (2026-11-30)
 
 
