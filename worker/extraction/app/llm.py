@@ -5,7 +5,7 @@ import logging
 from openai import OpenAI
 from pydantic import BaseModel, Field
 
-from app import usage
+from app import links, usage
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -74,10 +74,17 @@ def extract_entities_batch(
     entities_desc = "\n".join(
         f"- {entity['name']} (type: {entity['type']}): {entity['definition']}" for entity in entity_definitions
     )
+    confusable = "".join(
+        "Ces entités se ressemblent et peuvent être confondues : "
+        + ", ".join(f"« {name} »" for name in names)
+        + ". Départage-les avec soin, d'après leurs définitions. "
+        for names in links.confusable(entity_definitions)
+    )
     system = (
         f"{extraction_prompt}\n\n"
         f"Tu es un assistant d'extraction d'entités. "
         f"Extrais les valeurs pour les entités suivantes :\n{entities_desc}\n\n"
+        f"{confusable}"
         f"Pour chaque entité trouvée, indique sur quelles pages (par numéro) "
         f"elle apparaît. Si une entité n'est pas présente, ne l'inclus pas. "
         f"Pour chaque valeur, donne aussi dans `passages` le texte brut sur lequel elle repose : recopie le passage "

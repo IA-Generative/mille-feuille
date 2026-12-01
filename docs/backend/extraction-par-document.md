@@ -72,6 +72,18 @@ Chaque définition d'entité porte une **nature** (`entity_definitions.nature`) 
 
 Le LLM reprend aussi les entités que GLiNER ne peut pas extraire (type booléen) et toutes les entités quand `GLINER_ENABLED=false` : elles ne resteraient sinon extraites par personne. La migration passe en `sémantique` les définitions existantes de type booléen ; les autres restent des entités. La nature entre dans l'empreinte des unités (`PIPELINE_VERSION` passe à `pipeline-2` : la première relance recalcule tout).
 
+## Entités liées
+
+Une définition porte `linked_names` : les noms des entités de l'analyse qu'on peut confondre avec elle (nom du requérant et avocat). Le lien vaut dans les deux sens (le backend le complète), il est enregistré avec la liste des entités, versionné et restauré avec elle. Les liens se déclarent par nom parce qu'une entité nouvelle n'a pas encore d'identifiant ; la liste étant remplacée d'un bloc, un renommage doit être reporté dans les liens envoyés. Un nom absent de la liste est refusé.
+
+À l'extraction **sémantique**, les entités liées de proche en proche forment un bloc (`worker/extraction/app/links.py`) :
+
+- il n'est jamais coupé entre deux groupes de `EXTRACTION_DEFINITIONS_PER_GROUP` définitions ; un bloc plus grand que cette taille forme un groupe à lui ;
+- il est lu aux endroits de **tous** ses membres : la réunion de leurs labels et de leurs zones ; un membre sans label (tout le dossier) ou sans zone (page entière) l'emporte. Une valeur trouvée dans le label d'un autre membre est donc considérée comme trouvée là où elle était attendue ;
+- le LLM est prévenu que ces entités se ressemblent et qu'il doit les départager.
+
+Les entités extraites par GLiNER ignorent les liens. Les empreintes des unités ne changent que pour les groupes qui ont des liens.
+
 ## Texte brut, span et bbox d'une valeur sémantique
 
 Une valeur sémantique est souvent reformulée (« M. Dupont », un résumé) : elle n'est pas dans le texte. Le LLM renvoie donc en plus, pour chaque valeur, les **passages** du texte sur lesquels elle repose (numéro de page + texte recopié mot pour mot). Le worker retrouve chaque passage dans le contenu de sa page (casse et espaces ignorés) et dépose la prédiction avec :

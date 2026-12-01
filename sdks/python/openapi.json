@@ -7645,6 +7645,14 @@
       "title": "Label Ids",
       "type": "array"
      },
+     "linked_names": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Linked Names",
+      "type": "array"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -7690,6 +7698,14 @@
        "type": "string"
       },
       "title": "Label Ids",
+      "type": "array"
+     },
+     "linked_names": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Linked Names",
       "type": "array"
      },
      "name": {
@@ -11131,6 +11147,14 @@
        "type": "string"
       },
       "title": "Label Ids",
+      "type": "array"
+     },
+     "linked_names": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Linked Names",
       "type": "array"
      },
      "name": {
@@ -20184,7 +20208,7 @@
  },
  "info": {
   "title": "mille-feuille BFF",
-  "version": "0.91.0"
+  "version": "0.92.0"
  },
  "openapi": "3.1.0",
  "paths": {

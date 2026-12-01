@@ -45,6 +45,7 @@ class LabelDefinitionOut(LabelDefinitionIn):
 
 
 MAX_ENTITY_ZONES = 20
+MAX_ENTITY_LINKS = 20
 
 
 class EntityZone(BaseModel):
@@ -77,6 +78,8 @@ class EntityDefinitionIn(BaseModel):
     # seulement dans ces zones (absentes : la page entière).
     label_ids: list[uuid.UUID] = Field(default_factory=list)
     zones: list[EntityZone] = Field(default_factory=list, max_length=MAX_ENTITY_ZONES)
+    # Noms des entités de la liste qu'on peut confondre avec celle-ci ; un lien déclaré d'un côté vaut pour les deux.
+    linked_names: list[str] = Field(default_factory=list, max_length=MAX_ENTITY_LINKS)
 
 
 class EntityDefinitionOut(EntityDefinitionIn):

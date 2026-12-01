@@ -575,6 +575,7 @@ async def update_extraction_entities(
             nature=ent.nature,
             label_ids=ent.label_ids,
             zones=[zone.model_dump(mode="json") for zone in ent.zones],
+            linked_names=ent.linked_names,
         )
         for ent in body.entities
     ]

@@ -36,7 +36,7 @@ function remove(other: EntityDefinition) {
   <div class="entity-links">
     <label class="fr-label" :for="selectId">
       Entités liées
-      <span :id="hintId" class="fr-hint-text">Celles qu'on pourrait confondre avec elle.</span>
+      <span :id="hintId" class="fr-hint-text">Celles qu'on pourrait confondre avec elle : l'IA les cherche ensemble, sur les pages de chacune.</span>
     </label>
 
     <ul v-if="linked.length > 0" class="entity-links__list">
@@ -53,7 +53,6 @@ function remove(other: EntityDefinition) {
     </select>
 
     <p v-if="linked.length > 0 && hasSimple" class="fr-info-text fr-mb-0">Le lien ne sert qu'aux entités sémantiques.</p>
-    <p class="fr-hint-text fr-mb-0">Aperçu : les liens ne sont pas encore enregistrés ni utilisés à l'extraction.</p>
     <p class="fr-sr-only" role="status">{{ status }}</p>
   </div>
 </template>

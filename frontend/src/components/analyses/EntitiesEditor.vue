@@ -138,7 +138,13 @@ function save() {
 
 function formatVersionContent(entities: EntityDefinition[]) {
   return entities.length > 0
-    ? entities.map((entity) => `${entity.name || "(sans nom)"} (${natureLabel(entity.nature)}, ${entity.type})`).join(", ")
+    ? entities
+        .map((entity) => {
+          const linked = linkedTo(entities, entity).map((other) => other.name);
+          const links = linked.length > 0 ? `, liée à ${linked.join(" et ")}` : "";
+          return `${entity.name || "(sans nom)"} (${natureLabel(entity.nature)}, ${entity.type}${links})`;
+        })
+        .join(", ")
     : "(aucune entité)";
 }
 </script>
