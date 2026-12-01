@@ -35,10 +35,14 @@ from app.schemas.reference_set import (
     ReferenceErrorCountsOut,
     ReferenceErrorOut,
     ReferenceErrorsOut,
+    ReferenceFieldObjectScoreOut,
+    ReferenceGroupScoreOut,
     ReferenceMeasureOut,
+    ReferenceObjectErrorOut,
+    ReferenceObjectErrorsOut,
     ReferenceScoreOut,
 )
-from app.services import reference_compare, verification_coverage
+from app.services import reference_compare, reference_objects, verification_coverage
 from app.services.dossier_access import visible_clause
 from app.services.internal_analyse import build_internal_analyse
 from app.services.label_example_pages import ensure_pages
@@ -215,6 +219,8 @@ class ReferenceMeasureRepository:
                     definition_id=body.definition_id,
                     value=body.value,
                     source=body.source,
+                    group_name=body.group_name,
+                    group_object=body.group_object,
                     example_id=body.example_id,
                     example_page_number=body.example_page_number,
                 )
@@ -363,6 +369,130 @@ class ReferenceMeasureRepository:
                 )
         return _Counted(scores, errors, measured)
 
+    async def _objects(self, measure: ReferenceMeasure) -> tuple[bool, list[tuple[str, reference_objects.GroupResult]]]:
+        """La mesure par objet de chaque groupe, et si la version du jeu le permet. Les pages comptent pour un champ
+        comme dans le reste de la mesure : vérifiées pour lui, et sans échec."""
+        definitions = measure.definitions["extraction"]
+        groups = definitions.get("groups") or []
+        if not groups:
+            return True, []
+        version = await self.db.get(ReferenceSetVersion, measure.version_id)
+        if not version.has_objects:
+            return False, []
+        entities = {str(e["id"]): e for e in definitions["entities"]}
+        rows = await self.db.execute(
+            select(
+                ReferenceSetPage.document_page_id,
+                ReferenceSetPage.coverage,
+                DocumentPage.dossier_document_id,
+                DocumentPage.page_number,
+            )
+            .join(DocumentPage, DocumentPage.id == ReferenceSetPage.document_page_id)
+            .where(ReferenceSetPage.version_id == measure.version_id)
+        )
+        failed = set(
+            await self.db.scalars(
+                select(ReferenceMeasureFailure.document_page_id).where(
+                    ReferenceMeasureFailure.measure_id == measure.id, ReferenceMeasureFailure.kind == "entity"
+                )
+            )
+        )
+        pages = {
+            page_id: (str(document_id), number, coverage.get("entities", {}))
+            for page_id, coverage, document_id, number in rows
+            if page_id not in failed
+        }
+        expected = await self.db.execute(
+            select(ReferenceSetPage.document_page_id, ReferenceSetResult)
+            .join(ReferenceSetResult, ReferenceSetResult.page_id == ReferenceSetPage.id)
+            .where(ReferenceSetPage.version_id == measure.version_id, ReferenceSetResult.group_object.is_not(None))
+        )
+        found = await self.db.scalars(
+            select(ReferenceMeasurePrediction).where(
+                ReferenceMeasurePrediction.measure_id == measure.id,
+                ReferenceMeasurePrediction.group_object.is_not(None),
+            )
+        )
+
+        def values(items) -> dict[str, list[reference_objects.Value]]:
+            by_group: dict = defaultdict(list)
+            for page_id, item in items:
+                entity = entities.get(str(item.definition_id))
+                page = pages.get(page_id)
+                if entity is None or page is None or str(item.definition_id) not in page[2]:
+                    continue
+                # La page sert à ouvrir l'erreur et à ordonner : son identifiant après son numéro.
+                where = f"{page[1]:06d}:{page_id}"
+                by_group[entity.get("group")].append(
+                    reference_objects.Value(page[0], item.group_object, entity["name"], item.value, where)
+                )
+            return by_group
+
+        wanted = values(expected.all())
+        got = values((prediction.document_page_id, prediction) for prediction in found)
+        results = []
+        for group in groups:
+            members = [e for e in definitions["entities"] if e.get("group") == group["name"]]
+            results.append(
+                (
+                    group["name"],
+                    reference_objects.measure_group(
+                        wanted.get(group["name"], []),
+                        got.get(group["name"], []),
+                        fields=[e["name"] for e in members],
+                        keys={e["name"] for e in members if e.get("identifies")},
+                        single=group.get("cardinality") == "unique",
+                        types={e["name"]: e["type"] for e in members},
+                    ),
+                )
+            )
+        return True, results
+
+    async def object_errors(
+        self,
+        measure: ReferenceMeasure,
+        user: RequestContext,
+        *,
+        group: str,
+        error_type: str | None,
+        page: int,
+        page_size: int,
+    ) -> ReferenceObjectErrorsOut:
+        """Les erreurs d'un groupe ; seules celles des dossiers visibles de la personne sont montrées."""
+        results = dict((await self._objects(measure))[1]) if measure.status in _MEASURED else {}
+        errors = results[group].errors if group in results else []
+        page_ids = {uuid.UUID(error.page.split(":", 1)[1]) for error in errors}
+        rows = await self.db.execute(
+            select(DocumentPage.id, DocumentPage.page_number, DossierDocument.name, DossierDocument.id, Dossier.id)
+            .join(DossierDocument, DossierDocument.id == DocumentPage.dossier_document_id)
+            .join(Dossier, Dossier.id == DossierDocument.dossier_id)
+            .where(DocumentPage.id.in_(page_ids), visible_clause(user))
+        )
+        places = {row[0]: row[1:] for row in rows}
+        shown = [(e, places[pid]) for e in errors if (pid := uuid.UUID(e.page.split(":", 1)[1])) in places]
+        hidden = len(errors) - len(shown)
+        if error_type:
+            shown = [item for item in shown if item[0].type == error_type]
+        shown.sort(key=lambda item: (item[1][1], str(item[1][2]), item[0].object, item[0].field or ""))
+        return ReferenceObjectErrorsOut(
+            items=[
+                ReferenceObjectErrorOut(
+                    type=error.type,
+                    object=error.object,
+                    field=error.field,
+                    expected=error.expected,
+                    found=error.found,
+                    page=number,
+                    document_name=name,
+                    document_id=document_id,
+                    dossier_id=dossier_id,
+                )
+                for error, (number, name, document_id, dossier_id) in shown[(page - 1) * page_size : page * page_size]
+            ],
+            total=len(shown),
+            hidden=hidden,
+        )
+
     async def out(self, measure: ReferenceMeasure) -> ReferenceMeasureOut:
         failed = await self.db.scalar(
             select(func.count(ReferenceMeasureFailure.document_page_id.distinct())).where(
@@ -377,7 +507,24 @@ class ReferenceMeasureRepository:
                 ).where(TokenUsage.measure_id == measure.id)
             )
         ).one()
+        available, objects = await self._objects(measure) if measure.status in _MEASURED else (True, [])
         return ReferenceMeasureOut(
+            objects_available=available,
+            groups=[
+                ReferenceGroupScoreOut(
+                    name=name,
+                    expected=result.expected,
+                    found=result.found,
+                    missed=result.missed,
+                    extra=result.extra,
+                    errors=len(result.errors),
+                    fields=[
+                        ReferenceFieldObjectScoreOut(name=f, right=c[0], misplaced=c[1], extra=c[2], missed=c[3])
+                        for f, c in result.fields.items()
+                    ],
+                )
+                for name, result in objects
+            ],
             id=measure.id,
             analyse_version=measure.analyse_version,
             status=measure.status,

@@ -67,3 +67,11 @@ n'est pas 0 %.
 
 Tout demande « Configurer une analyse ». Les comptes portent sur toutes les pages du jeu ; le détail des erreurs
 (valeurs, document, page) n'est donné que pour les dossiers visibles de la personne, les autres sont seulement comptées.
+
+## Mesure par objet (groupes d'extraction)
+
+Quand l'analyse a des [groupes d'extraction](extraction-par-document.md#groupes-dextraction), une mesure compte aussi, par groupe et par document : les objets retrouvés, manqués et en trop, et par champ les valeurs justes, **mal placées** (bonne valeur dans un autre objet), en trop et manquées. Précision : justes / (justes + mal placées + en trop). Rappel : justes / (justes + mal placées + manquées).
+
+Les objets attendus et trouvés sont rapprochés comme à la relance : des champs d'identification différents l'interdisent, puis il faut des valeurs communes. Les valeurs se comparent comme dans le reste de la mesure, et une page ne compte pour un champ que si elle a été vérifiée pour lui.
+
+Le jeu retient le numéro d'objet de chaque valeur depuis la migration `e7a9c1d3f5b8` : une version figée avant ne se mesure pas par objet. Limites : une valeur sans page (ajoutée depuis le tableau des résultats) ou sans objet (annotée dans la liseuse) n'entre pas dans les objets attendus ; la comparaison entre deux mesures ne porte pas sur les objets. Les erreurs se lisent avec `GET /api/analyses/{id}/reference-set/measures/{measure_id}/object-errors?group=`.

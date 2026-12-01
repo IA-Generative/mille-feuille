@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ReferenceSetVersionOut(BaseModel):
@@ -51,6 +51,49 @@ class ReferenceScoreOut(BaseModel):
     missed: int
 
 
+class ReferenceFieldObjectScoreOut(BaseModel):
+    name: str
+    # Bonne valeur dans le bon objet ; bonne valeur dans un autre ; trouvée à tort ; attendue et absente.
+    right: int
+    misplaced: int
+    extra: int
+    missed: int
+
+
+class ReferenceGroupScoreOut(BaseModel):
+    """La mesure par objet d'un groupe d'extraction."""
+
+    name: str
+    expected: int
+    found: int
+    missed: int
+    extra: int
+    errors: int
+    fields: list[ReferenceFieldObjectScoreOut]
+
+
+ObjectErrorType = Literal["objet manqué", "objet en trop", "valeur mal placée", "valeur fausse", "valeur manquée"]
+
+
+class ReferenceObjectErrorOut(BaseModel):
+    type: ObjectErrorType
+    object: int
+    field: str | None
+    expected: str | None
+    found: str | None
+    dossier_id: uuid.UUID
+    document_id: uuid.UUID
+    document_name: str
+    page: int
+
+
+class ReferenceObjectErrorsOut(BaseModel):
+    items: list[ReferenceObjectErrorOut]
+    total: int
+    # Erreurs de dossiers que la personne ne voit pas : comptées, jamais montrées.
+    hidden: int
+
+
 class ReferenceMeasureOut(BaseModel):
     id: uuid.UUID
     analyse_version: str
@@ -66,6 +109,9 @@ class ReferenceMeasureOut(BaseModel):
     failed_pages: int
     input_tokens: int
     output_tokens: int
+    # Faux : la version du jeu a été figée avant que les objets soient retenus.
+    objects_available: bool = True
+    groups: list[ReferenceGroupScoreOut] = []
     # Vide tant que la mesure n'est pas allée au bout.
     scores: list[ReferenceScoreOut]
 
@@ -114,6 +160,8 @@ class InternalMeasurePredictionIn(BaseModel):
     definition_id: uuid.UUID | None = None
     value: str
     source: str = "textual"
+    group_name: str | None = Field(default=None, max_length=100)
+    group_object: int | None = Field(default=None, ge=1)
     page_ids: list[uuid.UUID] = []
     example_id: uuid.UUID | None = None
     example_page_number: int | None = None

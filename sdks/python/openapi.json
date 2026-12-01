@@ -11716,6 +11716,30 @@
       ],
       "title": "Example Page Number"
      },
+     "group_name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Name"
+     },
+     "group_object": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Object"
+     },
      "kind": {
       "enum": [
        "label",
@@ -16268,6 +16292,86 @@
     "title": "ReferenceErrorsOut",
     "type": "object"
    },
+   "ReferenceFieldObjectScoreOut": {
+    "properties": {
+     "extra": {
+      "title": "Extra",
+      "type": "integer"
+     },
+     "misplaced": {
+      "title": "Misplaced",
+      "type": "integer"
+     },
+     "missed": {
+      "title": "Missed",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "right": {
+      "title": "Right",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "right",
+     "misplaced",
+     "extra",
+     "missed"
+    ],
+    "title": "ReferenceFieldObjectScoreOut",
+    "type": "object"
+   },
+   "ReferenceGroupScoreOut": {
+    "description": "La mesure par objet d'un groupe d'extraction.",
+    "properties": {
+     "errors": {
+      "title": "Errors",
+      "type": "integer"
+     },
+     "expected": {
+      "title": "Expected",
+      "type": "integer"
+     },
+     "extra": {
+      "title": "Extra",
+      "type": "integer"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/ReferenceFieldObjectScoreOut"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "found": {
+      "title": "Found",
+      "type": "integer"
+     },
+     "missed": {
+      "title": "Missed",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "expected",
+     "found",
+     "missed",
+     "extra",
+     "errors",
+     "fields"
+    ],
+    "title": "ReferenceGroupScoreOut",
+    "type": "object"
+   },
    "ReferenceMeasureOut": {
     "properties": {
      "analyse_version": {
@@ -16310,6 +16414,14 @@
       ],
       "title": "Finished At"
      },
+     "groups": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ReferenceGroupScoreOut"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
@@ -16325,6 +16437,11 @@
       },
       "title": "Models",
       "type": "array"
+     },
+     "objects_available": {
+      "default": true,
+      "title": "Objects Available",
+      "type": "boolean"
      },
      "output_tokens": {
       "title": "Output Tokens",
@@ -16369,6 +16486,115 @@
      "scores"
     ],
     "title": "ReferenceMeasureOut",
+    "type": "object"
+   },
+   "ReferenceObjectErrorOut": {
+    "properties": {
+     "document_id": {
+      "format": "uuid",
+      "title": "Document Id",
+      "type": "string"
+     },
+     "document_name": {
+      "title": "Document Name",
+      "type": "string"
+     },
+     "dossier_id": {
+      "format": "uuid",
+      "title": "Dossier Id",
+      "type": "string"
+     },
+     "expected": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "found": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Found"
+     },
+     "object": {
+      "title": "Object",
+      "type": "integer"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "type": {
+      "enum": [
+       "objet manqué",
+       "objet en trop",
+       "valeur mal placée",
+       "valeur fausse",
+       "valeur manquée"
+      ],
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type",
+     "object",
+     "field",
+     "expected",
+     "found",
+     "dossier_id",
+     "document_id",
+     "document_name",
+     "page"
+    ],
+    "title": "ReferenceObjectErrorOut",
+    "type": "object"
+   },
+   "ReferenceObjectErrorsOut": {
+    "properties": {
+     "hidden": {
+      "title": "Hidden",
+      "type": "integer"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReferenceObjectErrorOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "hidden"
+    ],
+    "title": "ReferenceObjectErrorsOut",
     "type": "object"
    },
    "ReferenceScoreOut": {
@@ -26505,6 +26731,120 @@
      }
     ],
     "summary": "List Reference Errors",
+    "tags": [
+     "Analyses"
+    ]
+   }
+  },
+  "/api/analyses/{analyse_id}/reference-set/measures/{measure_id}/object-errors": {
+   "get": {
+    "description": "Les erreurs par objet d'un groupe, pour une mesure.",
+    "operationId": "list_reference_object_errors_api_analyses__analyse_id__reference_set_measures__measure_id__object_errors_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "analyse_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Analyse Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "measure_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Measure Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "group",
+      "required": true,
+      "schema": {
+       "title": "Group",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "type",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "objet manqué",
+          "objet en trop",
+          "valeur mal placée",
+          "valeur fausse",
+          "valeur manquée"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Type"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 10,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReferenceObjectErrorsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Reference Object Errors",
     "tags": [
      "Analyses"
     ]

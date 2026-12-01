@@ -41,6 +41,8 @@ class Expected:
     definition_id: uuid.UUID
     definition_name: str
     value: str
+    group_name: str | None = None
+    group_object: int | None = None
 
 
 @dataclass
@@ -99,7 +101,15 @@ class _Definitions:
         entity = self.entities.get(element.definition_id) or self.entity_names.get(element.definition_name)
         if entity is None:
             return None
-        return Expected("entity", entity.id, entity.name, str(retained.value.get("value", "")))
+        grouped = bool(element.group_name and retained.group_object)
+        return Expected(
+            "entity",
+            entity.id,
+            entity.name,
+            str(retained.value.get("value", "")),
+            element.group_name if grouped else None,
+            retained.group_object if grouped else None,
+        )
 
 
 class ReferenceSetRepository:
@@ -242,7 +252,8 @@ class ReferenceSetRepository:
                 if result is None:
                     continue
                 group = "labels" if result.kind == "label" else "entities"
-                key = (result.definition_id, result.value)
+                # La même valeur dans deux objets fait deux résultats : la mesure par objet en a besoin.
+                key = (result.definition_id, result.value, result.group_object)
                 # Pas de résultat attendu pour ce que la page n'a pas été vérifiée ; deux méthodes d'accord n'en font
                 # qu'un.
                 if str(result.definition_id) in coverage[group] and key not in seen:
@@ -298,6 +309,7 @@ class ReferenceSetRepository:
         version = ReferenceSetVersion(
             analyse_id=analyse_id,
             number=(last or 0) + 1,
+            has_objects=True,
             created_by=user.user_id,
             created_by_name=f"{user.first_name} {user.last_name}".strip() or None,
             pages=[
