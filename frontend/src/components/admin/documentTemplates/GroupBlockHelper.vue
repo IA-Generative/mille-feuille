@@ -42,7 +42,10 @@ async function copy(text: string) {
   <details v-if="group && block" class="group-block">
     <summary>Reprendre les objets d'un groupe</summary>
     <div class="group-block__body">
-      <p class="fr-info-text fr-mb-0">Aperçu : le remplissage de ces blocs n'est pas encore disponible.</p>
+      <p class="fr-text--sm fr-mb-0">
+        Déclarez ensuite un champ nommé <code>{{ block.name }}</code>, dont la valeur vient de l'analyse, type d'élément
+        « Groupe d'extraction ».
+      </p>
       <div v-if="groups.length > 1">
         <label class="fr-label" :for="selectId">Groupe</label>
         <select :id="selectId" v-model="selected" class="fr-select">

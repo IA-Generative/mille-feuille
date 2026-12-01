@@ -7,7 +7,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-FieldType = Literal["text", "date", "number", "list", "boolean"]
+# « objects » : les objets d'un groupe d'extraction (source « group » seulement).
+FieldType = Literal["text", "date", "number", "list", "boolean", "objects"]
 
 # Nom d'un champ = nom du placeholder dans le fichier ({{ nom }}) : un identifiant, hors mots réservés
 # du moteur de gabarit (« loop » : variable des boucles ; les autres sont des littéraux).
@@ -37,7 +38,7 @@ class AnalysisSource(BaseModel):
     """La valeur vient d'un élément de l'analyse du dossier."""
 
     kind: Literal["analysis"]
-    element_kind: Literal["classification", "entity", "relation", "synthesis", "field"]
+    element_kind: Literal["classification", "entity", "relation", "synthesis", "field", "group"]
     definition_name: str = Field(min_length=1, max_length=200)
     # Valeur retenue par l'instructeur, sinon la valeur prédite. Une seule règle pour l'instant :
     # d'autres (la plus récente, la plus fréquente) viendront avec la validation métier.
@@ -72,6 +73,13 @@ class FieldDefinition(BaseModel):
     # Consigne propre au champ pour l'agent de génération (format de date, longueur, ton).
     instruction: str = Field(default="", max_length=2000)
     source: FieldSource
+
+    @model_validator(mode="after")
+    def _objects_come_from_a_group(self) -> "FieldDefinition":
+        grouped = isinstance(self.source, AnalysisSource) and self.source.element_kind == "group"
+        if grouped != (self.type == "objects"):
+            raise ValueError("Un champ « objets » a pour source un groupe d'extraction, et inversement")
+        return self
 
     @field_validator("name")
     @classmethod

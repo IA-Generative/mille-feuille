@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { FIELD_ORIGIN_LABELS, FIELD_STATUS_LABELS, valueToText, type DraftField, type FieldVersion } from "@/types/documentDraft";
+import ObjectsValueTable from "@/components/documents/ObjectsValueTable.vue";
+import { FIELD_ORIGIN_LABELS, FIELD_STATUS_LABELS, valueToText, type DraftField, type FieldVersion, type ObjectsValue } from "@/types/documentDraft";
 
 import AppModal from "@/components/AppModal.vue";
 // Historique d'un champ : toutes ses versions, de la plus récente à la plus ancienne. Restaurer ajoute une version
@@ -29,7 +30,12 @@ const dateFormatter = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", ti
             {{ dateFormatter.format(new Date(version.createdAt)) }}
           </span>
         </div>
-        <p v-if="field && valueToText(version.value, field.type)" class="field-history__value">
+        <ObjectsValueTable
+          v-if="field?.type === 'objects' && version.value"
+          :value="version.value as ObjectsValue"
+          :label="`Version ${version.versionNumber}`"
+        />
+        <p v-else-if="field && valueToText(version.value, field.type)" class="field-history__value">
           {{ valueToText(version.value, field.type) }}
         </p>
         <p v-else class="field-history__value field-history__value--empty">Pas de valeur</p>

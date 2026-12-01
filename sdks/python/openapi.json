@@ -1611,7 +1611,8 @@
        "entity",
        "relation",
        "synthesis",
-       "field"
+       "field",
+       "group"
       ],
       "title": "Element Kind",
       "type": "string"
@@ -9775,7 +9776,8 @@
        "date",
        "number",
        "list",
-       "boolean"
+       "boolean",
+       "objects"
       ],
       "title": "Type",
       "type": "string"

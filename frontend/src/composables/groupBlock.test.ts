@@ -7,6 +7,7 @@ describe("bloc d'un groupe pour un modèle", () => {
     expect(placeholderKey("Date d'infraction")).toBe("date_d_infraction");
     expect(placeholderKey("48SI")).toBe("champ_48si");
     expect(placeholderKey("???")).toBe("champ");
+    expect(placeholderKey("Items")).toBe("champ_items");
     expect(fieldKeys(["lieu", "Lieu !"])).toEqual(["lieu", "lieu_2"]);
   });
 

@@ -14,6 +14,7 @@ def definitions_of(analyse: Analyse) -> dict[str, list[str]]:
         "entity": [e.name for e in analyse.entities],
         "classification": [label.name for label in analyse.labels],
         "synthesis": [a.name for a in analyse.agents],
+        "group": [group["name"] for group in analyse.extraction_groups or []],
     }
 
 

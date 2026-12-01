@@ -1,7 +1,9 @@
 """Mesurer les objets des groupes (#783)."""
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app.services.document_objects import coerce, rendered, table
 from app.services.reference_objects import Value, measure_group
 from tests.test_analysis_relaunch import FP_EXT, INTERNAL, _no_celery_dispatch  # noqa: F401
 from tests.test_object_corrections import GROUP, Grouped
@@ -154,3 +156,23 @@ def test_a_verified_page_is_to_review_when_what_makes_an_object_changes(client: 
     assert to_review() == ["date", "lieu"]
     save(instructions="")
     assert to_review() == []
+
+
+def test_a_document_field_takes_the_objects_of_a_group() -> None:
+    value = table(False, ["date", "items"], [(("d", 2), "date", "2026-03-14"), (("d", 1), "date", "2026-02-02")])
+
+    assert [c["key"] for c in value["columns"]] == ["date", "champ_items"]
+    assert value["rows"] == [{"date": "2026-02-02", "champ_items": ""}, {"date": "2026-03-14", "champ_items": ""}]
+    assert coerce({**value, "rows": [*value["rows"], {"date": " "}]})["rows"] == value["rows"]
+    for broken in ({}, {**value, "rows": [{"autre": "x"}]}, {**value, "single": True}):
+        with pytest.raises(ValueError):
+            coerce(broken)
+
+
+def test_a_single_group_is_one_object_and_shows_disagreements() -> None:
+    value = table(True, ["nom"], [(("d1", 1), "nom", "MARTIN"), (("d2", 1), "nom", "DURAND")])
+
+    assert value["rows"] == [{"nom": "MARTIN / DURAND"}]
+    assert rendered(value, mark=None, format_cell=str) == {"nom": "MARTIN / DURAND"}
+    assert rendered({**value, "rows": []}, mark=None, format_cell=str) == {"nom": ""}
+    assert rendered({**value, "single": False}, mark="[non renseigné]", format_cell=str) == [{"nom": "[non renseigné]"}]
