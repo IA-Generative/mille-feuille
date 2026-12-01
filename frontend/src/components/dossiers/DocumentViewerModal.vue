@@ -206,10 +206,10 @@ function startAdding(selection: Selected | null = null) {
   chosenPanel.value = "values";
   textSelection.value = null;
 }
-async function saveAnnotation(definitionId: string, value: string) {
+async function saveAnnotation(definitionId: string, value: string, object?: number) {
   const draft = adding.value;
   if (!draft || validation.busy.value) return;
-  const saved = await validation.annotate({ definitionId, value, pageId: page.value!.id, passage: draft.passage, zone: draft.zone });
+  const saved = await validation.annotate({ definitionId, value, object, pageId: page.value!.id, passage: draft.passage, zone: draft.zone });
   if (!saved) return; // la saisie reste
   adding.value = null;
   // La zone créée fait partie de la page : on relit le dossier puis l'analyse.

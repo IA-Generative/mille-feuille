@@ -228,6 +228,8 @@ class ElementCreateIn(BaseModel):
     page_id: uuid.UUID | None = None
     bounding_box: ZoneIn | None = None
     passage: PassageIn | None = None
+    # Champ d'un groupe d'extraction : le numéro de l'objet dans le document. Un groupe unique n'a que l'objet 1.
+    group_object: int | None = Field(default=None, ge=1, le=10_000)
 
 
 class ObjectChangeIn(BaseModel):
