@@ -56,6 +56,8 @@ def add_prediction(client: httpx.Client, page_id: str, body: dict) -> dict:
             "definition_id": body.get("label_definition_id") or body.get("entity_definition_id"),
             "value": body["value"],
             "source": body["source"],
+            "group_name": body.get("group_name"),
+            "group_object": body.get("group_object"),
             "page_ids": body.get("page_ids") or [],
             "example_id": body.get("example_id"),
             "example_page_number": body.get("example_page_number"),

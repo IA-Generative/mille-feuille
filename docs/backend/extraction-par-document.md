@@ -91,7 +91,7 @@ Un document où le groupe a été trouvé là où il était attendu (labels, zon
 
 **Relance.** Une unité de groupe inchangée est reprise telle quelle. Sinon (`app/services/object_carryover.py`), chaque ancien objet est rapproché d'un nouveau par ce que le modèle y avait trouvé, les champs d'identification d'abord (des identifiants différents interdisent le rapprochement). Les corrections sont rejouées sur l'objet reconnu et marquées « à revoir » ; sans correspondance, la valeur de la personne garde un objet à part ; un objet entièrement retiré le reste, signalé « à revoir » dans l'analyse du dossier.
 
-**Pas encore fait** : mesure par objet (#783), agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
+**Pas encore fait** : agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
 
 ## Texte brut, span et bbox d'une valeur sémantique
 

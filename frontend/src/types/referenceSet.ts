@@ -1,3 +1,5 @@
+import type { GroupObjectScore } from "@/types/referenceObjects";
+
 // Jeu de référence d'une analyse (#743). Le serveur donnera des comptes ; les taux se calculent à l'affichage.
 
 export interface ReferenceVersion {
@@ -71,4 +73,8 @@ export interface Measure {
   outputTokens: number;
   /** Vide tant que la mesure n'est pas allée au bout. */
   scores: DefinitionScore[];
+  /** Mesure par objet des groupes d'extraction ; absente ou vide : l'analyse n'en a pas. */
+  groups?: GroupObjectScore[];
+  /** Faux : la version du jeu a été figée avant que les objets soient retenus. */
+  objectsAvailable?: boolean;
 }

@@ -16,8 +16,10 @@ from app.repositories.reference_measure_repository import (
 from app.repositories.reference_set_repository import EmptyReferenceSetError, ReferenceSetRepository
 from app.schemas.reference_set import (
     ErrorType,
+    ObjectErrorType,
     ReferenceErrorsOut,
     ReferenceMeasureOut,
+    ReferenceObjectErrorsOut,
     ReferenceSetPreviewOut,
     ReferenceSetVersionOut,
 )
@@ -168,3 +170,20 @@ async def list_reference_errors(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Les deux mesures ne portent pas sur les mêmes pages"
         )
     return await repository.errors(measure, user, against=earlier, error_type=type, page=page, page_size=page_size)
+
+
+@router.get("/{analyse_id}/reference-set/measures/{measure_id}/object-errors", response_model=ReferenceObjectErrorsOut)
+async def list_reference_object_errors(
+    analyse_id: uuid.UUID,
+    measure_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[RequestContext, Depends(_configurer)],
+    group: str,
+    type: ObjectErrorType | None = None,  # noqa: A002
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 10,
+) -> ReferenceObjectErrorsOut:
+    """Les erreurs par objet d'un groupe, pour une mesure."""
+    repository = ReferenceMeasureRepository(db)
+    measure = await _measure_or_404(repository, analyse_id, measure_id)
+    return await repository.object_errors(measure, user, group=group, error_type=type, page=page, page_size=page_size)

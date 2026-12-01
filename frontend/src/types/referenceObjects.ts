@@ -14,13 +14,14 @@ export interface FieldObjectScore {
 export type ObjectErrorType = "objet manqué" | "objet en trop" | "valeur mal placée" | "valeur fausse" | "valeur manquée";
 
 export interface ObjectError {
-  id: string;
   type: ObjectErrorType;
-  /** « Infraction 2 » : le numéro de l'objet attendu, ou trouvé pour un objet en trop. */
-  object: string;
+  /** Numéro de l'objet attendu, ou trouvé pour un objet en trop. */
+  object: number;
   field: string | null;
   expected: string | null;
   found: string | null;
+  dossierId: string;
+  documentId: string;
   documentName: string;
   page: number;
 }
@@ -29,5 +30,6 @@ export interface GroupObjectScore {
   name: string;
   objects: { expected: number; found: number; missed: number; extra: number };
   fields: FieldObjectScore[];
-  errors: ObjectError[];
+  /** Nombre d'erreurs ; elles se lisent page par page. */
+  errors: number;
 }

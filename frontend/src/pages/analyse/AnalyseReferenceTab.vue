@@ -16,15 +16,12 @@ import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue"
 import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
 import { useReferenceErrors } from "@/composables/useReferenceErrors";
 import { useReferenceMeasures } from "@/composables/useReferenceMeasures";
-import { useReferenceObjects } from "@/composables/useReferenceObjects";
 import { useReferenceVersions } from "@/composables/useReferenceVersions";
 
 const route = useRoute();
 const analyseId = () => String(route.params.id);
 const { versions, available, selected, busy, error, load, freeze } = useReferenceVersions(analyseId);
 onMounted(load);
-const objects = useReferenceObjects(analyseId);
-onMounted(objects.load);
 const run = useReferenceMeasures(analyseId, () => selected.value);
 const { measure, comparison, earlier, compared, latest, running } = run;
 const errors = useReferenceErrors(
@@ -92,10 +89,17 @@ async function onFreeze() {
         :hidden="hidden"
         :counts="comparison ? counts : null"
       />
+      <p v-if="measure.objectsAvailable === false" class="fr-info-text">
+        Mesure par objet : cette version du jeu a été figée avant que les objets soient retenus. Figez-en une nouvelle.
+      </p>
+      <ReferenceObjects
+        v-else-if="measure.groups?.length"
+        :analyse-id="analyseId()"
+        :measure-id="measure.id"
+        :groups="measure.groups"
+      />
       <ComparisonRules />
     </template>
-
-    <ReferenceObjects v-if="objects.groups.value.length" :groups="objects.groups.value" />
   </section>
 </template>
 

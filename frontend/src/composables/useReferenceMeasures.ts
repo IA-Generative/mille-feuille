@@ -20,6 +20,13 @@ const toMeasure = (api: any): Measure => ({
   inputTokens: api.input_tokens,
   outputTokens: api.output_tokens,
   scores: api.scores,
+  objectsAvailable: api.objects_available ?? true,
+  groups: (api.groups ?? []).map((group: any) => ({
+    name: group.name,
+    objects: { expected: group.expected, found: group.found, missed: group.missed, extra: group.extra },
+    fields: group.fields,
+    errors: group.errors,
+  })),
 });
 
 export function useReferenceMeasures(analyseId: () => string, version: () => number | null) {

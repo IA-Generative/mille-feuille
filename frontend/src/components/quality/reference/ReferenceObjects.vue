@@ -1,26 +1,29 @@
 <script setup lang="ts">
 // Mesure par objet : les objets sont-ils retrouvés, et les valeurs sont-elles dans le bon ?
-import { computed, ref, useId, watch } from "vue";
+import { computed, ref, useId } from "vue";
+import { RouterLink } from "vue-router";
 
 import PaginationBar from "@/components/PaginationBar.vue";
 import { percent } from "@/components/quality/reference/scores";
 import { explainGroup, fieldRates } from "@/composables/objectScores";
-import type { GroupObjectScore, ObjectErrorType } from "@/types/referenceObjects";
+import { useReferenceObjectErrors } from "@/composables/useReferenceObjectErrors";
+import type { ObjectError, ObjectErrorType } from "@/types/referenceObjects";
+import type { GroupObjectScore } from "@/types/referenceObjects";
 
-const props = defineProps<{ groups: GroupObjectScore[] }>();
+const props = defineProps<{ analyseId: string; measureId: string; groups: GroupObjectScore[] }>();
 
 const types: ObjectErrorType[] = ["objet manqué", "objet en trop", "valeur mal placée", "valeur fausse", "valeur manquée"];
 const groupId = useId();
 const typeId = useId();
 const selected = ref("");
-const type = ref<ObjectErrorType | "">("");
-const pageIndex = ref(0);
-const pageSize = ref(10);
 
 const group = computed(() => props.groups.find((item) => item.name === selected.value) ?? props.groups[0]);
-const errors = computed(() => group.value.errors.filter((error) => !type.value || error.type === type.value));
-const shown = computed(() => errors.value.slice(pageIndex.value * pageSize.value, (pageIndex.value + 1) * pageSize.value));
-watch([group, type], () => (pageIndex.value = 0));
+const errors = useReferenceObjectErrors(
+  () => props.analyseId,
+  () => props.measureId,
+  () => group.value?.name ?? null,
+);
+const { items, total, hidden, type, pageIndex, pageSize } = errors;
 
 const stats = computed(() => {
   const { expected, found, missed, extra } = group.value.objects;
@@ -31,12 +34,17 @@ const stats = computed(() => {
     { label: "Valeurs mal placées", value: String(misplaced), hint: "Bonnes, mais dans un autre objet" },
   ];
 });
+
+const viewer = (error: ObjectError) => ({
+  name: "dossier-detail",
+  params: { id: error.dossierId },
+  query: { document: error.documentId, page: String(error.page) },
+});
 </script>
 
 <template>
   <section class="ro" aria-labelledby="reference-objects-title">
     <h4 id="reference-objects-title" class="fr-h6 fr-mb-0">Objets des groupes</h4>
-    <p class="fr-info-text fr-mb-0">Aperçu : les groupes sont ceux de l'analyse, mais les chiffres sont inventés.</p>
 
     <div v-if="groups.length > 1">
       <label class="fr-sr-only" :for="groupId">Groupe</label>
@@ -85,7 +93,7 @@ const stats = computed(() => {
     </div>
 
     <details class="rf-card">
-      <summary>Erreurs ({{ group.errors.length }})</summary>
+      <summary>Erreurs ({{ group.errors }})</summary>
       <div class="ro__filter">
         <label class="fr-sr-only" :for="typeId">Type d'erreur</label>
         <select :id="typeId" v-model="type" class="rf-select">
@@ -93,17 +101,19 @@ const stats = computed(() => {
           <option v-for="item in types" :key="item" :value="item">{{ item }}</option>
         </select>
       </div>
-      <p v-if="errors.length === 0" class="rf-hint">Aucune erreur de ce type.</p>
+      <p v-if="errors.error.value" class="fr-error-text" role="alert">{{ errors.error.value }}</p>
+      <p v-if="hidden" class="rf-hint">{{ hidden }} erreur(s) dans des dossiers auxquels vous n'avez pas accès.</p>
+      <p v-if="items.length === 0" class="rf-hint">Aucune erreur à montrer.</p>
       <ul v-else class="ro__errors">
-        <li v-for="error in shown" :key="error.id">
-          <strong>{{ error.type }}</strong> · {{ error.object }}<template v-if="error.field"> · {{ error.field }}</template>
+        <li v-for="(error, index) in items" :key="index">
+          <strong>{{ error.type }}</strong> · {{ group.name }} {{ error.object }}<template v-if="error.field"> · {{ error.field }}</template>
           <span class="rf-kind">
-            Attendu : {{ error.expected ?? "rien" }} · Trouvé : {{ error.found ?? "rien" }} · {{ error.documentName }}, page
-            {{ error.page }}
+            Attendu : {{ error.expected ?? "rien" }} · Trouvé : {{ error.found ?? "rien" }} ·
+            <RouterLink :to="viewer(error)">{{ error.documentName }}, page {{ error.page }}</RouterLink>
           </span>
         </li>
       </ul>
-      <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="errors.length" />
+      <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="total" label="Erreurs par page" />
     </details>
 
     <details class="rf-card">

@@ -5,7 +5,7 @@ désignées : supprimer un dossier les retire de toutes les versions (suppressio
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -24,6 +24,8 @@ class ReferenceSetVersion(UUIDMixin, TimestampMixin, Base):
     number: Mapped[int] = mapped_column(Integer, nullable=False)
     created_by: Mapped[str] = mapped_column(String, nullable=False)
     created_by_name: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    # Les résultats attendus des champs de groupe disent leur objet (versions figées depuis #783).
+    has_objects: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
     pages: Mapped[list["ReferenceSetPage"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
 
@@ -57,6 +59,9 @@ class ReferenceSetResult(UUIDMixin, TimestampMixin, Base):
     definition_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
     definition_name: Mapped[str] = mapped_column(String, nullable=False)
     value: Mapped[str] = mapped_column(Text, nullable=False)
+    # Champ d'un groupe : le groupe et le numéro de l'objet dans le document.
+    group_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    group_object: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class ReferenceMeasure(UUIDMixin, TimestampMixin, Base):
@@ -103,6 +108,8 @@ class ReferenceMeasurePrediction(_OnPage, Base):
     definition_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
     value: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str] = mapped_column(String, nullable=False)
+    group_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    group_object: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Classification à l'image : la page d'exemple reconnue, où l'extraction lit les zones à reporter.
     example_id: Mapped[uuid.UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     example_page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
