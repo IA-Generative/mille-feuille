@@ -67,6 +67,9 @@ def test_documents_are_not_mixed_and_a_single_object_is_always_paired() -> None:
     assert [e.type for e in single.errors] == ["valeur fausse"]
 
 
+TWO_OBJECTS = [{"date": "2026-02-02", "lieu": "Bourg"}, {"date": "2026-03-14", "lieu": "Bourg"}]
+
+
 def test_a_measure_counts_objects_and_misplaced_values(client: TestClient, monkeypatch) -> None:
     monkeypatch.setattr("app.celery_client.dispatch_measure", lambda measure_id, stage: None)
     dossier = Grouped(client)
@@ -118,3 +121,36 @@ def test_a_measure_counts_objects_and_misplaced_values(client: TestClient, monke
         f"{reference}/measures/{measure['id']}/object-errors", params={"group": GROUP, "type": "objet manqué"}
     ).json()
     assert wrong_type["total"] == 0
+
+
+def test_a_verified_page_is_to_review_when_what_makes_an_object_changes(client: TestClient) -> None:
+    dossier = Grouped(client)
+    client.put(
+        f"/api/analyses/{dossier.analyse_id}/extraction/entities",
+        json={
+            "entities": [
+                *client.get(f"/api/analyses/{dossier.analyse_id}").json()["extraction"]["entities"],
+                {"name": "avocat", "type": "texte"},
+            ]
+        },
+    ).raise_for_status()
+    dossier.extract(TWO_OBJECTS, FP_EXT)
+    base = f"/api/dossiers/{dossier.id}"
+    client.put(f"{base}/pages/{dossier.pages[0]['id']}/verification", json={"verified": True}).raise_for_status()
+
+    def to_review() -> list[str]:
+        [page] = client.get(f"{base}/verified-pages").json()
+        return sorted(item["name"] for item in page["to_review"])
+
+    assert to_review() == []
+    extraction = client.get(f"/api/analyses/{dossier.analyse_id}").json()["extraction"]
+
+    def save(**group) -> None:
+        body = {"entities": extraction["entities"], "groups": [{**extraction["groups"][0], **group}]}
+        client.put(f"/api/analyses/{dossier.analyse_id}/extraction/entities", json=body).raise_for_status()
+
+    # La consigne dit ce qui fait un objet : les champs du groupe sont à relire, pas le reste.
+    save(instructions="Une par retrait de points.")
+    assert to_review() == ["date", "lieu"]
+    save(instructions="")
+    assert to_review() == []

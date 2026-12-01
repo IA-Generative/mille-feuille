@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.analyse import EntityDefinition, LabelDefinition
+from app.models.analyse import Analyse, EntityDefinition, LabelDefinition
 from app.models.document_page import DocumentPage, PageVerification
 from app.models.dossier import Dossier, DossierDocument
 from app.schemas.dossier import PageVerificationOut
@@ -51,7 +51,12 @@ class PageVerificationRepository:
                 .order_by(model.position)
             )
             found.append(list(await self.db.scalars(query)))
-        return verification_coverage.current_definitions(*found)
+        groups = await self.db.scalar(
+            select(Analyse.extraction_groups)
+            .join(Dossier, Dossier.analyse_id == Analyse.id)
+            .where(Dossier.id == dossier_id)
+        )
+        return verification_coverage.current_definitions(*found, groups)
 
     async def verified_pages(self, dossier_id: uuid.UUID) -> list[PageVerificationOut]:
         """Les pages du dossier actuellement vérifiées, chacune avec qui et quand."""

@@ -75,8 +75,10 @@ def _decided(element: AnalysisElement, retained: AnalysisElementVersion) -> bool
 class _Definitions:
     """Les classes et entités en cours d'une analyse, pour rattacher un résultat à l'une d'elles."""
 
-    def __init__(self, labels: list[LabelDefinition], entities: list[EntityDefinition]) -> None:
-        self.current = verification_coverage.current_definitions(labels, entities)
+    def __init__(
+        self, labels: list[LabelDefinition], entities: list[EntityDefinition], groups: list[dict] | None = None
+    ) -> None:
+        self.current = verification_coverage.current_definitions(labels, entities, groups)
         self.labels = {label.name: label for label in labels}
         self.entities = {entity.id: entity for entity in entities}
         self.entity_names = {entity.name: entity for entity in entities}
@@ -121,7 +123,8 @@ class ReferenceSetRepository:
         for model in (LabelDefinition, EntityDefinition):
             query = select(model).where(model.analyse_id == analyse_id).order_by(model.position)
             found.append(list(await self.db.scalars(query)))
-        return _Definitions(*found)
+        groups = await self.db.scalar(select(Analyse.extraction_groups).where(Analyse.id == analyse_id))
+        return _Definitions(*found, groups)
 
     async def _verified(self, analyse_id: uuid.UUID, user: RequestContext) -> list:
         """(vérification, page, dossier) des pages actuellement vérifiées des dossiers visibles."""
