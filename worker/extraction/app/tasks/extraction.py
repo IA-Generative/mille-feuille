@@ -556,7 +556,8 @@ def _extract_scoped(
                     api_client.journal(
                         client,
                         step_id,
-                        f"{names}{where} : {found} entité(s) par l'extraction simple en {time.monotonic() - started:.1f} s",
+                        f"{names}{where} : {found} entité(s) par l'extraction simple "
+                        f"en {time.monotonic() - started:.1f} s",
                     )
                     if failed:
                         notes.append(f"{names} : extraction simple en échec sur {failed} document(s)")
