@@ -166,7 +166,7 @@ class EntityDefinitionIn(_In):
     name: str
     definition: str = ""
     type: EntityType
-    nature: EntityNature = EntityNature.ENTITE
+    nature: EntityNature = EntityNature.SEMANTIQUE
     # Où chercher : les pages classées dans l'un de ces labels (aucun : tout le dossier) et, facultatif, ces zones.
     label_ids: list[uuid.UUID] = []
     zones: list[EntityZone] = Field(default_factory=list, max_length=20)

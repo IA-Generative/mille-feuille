@@ -229,7 +229,7 @@ class EntityDefinition(UUIDMixin, TimestampMixin, Base):
     nature: Mapped[EntityNature] = mapped_column(
         Enum(EntityNature, name="entity_nature"),
         nullable=False,
-        default=EntityNature.ENTITE,
+        default=EntityNature.SEMANTIQUE,
         server_default=EntityNature.ENTITE.name,
     )
     # Rang dans la liste de l'analyse (voir LabelDefinition.position).

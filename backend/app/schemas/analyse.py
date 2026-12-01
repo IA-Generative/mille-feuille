@@ -73,7 +73,7 @@ class EntityDefinitionIn(BaseModel):
     name: str
     definition: str = ""
     type: EntityType
-    nature: EntityNature = EntityNature.ENTITE
+    nature: EntityNature = EntityNature.SEMANTIQUE
     # Où chercher : seulement dans les pages classées dans l'un de ces labels (aucun : tout le dossier), et, facultatif,
     # seulement dans ces zones (absentes : la page entière).
     label_ids: list[uuid.UUID] = Field(default_factory=list)

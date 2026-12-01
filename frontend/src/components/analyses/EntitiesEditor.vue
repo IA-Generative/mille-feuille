@@ -82,7 +82,7 @@ function addEntity() {
     name: "",
     definition: "",
     type: "texte",
-    nature: "entité",
+    nature: "sémantique",
     labelIds: [],
     zones: [],
   });
