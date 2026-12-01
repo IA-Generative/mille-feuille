@@ -498,3 +498,9 @@ def test_the_worker_receives_the_links(client: TestClient) -> None:
     )
 
     assert [e["linked_names"] for e in definitions.json()["extraction"]["entities"]] == [["avocat"], ["nom"]]
+
+
+def test_an_entity_is_semantic_unless_said_otherwise(client: TestClient) -> None:
+    saved = _put_entities(client, _analyse(client), [_entity("nom"), _entity("code", nature="entité")])
+
+    assert [e["nature"] for e in saved.json()["extraction"]["entities"]] == ["sémantique", "entité"]

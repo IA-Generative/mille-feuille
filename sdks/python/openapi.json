@@ -7659,7 +7659,7 @@
      },
      "nature": {
       "$ref": "#/components/schemas/EntityNature",
-      "default": "entité"
+      "default": "sémantique"
      },
      "type": {
       "$ref": "#/components/schemas/EntityType"
@@ -7714,7 +7714,7 @@
      },
      "nature": {
       "$ref": "#/components/schemas/EntityNature",
-      "default": "entité"
+      "default": "sémantique"
      },
      "type": {
       "$ref": "#/components/schemas/EntityType"

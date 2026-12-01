@@ -67,8 +67,8 @@ Pour revenir en arrière le temps de la validation : `EXTRACTION_MODE=legacy` su
 
 Chaque définition d'entité porte une **nature** (`entity_definitions.nature`) qui décide de l'extraction qui la traite. Les deux extractions sont de même niveau, chacune dans ses propres unités de calcul :
 
-- **`entité`** (par défaut) : valeur littéralement présente dans le texte (nom, date, numéro). Extraite par **GLiNER** (`source=gliner`).
-- **`sémantique`** : valeur qui demande de comprendre le texte (résumé, objet de la demande, déduction). Extraite par le **LLM** (`source=textual`), avec le découpage par document ci-dessus.
+- **`entité`** (« simple » à l'écran) : valeur littéralement présente dans le texte (nom, date, numéro). Extraite par **GLiNER** (`source=gliner`).
+- **`sémantique`** (par défaut pour une nouvelle entité, y compris quand l'API ne précise pas la nature) : valeur qui demande de comprendre le texte (résumé, objet de la demande, déduction). Extraite par le **LLM** (`source=textual`), avec le découpage par document ci-dessus.
 
 Le LLM reprend aussi les entités que GLiNER ne peut pas extraire (type booléen) et toutes les entités quand `GLINER_ENABLED=false` : elles ne resteraient sinon extraites par personne. La migration passe en `sémantique` les définitions existantes de type booléen ; les autres restent des entités. La nature entre dans l'empreinte des unités (`PIPELINE_VERSION` passe à `pipeline-2` : la première relance recalcule tout).
 
