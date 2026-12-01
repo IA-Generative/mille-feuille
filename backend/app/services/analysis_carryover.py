@@ -40,6 +40,7 @@ from app.models.dossier_analysis import (
     ElementVersionOrigin,
 )
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
+from app.services import object_carryover
 
 REVIEW_REASON = (
     "Les entrées de cette unité ont changé depuis la validation (texte des pages, définition, prompt ou modèle) : "
@@ -114,6 +115,7 @@ async def copy_element(
         kind=source.kind,
         definition_id=source.definition_id,
         definition_name=source.definition_name,
+        group_name=source.group_name,
         document_id=source.document_id,
         first_page_number=source.first_page_number,
         passage=source.passage,
@@ -129,6 +131,7 @@ async def copy_element(
         copy = AnalysisElementVersion(
             element_id=element.id,
             version_number=version.version_number,
+            group_object=version.group_object,
             value=values[version.id],
             confidence=version.confidence,
             # Une valeur d'instructeur reste la sienne ; un résultat du modèle devient
@@ -330,7 +333,8 @@ async def carry_over_apports(
         if document_id and not await _document_exists(repository, document_id):
             continue
         for source in await _elements(repository, AnalysisElement.unit_id == unit.id):
-            if source.id in carried or not _has_instructor_value(source):
+            # Les champs d'un groupe sont repris par objet (voir `object_carryover`).
+            if source.group_name or source.id in carried or not _has_instructor_value(source):
                 continue
             copy = await copy_element(
                 repository, source, analysis.id, unit_id=None, needs_review=True, review_reason=REVIEW_REASON
@@ -339,6 +343,8 @@ async def carry_over_apports(
                 carried[source.id] = copy.id
                 count += 1
     await repository.db.commit()
+    if kind == AnalysisUnitKind.EXTRACTION:
+        count += await object_carryover.carry_over_objects(repository, analysis)
     return count
 
 
@@ -365,7 +371,7 @@ async def carry_over_manual_elements(repository: DossierAnalysisRepository, anal
     )
     count = 0
     for source in previous:
-        if source.kind == AnalysisElementKind.RELATION or source.id in carried:
+        if source.kind == AnalysisElementKind.RELATION or source.group_name or source.id in carried:
             continue
         if source.source_prediction_id is not None:
             # Résultat du modèle sans unité (exécution antérieure au suivi par unités,

@@ -26,6 +26,11 @@ export interface ExtractedEntity {
   object?: string;
   groupName?: string;
   groupObject?: number;
+  /** L'élément d'analyse de la valeur et sa version retenue : de quoi la corriger. */
+  elementId?: string;
+  versionId?: string;
+  /** Correction reportée d'une exécution précédente, à revoir. */
+  review?: boolean;
   /** Numéros de toutes les pages de l'entité. */
   pages: number[];
   /** Où la valeur se trouve sur cette page ; vide si elle n'a pas pu être localisée. */
@@ -52,4 +57,8 @@ export interface ExtractedDocument {
   id: string;
   name: string;
   pages: ExtractedPage[];
+  /** Valeurs de groupes saisies à la main, qui ne sont sur aucune page. */
+  unpaged?: ExtractedEntity[];
+  /** Par groupe, le plus grand numéro d'objet déjà utilisé, retraits compris : un nouvel objet prend le suivant. */
+  objectNumbers?: Record<string, number>;
 }

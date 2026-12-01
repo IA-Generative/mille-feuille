@@ -5,12 +5,16 @@ import { computed, ref, toRef } from "vue";
 import ObjectEditor, { type Selection } from "@/components/dossiers/extraction/ObjectEditor.vue";
 import PaginationBar from "@/components/PaginationBar.vue";
 import type { ObjectTable, ObjectValue } from "@/composables/groupObjects";
-import { useObjectCorrections } from "@/composables/useObjectCorrections";
+import { type SaveObjects, useObjectCorrections } from "@/composables/useObjectCorrections";
 
-const props = defineProps<{ table: ObjectTable }>();
+/** `save` absent : la personne ne peut pas corriger (droit « valider » ou analyse figée). */
+const props = defineProps<{ table: ObjectTable; save?: SaveObjects }>();
 const emit = defineEmits<{ goto: [number] }>();
 
-const corrections = useObjectCorrections(toRef(() => props.table));
+const corrections = useObjectCorrections(
+  toRef(() => props.table),
+  () => props.save,
+);
 const shown = corrections.table;
 const editing = ref(false);
 const selection = ref<Selection | null>(null);
@@ -35,9 +39,10 @@ function label(field: string, value: ObjectValue) {
   return value.page ? `${field} : ${value.value}, voir page ${value.page}` : `${field} : ${value.value}`;
 }
 
-function done(change: () => unknown) {
-  change();
-  status.value = corrections.actions.value.at(-1) ?? "";
+async function done(change: () => Promise<unknown>) {
+  const before = corrections.actions.value.length;
+  await change();
+  if (corrections.actions.value.length > before) status.value = `${corrections.actions.value.at(-1)}. Enregistré.`;
   selection.value = null;
 }
 
@@ -46,15 +51,17 @@ function toggle() {
   selection.value = null;
 }
 
-function undo() {
-  status.value = `Annulé : ${corrections.actions.value.at(-1)}`;
-  corrections.undo();
+async function undo() {
+  const label = corrections.actions.value.at(-1);
+  const before = corrections.actions.value.length;
+  await corrections.undo();
+  if (corrections.actions.value.length < before) status.value = `Annulé : ${label}`;
   selection.value = null;
 }
 
 function add() {
   const number = corrections.addObject();
-  status.value = corrections.actions.value.at(-1) ?? "";
+  status.value = `${shown.value.name} ${number} ajouté : saisissez une première valeur.`;
   pageIndex.value = Math.floor((shown.value.rows.length - 1) / pageSize.value);
   selection.value = { number, field: shown.value.fields[0], index: 0 };
 }
@@ -64,12 +71,13 @@ function add() {
   <section class="extraction-objects" :aria-label="`Groupe ${shown.name}`">
     <div class="extraction-objects__header">
       <h4 class="fr-text--md fr-text--bold fr-mb-0">{{ title }}</h4>
-      <DsfrButton :label="editing ? 'Terminer' : 'Corriger'" :aria-pressed="editing" tertiary size="sm" @click="toggle" />
+      <DsfrButton v-if="save" :label="editing ? 'Terminer' : 'Corriger'" :aria-pressed="editing" tertiary size="sm" @click="toggle" />
     </div>
     <p v-if="editing" class="fr-info-text fr-mb-0">
-      Aperçu : ces corrections ne sont pas enregistrées. Choisissez une valeur, une case vide ou un objet.
+      Choisissez une valeur, une case vide ou un objet. Chaque geste est enregistré tout de suite.
     </p>
     <p class="fr-sr-only" role="status">{{ status }}</p>
+    <DsfrAlert v-if="corrections.error.value" type="error" small :description="corrections.error.value" />
 
     <dl v-if="fiche" class="extraction-objects__card">
       <div v-for="(field, column) in shown.fields" :key="field" class="extraction-objects__line">
@@ -85,7 +93,8 @@ function add() {
             <button type="button" class="extraction-objects__value" :aria-label="label(field, value)" @click="pick(shown.rows[0].number, field, value, index)">
               {{ value.value }} <span class="extraction-objects__page">{{ value.page ? `p. ${value.page}` : "à la main" }}</span>
             </button>
-            <span v-if="value.outOfScope" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">à vérifier</span>
+            <span v-if="value.review" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">à revoir</span>
+            <span v-else-if="value.outOfScope" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">à vérifier</span>
           </template>
         </dd>
       </div>
@@ -124,7 +133,8 @@ function add() {
                   >
                     {{ value.value }} <span class="extraction-objects__page">{{ value.page ? `p. ${value.page}` : "à la main" }}</span>
                   </button>
-                  <span v-if="value.outOfScope" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">à vérifier</span>
+                  <span v-if="value.review" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">à revoir</span>
+            <span v-else-if="value.outOfScope" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon">à vérifier</span>
                 </div>
               </td>
             </tr>
@@ -147,7 +157,7 @@ function add() {
 
     <div v-if="editing" class="extraction-objects__actions">
       <DsfrButton v-if="!shown.single" label="Ajouter un objet" tertiary icon="ri-add-line" size="sm" @click="add" />
-      <DsfrButton label="Annuler le dernier geste" tertiary size="sm" :disabled="corrections.actions.value.length === 0" @click="undo" />
+      <DsfrButton label="Annuler le dernier geste" tertiary size="sm" :disabled="corrections.actions.value.length === 0 || corrections.busy.value" @click="undo" />
     </div>
     <ol v-if="editing && corrections.actions.value.length > 0" class="extraction-objects__history" aria-label="Gestes effectués">
       <li v-for="(action, index) in corrections.actions.value" :key="index">{{ action }}</li>

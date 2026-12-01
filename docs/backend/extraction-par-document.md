@@ -87,7 +87,11 @@ Un document où le groupe a été trouvé là où il était attendu (labels, zon
 
 **Résultats.** Chaque prédiction d'un champ porte `group_name` et `group_object` (numéro de l'objet dans le document). La vue des résultats d'un dossier les range en fiche (groupe unique) ou en tableau, avec les champs de `GET /api/dossiers/{id}/extraction-groups` ; une valeur mène à sa page.
 
-**Pas encore fait** : corriger ou déplacer des objets et les retrouver d'une relance à l'autre (#781), mesure par objet (#783), agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
+**Corrections.** `POST /api/dossiers/{id}/analyses-dossier/{analysis_id}/objects` (droit « valider ») change, retire, ajoute ou déplace les valeurs des objets d'un groupe dans un document. Un geste est enregistré en bloc (409 si une valeur a changé entre-temps ou est verrouillée). Le numéro d'objet est porté par les **versions** (`analysis_element_versions.group_object`) : un déplacement s'historise et se restaure.
+
+**Relance.** Une unité de groupe inchangée est reprise telle quelle. Sinon (`app/services/object_carryover.py`), chaque ancien objet est rapproché d'un nouveau par ce que le modèle y avait trouvé, les champs d'identification d'abord (des identifiants différents interdisent le rapprochement). Les corrections sont rejouées sur l'objet reconnu et marquées « à revoir » ; sans correspondance, la valeur de la personne garde un objet à part ; un objet entièrement retiré le reste, signalé « à revoir » dans l'analyse du dossier.
+
+**Pas encore fait** : mesure par objet (#783), agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
 
 ## Texte brut, span et bbox d'une valeur sémantique
 

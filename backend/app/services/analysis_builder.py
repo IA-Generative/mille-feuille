@@ -75,6 +75,8 @@ def prediction_element_args(prediction: DocumentPrediction, page: DocumentPage) 
         "first_page_number": page.page_number,
         "source_prediction_id": prediction.id,
         "confidence": prediction.confidence,
+        "group_name": prediction.group_name,
+        "group_object": prediction.group_object,
     }
 
 

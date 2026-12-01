@@ -6,16 +6,26 @@ import ExtractionExplorer from "@/components/dossiers/extraction/ExtractionExplo
 import ExtractionObjects from "@/components/dossiers/extraction/ExtractionObjects.vue";
 import { objectTables } from "@/composables/groupObjects";
 import { useDossierExtractions } from "@/composables/useDossierExtractions";
+import type { SaveObjects } from "@/composables/useObjectCorrections";
+import { usePermissions } from "@/composables/usePermissions";
 
 const props = defineProps<{ dossierId: string }>();
 
-const { documents, groups, isLoading, error, load } = useDossierExtractions(props.dossierId);
+const { documents, groups, analysisId, isLoading, error, load, saveObjects } = useDossierExtractions(props.dossierId);
+const { can, loaded } = usePermissions("dossiers", () => props.dossierId);
 const selectedId = ref<string | undefined>(undefined);
 
 const selected = computed(() => documents.value.find((d) => d.id === selectedId.value) ?? documents.value[0]);
 
 const tables = computed(() => (selected.value ? objectTables(selected.value, groups.value) : []));
 const explorer = ref<InstanceType<typeof ExtractionExplorer>>();
+
+/** De quoi corriger un groupe du document affiché ; rien sans le droit « valider » ou sur une analyse figée. */
+function saveFor(groupName: string): SaveObjects | undefined {
+  const documentId = selected.value?.id;
+  if (!documentId || !analysisId.value || !loaded.value || !can("dossier.validate")) return undefined;
+  return (changes) => saveObjects(documentId, groupName, changes);
+}
 
 function showPage(pageNumber: number) {
   explorer.value?.goToPage(pageNumber);
@@ -45,7 +55,7 @@ onMounted(load);
       </div>
       <h3 v-else class="fr-text--md extraction-results__title">{{ documents[0].name }}</h3>
 
-      <ExtractionObjects v-for="table in tables" :key="`${selected.id}-${table.name}`" :table="table" @goto="showPage" />
+      <ExtractionObjects v-for="table in tables" :key="`${selected.id}-${table.name}`" :table="table" :save="saveFor(table.name)" @goto="showPage" />
 
       <ExtractionExplorer ref="explorer" :key="selected.id" :dossier-id="dossierId" :document="selected" />
     </template>

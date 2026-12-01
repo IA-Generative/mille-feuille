@@ -38,3 +38,23 @@ describe("résultats d'extraction revus", () => {
     expect(reviseExtractions(documents, [])[0].pages[0].entities).toHaveLength(3);
   });
 });
+
+describe("objets des groupes", () => {
+  it("suit l'objet de l'élément, garde les valeurs sans page et les numéros retirés", () => {
+    const grouped = (object: number, extra: Record<string, unknown> = {}) => ({
+      id: "v",
+      value: { value: "850" },
+      group_object: object,
+      ...extra,
+    });
+    const [document] = reviseExtractions(documents, [
+      element("a", grouped(2), { group_name: "Loyer", needs_review: true }),
+      element("b", grouped(7, { validation_status: "rejeté" }), { group_name: "Loyer" }),
+      element(null, grouped(2), { id: "m", group_name: "Loyer", definition_name: "caution", first_page_number: null }),
+    ]);
+
+    expect(document.pages[0].entities[0]).toMatchObject({ groupObject: 2, object: "Loyer 2", elementId: "e-a", review: true });
+    expect(document.unpaged).toHaveLength(1);
+    expect(document.objectNumbers).toEqual({ Loyer: 7 });
+  });
+});

@@ -2,9 +2,12 @@ import type { ExtractedDocument, ExtractionGroupFields } from "@/types/dossierEx
 
 export interface ObjectValue {
   value: string;
-  /** Première page où elle apparaît. */
+  /** Première page où elle apparaît ; 0 : saisie à la main, sur aucune page. */
   page: number;
   outOfScope: boolean;
+  review?: boolean;
+  /** Les éléments d'analyse qui portent cette valeur : un geste les concerne tous. */
+  elements?: { id: string; versionId: string }[];
 }
 
 export interface ObjectTable {
@@ -12,6 +15,8 @@ export interface ObjectTable {
   single: boolean;
   fields: string[];
   rows: { number: number; cells: ObjectValue[][] }[];
+  /** Plus grand numéro d'objet déjà utilisé, retraits compris. */
+  highest?: number;
 }
 
 /**
@@ -21,7 +26,8 @@ export interface ObjectTable {
 export function objectTables(document: ExtractedDocument, groups: ExtractionGroupFields[]): ObjectTable[] {
   const found = new Map<string, Map<number, Map<string, ObjectValue[]>>>();
   const seen = new Set<string>();
-  for (const page of document.pages) {
+  const pages = [...document.pages, { pageNumber: 0, entities: document.unpaged ?? [] }];
+  for (const page of pages) {
     for (const entity of page.entities) {
       if (!entity.groupName || !entity.groupObject || seen.has(entity.id)) continue;
       seen.add(entity.id);
@@ -31,11 +37,18 @@ export function objectTables(document: ExtractedDocument, groups: ExtractionGrou
       objects.set(entity.groupObject, fields);
       const values = fields.get(entity.name) ?? [];
       fields.set(entity.name, values);
-      if (!values.some((item) => item.value === entity.value)) {
-        values.push({ value: entity.value, page: page.pageNumber, outOfScope: entity.inScope === false });
+      let item = values.find((known) => known.value === entity.value);
+      if (!item) {
+        item = { value: entity.value, page: page.pageNumber, outOfScope: entity.inScope === false };
+        values.push(item);
       }
+      if (entity.review) item.review = true;
+      if (entity.elementId && entity.versionId) (item.elements ??= []).push({ id: entity.elementId, versionId: entity.versionId });
     }
   }
+
+  // Un groupe dont tous les objets ont été retirés reste affiché : on peut encore y ajouter, ou annuler.
+  for (const name of Object.keys(document.objectNumbers ?? {})) if (!found.has(name)) found.set(name, new Map());
 
   const order = groups.map((group) => group.name);
   const names = [...found.keys()].sort((a, b) => (order.indexOf(a) + 1 || order.length + 1) - (order.indexOf(b) + 1 || order.length + 1));
@@ -49,6 +62,7 @@ export function objectTables(document: ExtractedDocument, groups: ExtractionGrou
       single: declared ? declared.cardinality === "unique" : objects.length === 1,
       fields,
       rows: objects.map(([number, values]) => ({ number, cells: fields.map((field) => values.get(field) ?? []) })),
+      highest: Math.max(document.objectNumbers?.[name] ?? 0, ...objects.map(([number]) => number)),
     };
   });
 }

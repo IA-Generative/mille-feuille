@@ -94,6 +94,8 @@ class ElementVersionOut(BaseModel):
     # d'une validation de prédiction ; zone corrigée éventuelle.
     validation_status: str | None
     bounding_box_id: uuid.UUID | None
+    # Champ d'un groupe d'extraction : l'objet auquel la valeur appartient.
+    group_object: int | None = None
     created_at: datetime
 
 
@@ -107,6 +109,7 @@ class AnalysisElementOut(BaseModel):
     kind: AnalysisElementKind
     definition_id: uuid.UUID | None
     definition_name: str | None
+    group_name: str | None = None
     document_id: uuid.UUID | None
     first_page_number: int | None
     # Annotation faite à la main : le passage de la page d'où vient la valeur.
@@ -225,6 +228,28 @@ class ElementCreateIn(BaseModel):
     page_id: uuid.UUID | None = None
     bounding_box: ZoneIn | None = None
     passage: PassageIn | None = None
+
+
+class ObjectChangeIn(BaseModel):
+    """Un changement d'une valeur d'un objet. Avec `element_id` : la valeur existante est changée, déplacée
+    (`object`) ou retirée (`rejected`). Sans : une valeur est ajoutée au champ `definition_name`."""
+
+    element_id: uuid.UUID | None = None
+    # Version retenue que la personne avait sous les yeux : si elle a changé depuis, rien n'est enregistré.
+    base_version_id: uuid.UUID | None = None
+    definition_name: str | None = Field(default=None, max_length=200)
+    value: str | None = Field(default=None, min_length=1, max_length=4000)
+    object: int = Field(ge=1, le=10_000)
+    rejected: bool = False
+
+
+class ObjectChangesIn(BaseModel):
+    """Un geste sur les objets d'un groupe dans un document, enregistré en bloc."""
+
+    document_id: uuid.UUID
+    group_name: str = Field(min_length=1, max_length=100)
+    changes: list[ObjectChangeIn] = Field(min_length=1, max_length=500)
+    reason: str = Field(default="Correction des objets", min_length=1, max_length=2000)
 
 
 class ElementVersionCreateIn(BaseModel):

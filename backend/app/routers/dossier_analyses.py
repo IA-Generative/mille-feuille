@@ -34,11 +34,13 @@ from app.schemas.dossier_analysis import (
     ElementVersionCreateIn,
     ElementVersionOut,
     InvalidElementValueError,
+    ObjectChangesIn,
     RestoreVersionIn,
     RevisionIn,
     RevisionItemOut,
 )
 from app.schemas.element_verdict import ReviewCardOut, VerdictIn, VerdictOut
+from app.services import object_corrections
 from app.services.manual_annotation import InvalidAnchorError, anchor
 
 router = APIRouter(
@@ -199,6 +201,40 @@ async def create_element(
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
     return await repository.element_out(element)
+
+
+@router.post(
+    "/{dossier_id}/analyses-dossier/{analysis_id}/objects",
+    response_model=list[AnalysisElementOut],
+    status_code=status.HTTP_201_CREATED,
+)
+async def change_objects(
+    dossier_id: uuid.UUID,
+    analysis_id: uuid.UUID,
+    body: ObjectChangesIn,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[RequestContext, Depends(get_current_user)],
+):
+    """Corrige les objets d'un groupe dans un document (droit « valider ») : changer, retirer, ajouter, déplacer des
+    valeurs. Tout est enregistré, ou rien."""
+    repository = DossierAnalysisRepository(db)
+    analysis = await _analysis_or_404(repository, dossier_id, analysis_id)
+    _ensure_editable(analysis)
+    try:
+        touched = await object_corrections.apply(repository, analysis, body, user.user_id)
+    except object_corrections.ObjectChangeError as error:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+    except object_corrections.ObjectConflictError as error:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except ElementLockedError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Une de ces valeurs est en cours de modification par une autre personne.",
+        ) from error
+    return [await repository.element_out(await repository.get_element(analysis_id, e.id)) for e in touched]
 
 
 @router.post(
