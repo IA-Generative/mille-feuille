@@ -7,10 +7,11 @@ import type { LabelDefinition } from "@/types/analyse";
 import type { ExtractionGroup, GroupField } from "@/types/extractionGroup";
 
 const props = defineProps<{ model: ReturnType<typeof useExtractionGroups>; labels: LabelDefinition[]; readonly?: boolean }>();
-const { groups, available, simpleCount, fieldsOf, addGroup, removeGroup, addEntity, createField, removeField, setField, nameError } = props.model;
+const { groups, available, fieldsOf, fieldNameError, addGroup, removeGroup, addEntity, createField, removeField, setField, nameError } = props.model;
 
 const editingId = ref<string | null>(null);
 const status = ref("");
+const notice = ref("");
 
 function add() {
   editingId.value = addGroup();
@@ -19,12 +20,14 @@ function add() {
 
 function remove(group: ExtractionGroup) {
   removeGroup(group.id);
-  status.value = `Groupe « ${group.name || "sans nom"} » supprimé ; ses entités restent dans la liste.`;
+  status.value = `Groupe « ${group.name || "sans nom"} » supprimé ; ses entités reviennent dans la liste.`;
 }
 
 function addTo(group: ExtractionGroup, entityId: string) {
-  addEntity(group.id, entityId);
-  status.value = "Entité ajoutée au groupe.";
+  const name = available.value.find((entity) => entity.id === entityId)?.name;
+  const switched = addEntity(group.id, entityId);
+  status.value = switched ? `« ${name} » est ajoutée au groupe et passe en sémantique.` : `« ${name} » est ajoutée au groupe.`;
+  notice.value = switched ? `« ${name} » passe en sémantique : un groupe est extrait par l'IA.` : "";
 }
 
 function drop(group: ExtractionGroup, field: GroupField) {
@@ -33,9 +36,9 @@ function drop(group: ExtractionGroup, field: GroupField) {
 }
 
 function create(group: ExtractionGroup, name: string, type: Parameters<typeof createField>[2]) {
-  const error = createField(group.id, name, type);
-  if (!error) status.value = `Champ « ${name.trim()} » créé.`;
-  return error;
+  const result = createField(group.id, name, type);
+  if ("id" in result) status.value = `Champ « ${name.trim()} » créé.`;
+  return result;
 }
 </script>
 
@@ -48,6 +51,7 @@ function create(group: ExtractionGroup, name: string, type: Parameters<typeof cr
     </p>
     <p class="fr-info-text fr-mb-0">Aperçu : les groupes ne sont pas encore enregistrés ni utilisés à l'extraction.</p>
     <p class="fr-sr-only" role="status">{{ status }}</p>
+    <p v-if="notice" class="fr-info-text fr-mb-0">{{ notice }}</p>
 
     <p v-if="groups.length === 0" class="fr-text--sm fr-mb-0">Aucun groupe.</p>
     <ul v-else class="extraction-groups__list">
@@ -56,7 +60,7 @@ function create(group: ExtractionGroup, name: string, type: Parameters<typeof cr
           :group="group"
           :fields="fieldsOf(group)"
           :available="available"
-          :simple-count="simpleCount"
+          :field-name-error="fieldNameError"
           :labels="labels"
           :name-error="nameError(group)"
           :editing="editingId === group.id"

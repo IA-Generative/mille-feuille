@@ -39,7 +39,20 @@ describe("ExtractionGroups", () => {
 
     expect(wrapper.text()).toContain("Aucun champ n'identifie l'objet");
     expect(wrapper.findAll("tbody tr")).toHaveLength(2);
-    expect(wrapper.find('[role="status"]').text()).toBe("Entité ajoutée au groupe.");
+    expect(wrapper.find('[role="status"]').text()).toBe("« date_infraction » est ajoutée au groupe.");
+    expect(wrapper.text()).toContain("sans définition");
+  });
+
+  it("ouvre un champ créé pour écrire sa définition", async () => {
+    const wrapper = mountGroups();
+    await click(wrapper, "Nouveau groupe");
+
+    await wrapper.find(".group-fields__create input").setValue("heure");
+    await wrapper.find(".group-fields__create").trigger("submit");
+    expect(wrapper.find(".group-fields__name").attributes("aria-expanded")).toBe("true");
+    await wrapper.find(".group-fields__detail textarea").setValue("Heure de l'infraction.");
+
+    expect(wrapper.text()).not.toContain("sans définition");
   });
 
   it("demande confirmation avant de supprimer un groupe", async () => {
@@ -47,7 +60,7 @@ describe("ExtractionGroups", () => {
     await click(wrapper, "Nouveau groupe");
 
     await wrapper.find('button[title="Supprimer le groupe « (sans nom) »"], button[aria-label="Supprimer le groupe « (sans nom) »"]').trigger("click");
-    expect(wrapper.text()).toContain("Ses entités restent dans la liste");
+    expect(wrapper.text()).toContain("Ses entités reviennent dans la liste");
     await click(wrapper, "Supprimer le groupe");
 
     expect(wrapper.text()).toContain("Aucun groupe.");

@@ -5,18 +5,18 @@ import EntityLocation from "@/components/analyses/EntityLocation.vue";
 import ExtractionGroupFields from "@/components/analyses/ExtractionGroupFields.vue";
 import ExtractionGroupPreview from "@/components/analyses/ExtractionGroupPreview.vue";
 import type { EntityDefinition, EntityType, LabelDefinition } from "@/types/analyse";
-import type { ExtractionGroup, GroupField } from "@/types/extractionGroup";
+import type { ExtractionGroup, FieldChange, GroupField } from "@/types/extractionGroup";
 
 const props = defineProps<{
   group: ExtractionGroup;
   fields: GroupField[];
   available: EntityDefinition[];
-  simpleCount: number;
+  fieldNameError: (field: GroupField) => string;
   labels: LabelDefinition[];
   nameError: string;
   editing: boolean;
   readonly?: boolean;
-  create: (name: string, type: EntityType) => string | null;
+  create: (name: string, type: EntityType) => { id: string } | { error: string };
 }>();
 const emit = defineEmits<{
   edit: [];
@@ -24,7 +24,7 @@ const emit = defineEmits<{
   remove: [];
   addEntity: [string];
   removeField: [GroupField];
-  changeField: [string, { identifies?: boolean; multiple?: boolean }];
+  changeField: [string, FieldChange];
 }>();
 
 const cardinalityName = useId();
@@ -54,7 +54,7 @@ const choices = [
     </header>
 
     <div v-if="confirming" class="group-card__confirm" role="alertdialog" :aria-label="`Supprimer le groupe ${title}`">
-      <p class="fr-text--sm fr-mb-0">Supprimer ce groupe ? Ses entités restent dans la liste, sans groupe. Les champs créés ici sont perdus.</p>
+      <p class="fr-text--sm fr-mb-0">Supprimer ce groupe ? Ses entités reviennent dans la liste. Les champs créés ici sont perdus.</p>
       <DsfrButton label="Supprimer le groupe" size="sm" @click="emit('remove')" />
       <DsfrButton label="Annuler" secondary size="sm" @click="confirming = false" />
     </div>
@@ -88,7 +88,7 @@ const choices = [
         :cardinality="group.cardinality"
         :fields="fields"
         :available="available"
-        :simple-count="simpleCount"
+        :name-error="fieldNameError"
         :create="create"
         @add="(id) => emit('addEntity', id)"
         @remove="(field) => emit('removeField', field)"

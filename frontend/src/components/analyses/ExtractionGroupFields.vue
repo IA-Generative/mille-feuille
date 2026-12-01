@@ -1,22 +1,23 @@
 <script setup lang="ts">
 import { ref, useId } from "vue";
 
+import EntityDefinitionTips from "@/components/analyses/EntityDefinitionTips.vue";
 import type { EntityDefinition, EntityType } from "@/types/analyse";
-import type { GroupCardinality, GroupField } from "@/types/extractionGroup";
+import type { FieldChange, GroupCardinality, GroupField } from "@/types/extractionGroup";
 
 const props = defineProps<{
   cardinality: GroupCardinality;
   fields: GroupField[];
-  /** Entités sémantiques qui ne sont dans aucun groupe. */
+  /** Entités qui ne sont dans aucun groupe. */
   available: EntityDefinition[];
-  simpleCount: number;
-  /** Crée un champ ; renvoie le message de refus, ou null. */
-  create: (name: string, type: EntityType) => string | null;
+  nameError: (field: GroupField) => string;
+  /** Crée un champ ; renvoie son identifiant, ou le message de refus. */
+  create: (name: string, type: EntityType) => { id: string } | { error: string };
 }>();
 const emit = defineEmits<{
   add: [string];
   remove: [GroupField];
-  change: [string, { identifies?: boolean; multiple?: boolean }];
+  change: [string, FieldChange];
 }>();
 
 const types: EntityType[] = ["texte", "date", "nombre", "booléen", "identifiant"];
@@ -24,6 +25,7 @@ const addId = useId();
 const newName = ref("");
 const newType = ref<EntityType>("texte");
 const error = ref("");
+const openId = ref<string | null>(null);
 
 function pick(event: Event) {
   const select = event.target as HTMLSelectElement;
@@ -32,8 +34,13 @@ function pick(event: Event) {
 }
 
 function submit() {
-  error.value = props.create(newName.value, newType.value) ?? "";
-  if (!error.value) newName.value = "";
+  const result = props.create(newName.value, newType.value);
+  error.value = "error" in result ? result.error : "";
+  // Un champ qui vient d'être créé s'ouvre : il reste à écrire sa définition.
+  if ("id" in result) {
+    newName.value = "";
+    openId.value = result.id;
+  }
 }
 
 const checked = (event: Event) => (event.target as HTMLInputElement).checked;
@@ -49,28 +56,53 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked;
 
     <p v-if="fields.length === 0" class="fr-text--sm fr-mb-0">Aucun champ pour l'instant.</p>
     <ul v-else class="group-fields__list">
-      <li v-for="field in fields" :key="field.id" class="group-fields__row">
-        <span class="group-fields__name">
-          {{ field.name }}
-          <span class="fr-badge fr-badge--sm fr-badge--blue-ecume">{{ field.type }}</span>
-        </span>
-        <label v-if="cardinality === 'plusieurs'" class="group-fields__option">
-          <input type="checkbox" :checked="field.identifies" @change="emit('change', field.id, { identifies: checked($event) })" />
-          Identifie<span class="fr-sr-only"> l'objet : {{ field.name }}</span>
-        </label>
-        <label class="group-fields__option">
-          <input type="checkbox" :checked="field.multiple" @change="emit('change', field.id, { multiple: checked($event) })" />
-          Plusieurs valeurs<span class="fr-sr-only"> : {{ field.name }}</span>
-        </label>
-        <DsfrButton
-          :label="`Sortir « ${field.name} » du groupe`"
-          icon-only
-          tertiary
-          no-outline
-          icon="ri-close-line"
-          size="sm"
-          @click="emit('remove', field)"
-        />
+      <li v-for="field in fields" :key="field.id" class="group-fields__item">
+        <div class="group-fields__row">
+          <button
+            type="button"
+            class="group-fields__name"
+            :aria-expanded="openId === field.id"
+            @click="openId = openId === field.id ? null : field.id"
+          >
+            <span aria-hidden="true">{{ openId === field.id ? "▾" : "▸" }}</span>
+            {{ field.name || "(sans nom)" }}
+            <span class="fr-badge fr-badge--sm fr-badge--blue-ecume">{{ field.type }}</span>
+            <span v-if="!field.definition.trim()" class="group-fields__missing">sans définition</span>
+          </button>
+          <label v-if="cardinality === 'plusieurs'" class="group-fields__option">
+            <input type="checkbox" :checked="field.identifies" @change="emit('change', field.id, { identifies: checked($event) })" />
+            Identifie<span class="fr-sr-only"> l'objet : {{ field.name }}</span>
+          </label>
+          <label class="group-fields__option">
+            <input type="checkbox" :checked="field.multiple" @change="emit('change', field.id, { multiple: checked($event) })" />
+            Plusieurs valeurs<span class="fr-sr-only"> : {{ field.name }}</span>
+          </label>
+          <DsfrButton
+            :label="`Sortir « ${field.name} » du groupe`"
+            icon-only
+            tertiary
+            no-outline
+            icon="ri-close-line"
+            size="sm"
+            @click="emit('remove', field)"
+          />
+        </div>
+        <div v-if="openId === field.id" class="group-fields__detail">
+          <div class="group-fields__identity">
+            <DsfrInput :model-value="field.name" label="Nom du champ" label-visible @update:model-value="(name: unknown) => emit('change', field.id, { name: String(name) })" />
+            <DsfrSelect :model-value="field.type" label="Type" :options="types" @update:model-value="(type: unknown) => emit('change', field.id, { type: type as EntityType })" />
+          </div>
+          <p v-if="nameError(field)" class="fr-error-text fr-mt-0 fr-mb-0" role="alert">{{ nameError(field) }}</p>
+          <DsfrInput
+            :model-value="field.definition"
+            label="Définition"
+            label-visible
+            is-textarea
+            rows="3"
+            @update:model-value="(definition: unknown) => emit('change', field.id, { definition: String(definition) })"
+          />
+          <EntityDefinitionTips nature="sémantique" />
+        </div>
       </li>
     </ul>
 
@@ -78,11 +110,11 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked;
       <label class="fr-label" :for="addId">Ajouter une entité existante</label>
       <select :id="addId" class="fr-select" :disabled="available.length === 0" @change="pick">
         <option value="">{{ available.length === 0 ? "Aucune entité disponible" : "Choisir une entité…" }}</option>
-        <option v-for="entity in available" :key="entity.id" :value="entity.id">{{ entity.name }}</option>
+        <option v-for="entity in available" :key="entity.id" :value="entity.id">
+          {{ entity.name }}{{ entity.nature === "sémantique" ? "" : " (simple)" }}
+        </option>
       </select>
-      <p v-if="simpleCount > 0" class="fr-hint-text fr-mb-0">
-        Les entités simples ne sont pas proposées : un groupe est extrait par l'IA.
-      </p>
+      <p class="fr-hint-text fr-mb-0">Une entité simple passe en sémantique en entrant dans un groupe, extrait par l'IA.</p>
     </div>
 
     <form class="group-fields__create" @submit.prevent="submit">
@@ -117,22 +149,61 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked;
   border-radius: 0.5rem;
 }
 
+.group-fields__item {
+  padding: 0;
+  border-bottom: 1px solid var(--border-default-grey);
+}
+
+.group-fields__item:last-child {
+  border-bottom: none;
+}
+
 .group-fields__row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
   padding: 0.375rem 0.75rem;
-  border-bottom: 1px solid var(--border-default-grey);
-}
-
-.group-fields__row:last-child {
-  border-bottom: none;
 }
 
 .group-fields__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   flex: 1;
   min-width: 10rem;
+  padding: 0.25rem 0;
+  text-align: left;
+}
+
+.group-fields__missing {
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--text-default-warning);
+}
+
+.group-fields__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: var(--background-alt-grey);
+}
+
+.group-fields__detail > * {
+  margin: 0;
+}
+
+.group-fields__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.group-fields__identity > * {
+  margin: 0;
 }
 
 .group-fields__option {

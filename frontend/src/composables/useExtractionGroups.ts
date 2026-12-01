@@ -1,7 +1,7 @@
 import { computed, reactive, type Ref } from "vue";
 
 import type { EntityDefinition, EntityType } from "@/types/analyse";
-import type { ExtractionGroup, GroupField } from "@/types/extractionGroup";
+import type { ExtractionGroup, FieldChange, GroupField } from "@/types/extractionGroup";
 
 /**
  * Groupes d'extraction d'une analyse.
@@ -22,29 +22,27 @@ export function useExtractionGroups(analyseId: Ref<string>, entities: Ref<Entity
   const groups = computed(() => store[analyseId.value] ?? []);
 
   const find = (groupId: string) => groups.value.find((group) => group.id === groupId);
-  const entityOf = (field: GroupField) => entities.value.find((entity) => entity.id === field.entityId);
+  const exists = (entityId: string) => entities.value.some((entity) => entity.id === entityId);
 
-  /** Les champs d'un groupe avec le nom et le type qui font foi ; une entité supprimée depuis n'y figure plus. */
+  /** Les champs d'un groupe ; une entité qui n'existe plus (version restaurée) n'y figure pas. */
   function fieldsOf(group: ExtractionGroup): GroupField[] {
-    return group.fields.flatMap((field) => {
-      if (field.entityId === null) return [field];
-      const entity = entityOf(field);
-      return entity ? [{ ...field, name: entity.name, type: entity.type }] : [];
-    });
+    return group.fields.filter((field) => field.entityId === null || exists(field.entityId));
   }
 
-  /** Nom du groupe de chaque entité rangée dans un groupe. */
-  const groupNames = computed<Record<string, string>>(() =>
-    Object.fromEntries(
-      groups.value.flatMap((group) => group.fields.flatMap((f) => (f.entityId ? [[f.entityId, group.name || "(sans nom)"]] : []))),
-    ),
-  );
+  /** Les entités rangées dans un groupe : elles ne sont plus dans la liste. */
+  const groupedIds = computed(() => groups.value.flatMap((group) => group.fields.flatMap((f) => (f.entityId ? [f.entityId] : []))));
 
-  // Une entité n'appartient qu'à un groupe, et l'extraction simple ne sait pas associer des valeurs entre elles.
-  const available = computed(() =>
-    entities.value.filter((entity) => entity.name && entity.nature === "sémantique" && !(entity.id in groupNames.value)),
-  );
-  const simpleCount = computed(() => entities.value.filter((entity) => entity.nature !== "sémantique").length);
+  // Une entité n'appartient qu'à un groupe.
+  const available = computed(() => entities.value.filter((entity) => entity.name && !groupedIds.value.includes(entity.id)));
+
+  /** Un nom est unique dans toute l'analyse : entités hors groupe et champs de tous les groupes. */
+  function nameTaken(name: string, exceptFieldId?: string): boolean {
+    const others = [
+      ...entities.value.filter((entity) => !groupedIds.value.includes(entity.id)),
+      ...groups.value.flatMap((group) => fieldsOf(group)).filter((field) => field.id !== exceptFieldId),
+    ];
+    return others.some((item) => same(item.name, name));
+  }
 
   function addGroup(): string {
     const group: ExtractionGroup = {
@@ -65,27 +63,27 @@ export function useExtractionGroups(analyseId: Ref<string>, entities: Ref<Entity
     store[analyseId.value] = groups.value.filter((group) => group.id !== groupId);
   }
 
-  function addEntity(groupId: string, entityId: string) {
+  /**
+   * Range une entité dans un groupe. Un groupe est extrait par l'IA : une entité simple devient sémantique.
+   * Renvoie vrai dans ce cas, pour le dire.
+   */
+  function addEntity(groupId: string, entityId: string): boolean {
     const entity = available.value.find((item) => item.id === entityId);
-    if (!entity) return;
-    find(groupId)?.fields.push({
-      id: nextId("field"),
-      entityId,
-      name: entity.name,
-      type: entity.type,
-      identifies: false,
-      multiple: false,
-    });
+    const group = find(groupId);
+    if (!entity || !group) return false;
+    const { name, type, definition } = entity;
+    group.fields.push({ id: nextId("field"), entityId, name, type, definition, identifies: false, multiple: false });
+    return entity.nature !== "sémantique";
   }
 
-  /** Les noms d'entités et de champs sont uniques dans toute l'analyse. Renvoie un message si le champ est refusé. */
-  function createField(groupId: string, name: string, type: EntityType): string | null {
+  /** Renvoie l'identifiant du champ créé, ou un message si le nom est refusé. */
+  function createField(groupId: string, name: string, type: EntityType): { id: string } | { error: string } {
     const wanted = name.trim();
-    if (!wanted) return "Donnez un nom au champ.";
-    const taken = [...entities.value, ...groups.value.flatMap((group) => fieldsOf(group))].some((item) => same(item.name, wanted));
-    if (taken) return `« ${wanted} » existe déjà dans l'analyse.`;
-    find(groupId)?.fields.push({ id: nextId("field"), entityId: null, name: wanted, type, identifies: false, multiple: false });
-    return null;
+    if (!wanted) return { error: "Donnez un nom au champ." };
+    if (nameTaken(wanted)) return { error: `« ${wanted} » existe déjà dans l'analyse.` };
+    const id = nextId("field");
+    find(groupId)?.fields.push({ id, entityId: null, name: wanted, type, definition: "", identifies: false, multiple: false });
+    return { id };
   }
 
   function removeField(groupId: string, fieldId: string) {
@@ -93,9 +91,14 @@ export function useExtractionGroups(analyseId: Ref<string>, entities: Ref<Entity
     if (group) group.fields = group.fields.filter((field) => field.id !== fieldId);
   }
 
-  function setField(groupId: string, fieldId: string, change: Partial<Pick<GroupField, "identifies" | "multiple">>) {
+  function setField(groupId: string, fieldId: string, change: FieldChange) {
     const field = find(groupId)?.fields.find((item) => item.id === fieldId);
     if (field) Object.assign(field, change);
+  }
+
+  function fieldNameError(field: GroupField): string {
+    if (!field.name.trim()) return "Donnez un nom au champ.";
+    return nameTaken(field.name, field.id) ? "Ce nom est déjà pris dans l'analyse." : "";
   }
 
   function nameError(group: ExtractionGroup): string {
@@ -106,10 +109,10 @@ export function useExtractionGroups(analyseId: Ref<string>, entities: Ref<Entity
 
   return {
     groups,
-    groupNames,
+    groupedIds,
     available,
-    simpleCount,
     fieldsOf,
+    fieldNameError,
     addGroup,
     removeGroup,
     addEntity,
