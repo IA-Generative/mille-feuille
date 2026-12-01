@@ -19,8 +19,15 @@ export const FIELD_ORIGIN_LABELS: Record<FieldOrigin, string> = {
   instructor: "Saisi par un instructeur",
 };
 
-/** Valeur d'un champ : texte, nombre, booléen ou liste de textes selon son type. */
-export type FieldValue = string | number | boolean | string[] | null;
+/** Les objets d'un groupe d'extraction : une ligne par objet. Les colonnes viennent du groupe et ne se changent pas. */
+export interface ObjectsValue {
+  single: boolean;
+  columns: { key: string; label: string }[];
+  rows: Record<string, string>[];
+}
+
+/** Valeur d'un champ : texte, nombre, booléen, liste de textes ou tableau d'objets selon son type. */
+export type FieldValue = string | number | boolean | string[] | ObjectsValue | null;
 
 export interface SourceDetail {
   type: string;
@@ -126,6 +133,8 @@ export interface GeneratedDocument {
 /** Texte d'une valeur, pour l'afficher ou l'éditer (une liste : un élément par ligne). */
 export function valueToText(value: FieldValue, type: FieldType): string {
   if (value === null || value === undefined) return "";
+  // Un tableau passe par du JSON entre l'affichage et l'éditeur.
+  if (type === "objects") return JSON.stringify(value);
   if (Array.isArray(value)) return value.join("\n");
   if (type === "boolean" && typeof value === "boolean") return value ? "oui" : "non";
   return String(value);
@@ -133,6 +142,7 @@ export function valueToText(value: FieldValue, type: FieldType): string {
 
 /** Valeur à envoyer pour un texte saisi : liste (une par ligne) ou booléen selon le type du champ. */
 export function textToValue(text: string, type: FieldType): FieldValue {
+  if (type === "objects") return JSON.parse(text) as ObjectsValue;
   if (type === "list") return text.split("\n").map((line) => line.trim()).filter(Boolean);
   if (type === "boolean") return text.trim().toLowerCase() === "oui";
   return text.trim();

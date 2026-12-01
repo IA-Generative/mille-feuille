@@ -503,7 +503,12 @@ def test_a_new_version_is_checked_against_the_analysis_too(client: TestClient) -
 def test_the_definitions_of_an_analysis_are_offered_as_choices(client: TestClient, analyse: str) -> None:
     response = client.get(f"{URL}/analyses/{analyse}/definitions")
     assert response.status_code == 200
-    assert response.json() == {"entity": ["nom", "adresse"], "classification": ["Passeport"], "synthesis": ["Synthèse"]}
+    assert response.json() == {
+        "entity": ["nom", "adresse"],
+        "classification": ["Passeport"],
+        "synthesis": ["Synthèse"],
+        "group": [],
+    }
     assert client.get(f"{URL}/analyses/{uuid.uuid4()}/definitions").status_code == 404
 
 

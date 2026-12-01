@@ -46,7 +46,9 @@ async def build_draft_context(db: AsyncSession, draft: DocumentDraft) -> Interna
                 value=current[d.name].value,
                 origin=current[d.name].origin,
             )
+            # Les objets viennent de l'analyse et se relisent à la main : l'agent de rédaction ne les écrit pas.
             for d in template_definitions(template_version)
+            if d.type != "objects"
         ],
         elements=[
             InternalElementOut(

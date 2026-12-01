@@ -1,8 +1,8 @@
 // Modèles de document (backend issue #138) : un fichier ODT à placeholders {{ nom }} et la définition de ses
 // champs, versionnés. Réservés aux administrateurs.
 
-export type FieldType = "text" | "date" | "number" | "list" | "boolean";
-export type ElementKind = "classification" | "entity" | "relation" | "synthesis" | "field";
+export type FieldType = "text" | "date" | "number" | "list" | "boolean" | "objects";
+export type ElementKind = "classification" | "entity" | "relation" | "synthesis" | "field" | "group";
 
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   text: "Texte",
@@ -10,6 +10,7 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   number: "Nombre",
   list: "Liste de textes",
   boolean: "Oui / non",
+  objects: "Objets d'un groupe",
 };
 
 export const ELEMENT_KIND_LABELS: Record<ElementKind, string> = {
@@ -18,6 +19,7 @@ export const ELEMENT_KIND_LABELS: Record<ElementKind, string> = {
   relation: "Relation",
   synthesis: "Synthèse",
   field: "Champ renseigné",
+  group: "Groupe d'extraction",
 };
 
 /** Métadonnées du dossier ou du contexte de génération utilisables comme source d'un champ. */
@@ -66,6 +68,7 @@ export interface AnalyseDefinitions {
   entity: string[];
   classification: string[];
   synthesis: string[];
+  group: string[];
 }
 
 /** Un champ dont la source désigne un élément que l'analyse ne définit pas (rapport du serveur, 422). */

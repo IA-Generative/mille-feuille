@@ -11,6 +11,7 @@ from typing import Any
 
 from app.models.document_draft import DocumentFieldVersion, FieldStatus
 from app.schemas.document_template import FieldDefinition, MetadataSource
+from app.services import document_objects
 
 NOT_FILLED = "[non renseigné]"
 _ISO_DAY = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
@@ -56,6 +57,22 @@ def _empty(definition: FieldDefinition, *, mark: bool) -> Any:
     return NOT_FILLED if mark else ""
 
 
+def _objects(definition: FieldDefinition, version: DocumentFieldVersion, include_proposed: bool) -> tuple[Any, bool]:
+    """Les lignes validées d'un champ « objects » ; sinon rien, avec la mention dans une ligne s'il est obligatoire.
+    La valeur dit elle-même ses colonnes, même quand rien n'est validé."""
+    validated = version.status == FieldStatus.VALIDE or (include_proposed and version.status == FieldStatus.PROPOSE)
+    value = version.value
+
+    def cell(text: str) -> str:
+        return format_date(text)
+
+    if value is not None and validated:
+        return document_objects.rendered(value, mark=None, format_cell=cell), False
+    empty = None if value is None else {**value, "rows": []}
+    mark = NOT_FILLED if definition.required else None
+    return document_objects.rendered(empty, mark=mark, format_cell=cell), definition.required
+
+
 def build_values(
     definitions: list[FieldDefinition],
     current: dict[str, DocumentFieldVersion],
@@ -76,6 +93,10 @@ def build_values(
             values[definition.name] = format_value(definition, generated_at.date().isoformat())
         elif isinstance(source, MetadataSource) and source.key == "document_version":
             values[definition.name] = str(document_version)
+        elif definition.type == "objects":
+            values[definition.name], missing = _objects(definition, current[definition.name], include_proposed)
+            if missing:
+                incomplete.append(definition.name)
         elif current[definition.name].value is not None and (
             current[definition.name].status == FieldStatus.VALIDE
             or (include_proposed and current[definition.name].status == FieldStatus.PROPOSE)

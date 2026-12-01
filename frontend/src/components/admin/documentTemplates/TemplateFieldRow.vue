@@ -41,17 +41,31 @@ function update(patch: Partial<FieldDefinition>) {
   emit("update:modelValue", { ...props.modelValue, ...patch });
 }
 
-const typeOptions = Object.entries(FIELD_TYPE_LABELS).map(([value, text]) => ({ value, text }));
+// « Objets » va avec la source « groupe », et seulement avec elle.
+const typeOptions = computed(() =>
+  Object.entries(FIELD_TYPE_LABELS)
+    .filter(([value]) => (value === "objects") === (props.modelValue.type === "objects"))
+    .map(([value, text]) => ({ value, text })),
+);
 const sourceOptions = Object.entries(SOURCE_KIND_LABELS).map(([value, text]) => ({ value, text }));
 const elementKindOptions = Object.entries(ELEMENT_KIND_LABELS).map(([value, text]) => ({ value, text }));
 const metadataOptions = Object.entries(METADATA_KEY_LABELS).map(([value, text]) => ({ value, text }));
 
 const sourceKind = computed(() => props.modelValue.source.kind);
 
+const typeAfter = (grouped: boolean) =>
+  grouped ? "objects" : props.modelValue.type === "objects" ? "text" : props.modelValue.type;
+
 function changeSourceKind(kind: SourceKind) {
-  if (kind === "analysis") update({ source: { kind, elementKind: "entity", definitionName: "" } });
-  else if (kind === "dossier_metadata") update({ source: { kind, key: "dossier_name" } });
-  else update({ source: { kind: "instruction" } });
+  const type = typeAfter(false);
+  if (kind === "analysis") update({ type, source: { kind, elementKind: "entity", definitionName: "" } });
+  else if (kind === "dossier_metadata") update({ type, source: { kind, key: "dossier_name" } });
+  else update({ type, source: { kind: "instruction" } });
+}
+
+function changeElementKind(elementKind: ElementKind) {
+  const source = analysisSource.value!;
+  update({ type: typeAfter(elementKind === "group"), source: { ...source, elementKind, definitionName: "" } });
 }
 
 const analysisSource = computed(() => (props.modelValue.source.kind === "analysis" ? props.modelValue.source : null));
@@ -76,7 +90,12 @@ function suggestInstruction(draft: string, model: string | null) {
 const elementChoices = computed<string[] | null>(() => {
   const source = analysisSource.value;
   if (!source || !props.definitions) return null;
-  if (source.elementKind === "entity" || source.elementKind === "classification" || source.elementKind === "synthesis") {
+  if (
+    source.elementKind === "entity" ||
+    source.elementKind === "classification" ||
+    source.elementKind === "synthesis" ||
+    source.elementKind === "group"
+  ) {
     return props.definitions[source.elementKind];
   }
   return null;
@@ -169,7 +188,7 @@ const metadataSource = computed(() => (props.modelValue.source.kind === "dossier
             label="Type d'élément"
             label-visible
             :options="elementKindOptions"
-            @update:model-value="update({ source: { ...analysisSource, elementKind: $event as ElementKind, definitionName: '' } })"
+            @update:model-value="changeElementKind($event as ElementKind)"
           />
         </div>
         <div>

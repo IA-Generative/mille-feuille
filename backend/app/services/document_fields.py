@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security.factory import RequestContext
+from app.models.analyse import Analyse
 from app.models.document_draft import FieldOrigin, FieldStatus
 from app.models.dossier import Dossier
 from app.models.dossier_analysis import (
@@ -23,6 +24,7 @@ from app.models.dossier_analysis import (
     AnalysisRevisionItem,
 )
 from app.schemas.document_template import AnalysisSource, FieldDefinition, InstructionSource, MetadataSource
+from app.services import document_objects
 
 _TRUE = {"oui", "true", "vrai", "1", "yes"}
 _FALSE = {"non", "false", "faux", "0", "no"}
@@ -34,6 +36,11 @@ class FieldValueError(ValueError):
 
 def coerce_value(field_type: str, raw: Any) -> Any:
     """Valide une valeur saisie (instructeur, agent) pour le type du champ ; renvoie la valeur propre."""
+    if field_type == "objects":
+        try:
+            return document_objects.coerce(raw)
+        except ValueError:
+            raise FieldValueError("Un tableau d'objets valide est attendu") from None
     if field_type in ("text", "date"):
         if not isinstance(raw, str) or not raw.strip():
             raise FieldValueError("Une valeur texte non vide est attendue")
@@ -205,10 +212,44 @@ async def resolve_initial_values(
             ],
         )
 
+    analyse = await db.get(Analyse, dossier.analyse_id) if dossier.analyse_id else None
+    if analyse is not None:
+        await db.refresh(analyse, ["entities"])
+
+    def from_group(name: str) -> InitialValue:
+        groups = {g["name"].casefold(): g for g in (analyse.extraction_groups or [] if analyse else [])}
+        group = groups.get(name.casefold())
+        if group is None:
+            return InitialValue(None, FieldStatus.NON_RENSEIGNE, FieldOrigin.ANALYSIS)
+        members = [e.name for e in analyse.entities if e.group_name == group["name"]]
+        used = [
+            e
+            for e in elements
+            if e.element.group_name == group["name"]
+            and e.version.group_object
+            and e.version.validation_status != "rejeté"
+            and e.element.definition_name in members
+        ]
+        found = [
+            ((str(e.element.document_id), e.version.group_object), e.element.definition_name, e.text) for e in used
+        ]
+        value = document_objects.table(group["cardinality"] == "unique", members, found)
+        return InitialValue(
+            value,
+            FieldStatus.PROPOSE if value["rows"] else FieldStatus.NON_RENSEIGNE,
+            FieldOrigin.ANALYSIS,
+            [
+                {"type": "analysis_element", "element_id": str(e.element.id), "version_id": str(e.version.id)}
+                for e in used
+            ],
+        )
+
     result: dict[str, InitialValue] = {}
     for definition in fields:
         source = definition.source
-        if isinstance(source, AnalysisSource):
+        if isinstance(source, AnalysisSource) and source.element_kind == "group":
+            result[definition.name] = from_group(source.definition_name)
+        elif isinstance(source, AnalysisSource):
             result[definition.name] = from_analysis(
                 definition, AnalysisElementKind(source.element_kind), source.definition_name
             )

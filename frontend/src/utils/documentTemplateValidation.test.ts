@@ -10,7 +10,7 @@ const fd = (name: string, over: Partial<FieldDefinition> = {}): FieldDefinition 
 const analysis = (elementKind: ElementKind, definitionName: string): FieldDefinition["source"] => ({ kind: "analysis", elementKind, definitionName });
 const kinds = (...args: Parameters<typeof validateTemplate>) => validateTemplate(...args).map((i) => `${i.kind}:${i.name}`);
 // Données fictives : aucune donnée personnelle.
-const DEFS: AnalyseDefinitions = { entity: ["Nom du demandeur", " Montant "], classification: ["Type de dossier"], synthesis: ["Résumé"] };
+const DEFS: AnalyseDefinitions = { entity: ["Nom du demandeur", " Montant "], classification: ["Type de dossier"], synthesis: ["Résumé"], group: [] };
 
 describe("isValidFieldName", () => {
   it.each(["nom", "_x", "a1", "A", "Loop", "x".repeat(10_000)])("accepte %.20s", (n) => expect(isValidFieldName(n)).toBe(true));

@@ -95,6 +95,8 @@ Un document où le groupe a été trouvé là où il était attendu (labels, zon
 
 **Agents et conversation.** L'outil `view_entities` (agents, conversation, réponses préparées) rend les valeurs des groupes **par objet**, d'après l'analyse courante, avec les champs absents ; elles ne figurent plus dans la liste à plat, qui fusionne les valeurs identiques.
 
+**Modèles de documents.** Un champ de modèle peut avoir pour source un groupe (`element_kind: group`, type `objects`). Le brouillon reprend les objets de la révision de l'analyse, en tableau que la personne corrige (cela ne change que le document). Le fichier ODT répète une ligne par objet (`{%tr for objet in infraction %}{{ objet.date }}`) ; un groupe unique se lit `{{ requerant.nom }}`. Les clés viennent des noms de champs (`app/services/document_objects.py`, même règle à l'écran). L'agent de rédaction ne remplit pas ces champs.
+
 **Pas encore fait** : agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
 
 ## Texte brut, span et bbox d'une valeur sémantique

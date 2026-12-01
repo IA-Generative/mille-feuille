@@ -1,6 +1,7 @@
 """Tests des brouillons de document (issue #140)."""
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -35,6 +36,8 @@ from app.repositories.document_draft_repository import (
 )
 from app.repositories.document_template_repository import DocumentTemplateRepository
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
+from app.schemas.document_template import FieldDefinition
+from app.services.document_assembly import build_values
 
 
 def element_fields(client: TestClient, analysis: DossierAnalysis, name: str) -> list[AnalysisElement]:
@@ -637,3 +640,81 @@ def test_the_routes_require_authentication(client: TestClient, setup: dict, monk
         client.put(f"{base}/{uuid.uuid4()}/fields/x", json={"value": "x"}),
     ]
     assert [c.status_code for c in calls] == [401] * len(calls)
+
+
+# --- Les objets d'un groupe d'extraction (#784) ---
+
+
+def test_a_group_field_takes_the_objects_and_can_be_corrected(client: TestClient) -> None:
+    dossier_id, analysis = make_dossier(client)
+    analyse_id = analyse_of(client, dossier_id)
+    saved = client.put(
+        f"/api/analyses/{analyse_id}/extraction/entities",
+        json={
+            "entities": [
+                {"name": "date_infraction", "type": "date", "group": "Infraction"},
+                {"name": "lieu_infraction", "type": "texte", "group": "Infraction"},
+            ],
+            "groups": [{"name": "Infraction", "cardinality": "plusieurs"}],
+        },
+    ).json()["extraction"]["entities"]
+    ids = {e["name"]: uuid.UUID(e["id"]) for e in saved}
+
+    async def add(session):
+        repository = DossierAnalysisRepository(session)
+        for number, name, value in (
+            (2, "date_infraction", "2026-03-14"),
+            (1, "date_infraction", "2026-02-02"),
+            (1, "lieu_infraction", "Villefictive"),
+        ):
+            await repository.create_element(
+                analysis,
+                kind=AnalysisElementKind.ENTITY,
+                value={"value": value},
+                origin=ElementVersionOrigin.INSTRUCTOR,
+                definition_id=ids[name],
+                definition_name=name,
+                group_name="Infraction",
+                group_object=number,
+            )
+
+    run(client, add)
+    group = {"kind": "analysis", "element_kind": "group", "definition_name": "Infraction"}
+    template_id = make_template(client, [field("infraction", group, type="objects")], dossier_id=dossier_id)
+
+    draft = create_draft(client, dossier_id, template_id)
+
+    current = by_name(draft)["infraction"]["current"]
+    assert current["status"] == "proposé" and len(current["sources"]) == 3
+    value = current["value"]
+    assert [c["key"] for c in value["columns"]] == ["date_infraction", "lieu_infraction"]
+    assert value["rows"] == [
+        {"date_infraction": "2026-02-02", "lieu_infraction": "Villefictive"},
+        {"date_infraction": "2026-03-14", "lieu_infraction": ""},
+    ]
+
+    path = url(dossier_id, draft["id"], "/fields/infraction")
+    corrected = {**value, "rows": [value["rows"][0], {"date_infraction": "2026-03-14", "lieu_infraction": "Bourg"}]}
+    assert client.put(path, json={"value": corrected}).json()["status"] == "validé"
+    other_columns = {**value, "columns": value["columns"][:1], "rows": []}
+    assert client.put(path, json={"value": other_columns}).status_code == 422
+
+    definitions = [FieldDefinition.model_validate(field("infraction", group, type="objects"))]
+
+    async def assemble(session):
+        versions = await DocumentDraftRepository(session).current_versions(uuid.UUID(draft["id"]))
+        return build_values(definitions, versions, generated_at=datetime.now(UTC), document_version=1)
+
+    values, incomplete = run(client, assemble)
+    assert incomplete == []
+    assert values["infraction"] == [
+        {"date_infraction": "02/02/2026", "lieu_infraction": "Villefictive"},
+        {"date_infraction": "14/03/2026", "lieu_infraction": "Bourg"},
+    ]
+
+
+def test_a_group_source_needs_the_objects_type() -> None:
+    group = {"kind": "analysis", "element_kind": "group", "definition_name": "Infraction"}
+    for broken in (field("x", group), field("x", type="objects")):
+        with pytest.raises(ValueError):
+            FieldDefinition.model_validate(broken)

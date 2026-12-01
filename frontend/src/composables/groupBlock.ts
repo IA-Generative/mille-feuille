@@ -5,7 +5,13 @@ export interface TemplateGroup {
   fields: string[];
 }
 
-/** Un nom utilisable dans le fichier : sans accent, espace ni ponctuation, et qui ne commence pas par un chiffre. */
+// Un modèle écrit `objet.clé` : ces noms désigneraient les fonctions du moteur (même liste que le serveur).
+const TAKEN = new Set(["clear", "copy", "fromkeys", "get", "items", "keys", "pop", "popitem", "setdefault", "update", "values"]);
+
+/**
+ * Un nom utilisable dans le fichier : sans accent, espace ni ponctuation, qui ne commence pas par un chiffre et n'est pas
+ * réservé. Même règle que le serveur (`placeholder_key`).
+ */
 export function placeholderKey(name: string): string {
   const key = name
     .normalize("NFD")
@@ -13,7 +19,7 @@ export function placeholderKey(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
-  return !key || /^\d/.test(key) ? `champ_${key}`.replace(/_$/, "") : key;
+  return !key || /^\d/.test(key) || TAKEN.has(key) ? `champ_${key}`.replace(/_$/, "") : key;
 }
 
 /** Les clés des champs, toutes différentes. */

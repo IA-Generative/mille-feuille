@@ -19,7 +19,7 @@ describe("bloc d'un groupe dans l'éditeur de modèle", () => {
     const wrapper = mount(GroupBlockHelper, { props: { analyseId: "avec" } });
     await flushPromises();
 
-    expect(wrapper.text()).toContain("pas encore disponible");
+    expect(wrapper.text()).toContain("Déclarez ensuite un champ nommé infraction");
     expect(wrapper.text()).toContain("{%tr for objet in infraction %}");
     expect(wrapper.text()).toContain("{{ objet.date }}");
     expect(wrapper.text()).not.toContain("avocat");

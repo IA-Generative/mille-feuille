@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 
 import FieldValueEditor from "@/components/documents/FieldValueEditor.vue";
+import ObjectsValueTable from "@/components/documents/ObjectsValueTable.vue";
 import {
   FIELD_ORIGIN_LABELS,
   FIELD_STATUS_LABELS,
@@ -9,6 +10,7 @@ import {
   valueToText,
   type DraftField,
   type FieldValue,
+  type ObjectsValue,
 } from "@/types/documentDraft";
 import { METADATA_KEY_LABELS, SOURCE_KIND_LABELS, type MetadataKey } from "@/types/documentTemplate";
 
@@ -41,6 +43,9 @@ const showSources = ref(false);
 
 const status = computed(() => props.field.current.status);
 const displayValue = computed(() => valueToText(props.field.current.value, props.field.type));
+const table = computed(() =>
+  props.field.type === "objects" ? (props.field.current.value as ObjectsValue | null) : null,
+);
 const isMetadata = computed(() => props.field.source.kind === "dossier_metadata");
 // Posés à la génération du fichier (date du jour, numéro de version du document) : rien à relire ni à valider ici.
 const setAtGeneration = computed(() => {
@@ -120,6 +125,7 @@ watch(
       <p v-if="setAtGeneration" class="draft-field__value draft-field__value--empty">
         Écrit automatiquement quand le document est généré.
       </p>
+      <ObjectsValueTable v-else-if="table" :value="table" :label="field.label" />
       <p v-else-if="displayValue" class="draft-field__value">{{ displayValue }}</p>
       <p v-else class="draft-field__value draft-field__value--empty">Pas de valeur</p>
       <p class="fr-text--sm draft-field__origin">

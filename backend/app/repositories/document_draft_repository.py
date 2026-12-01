@@ -60,7 +60,13 @@ from app.schemas.document_template import (
     InstructionSource,
     MetadataSource,
 )
-from app.services.document_fields import coerce_value, element_text, resolve_initial_values, value_to_text
+from app.services.document_fields import (
+    FieldValueError,
+    coerce_value,
+    element_text,
+    resolve_initial_values,
+    value_to_text,
+)
 
 ELEMENT_KIND_LABELS = {
     AnalysisElementKind.CLASSIFICATION: "Classification",
@@ -516,6 +522,8 @@ class DocumentDraftRepository:
         await self._lock(draft)
         self._check_editable(draft)
         current = await self._current(draft, definition.name)
+        if definition.type == "objects" and current.value is not None and value["columns"] != current.value["columns"]:
+            raise FieldValueError("Les colonnes du tableau viennent du groupe : elles ne se changent pas ici")
         accepted = current.status == FieldStatus.PROPOSE and current.value == value
         duration = await self._decision_duration(draft, definition.name, current)
         version = await self._append(
@@ -613,10 +621,12 @@ class DocumentDraftRepository:
         if current.status != FieldStatus.PROPOSE:
             raise NothingToValidateError(f"« {definition.label} » n'a pas de valeur proposée à rejeter")
         duration = await self._decision_duration(draft, definition.name, current)
+        # Un tableau d'objets garde ses colonnes : il se ressaisit, et un groupe unique reste un objet au rendu.
+        emptied = {**current.value, "rows": []} if definition.type == "objects" and current.value else None
         version = await self._append(
             draft,
             definition.name,
-            value=None,
+            value=emptied,
             status=FieldStatus.NON_RENSEIGNE,
             origin=current.origin,
             sources=[],

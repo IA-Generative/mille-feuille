@@ -292,3 +292,27 @@ def test_a_libreoffice_template_with_a_fragmented_placeholder_is_filled() -> Non
     assert "Fragmenté : Jean" in text
     assert "{{" not in read_part(out) and "{%" not in read_part(out)
     assert zipfile.ZipFile(io.BytesIO(out)).testzip() is None
+
+
+def test_the_block_of_a_group_gives_one_row_per_object_and_leaves_absent_fields_empty() -> None:
+    # Le texte exact que l'éditeur de modèles propose de recopier (#784).
+    body = _table(
+        _row("Date", "Lieu"),
+        _row("{%tr for objet in infraction %}", ""),
+        _row("{{ objet.date_infraction }}", "{{ objet.champ_items }}"),
+        _row("{%tr endfor %}", ""),
+    ) + _p("Requérant : {{ requerant.nom }}")
+    values = {
+        "infraction": [
+            {"date_infraction": "02/02/2026", "champ_items": "Villefictive"},
+            {"date_infraction": "14/03/2026", "champ_items": ""},
+        ],
+        "requerant": {"nom": "EXEMPLE"},
+    }
+
+    out = odt_template.render(make_odt(body), values)
+
+    assert read_part(out).count("<table:table-row>") == 1 + 2
+    for expected in ("02/02/2026", "Villefictive", "14/03/2026", "Requérant : EXEMPLE"):
+        assert expected in _text(out)
+    assert odt_template.extract_fields(make_odt(body)) == ["infraction", "requerant"]
