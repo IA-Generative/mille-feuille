@@ -66,7 +66,8 @@ onMounted(verification.load);
 const entities = computed(() => (page.value ? entitiesOfPage(page.value, props.document.id, elements.value) : []));
 const zones = computed(() => entities.value.map((entity, i) => ({ label: String(i + 1), boxes: entity.boxes })));
 const showZones = ref(true);
-const hovered = ref<number | null>(null);
+// Une valeur survolée, ou toutes celles d'un objet.
+const hovered = ref<number | number[] | null>(null);
 const selectedId = ref<string | null>(null);
 const selected = computed({
   get: () => {
@@ -175,6 +176,18 @@ const decide = (status: "validé" | "corrigé" | "rejeté", value?: string) => {
   const target = currentTarget();
   return target?.predictionId && !readOnly.value ? after(validation.decide(target, status, value)) : Promise.resolve(false);
 };
+/** Valider d'un geste les valeurs non jugées d'un objet, sur la page affichée : celles qu'on a sous les yeux. */
+async function validateObject(indexes: number[]) {
+  if (readOnly.value || validation.busy.value) return;
+  const targets = indexes.map((index) => entities.value[index]).filter((e) => e?.predictionId).map(entityTarget);
+  let ok = true;
+  for (const target of targets) {
+    // Au premier refus on s'arrête : l'erreur reste à l'écran, ce qui est validé le reste.
+    ok = await validation.decide(target, "validé");
+    if (!ok) break;
+  }
+  await loadLabels(props.document.id, pages.value);
+}
 const startCorrection = () => {
   const elementId = currentTarget()?.elementId;
   return elementId ? validation.lock(elementId) : Promise.resolve(true);
@@ -467,7 +480,16 @@ const actions = computed(() => [
           <button v-if="panel === 'text' && canAnnotate && textSelection" type="button" class="dv__review dv__add" @click="startAdding(textSelection)">
             Ajouter « {{ textSelection.text.length > 40 ? `${textSelection.text.slice(0, 40)}…` : textSelection.text }} » comme valeur
           </button>
-          <PageEntities v-if="panel === 'values'" :entities="entities" :selected="selected" @hover="hovered = $event" @select="selected = $event">
+          <PageEntities
+            v-if="panel === 'values'"
+            :entities="entities"
+            :selected="selected"
+            :can-validate="!readOnly"
+            :busy="validation.busy.value"
+            @hover="hovered = $event"
+            @select="selected = $event"
+            @validate="validateObject"
+          >
             <template #actions="{ entity }">
               <ResultActions
                 ref="entityActions"
