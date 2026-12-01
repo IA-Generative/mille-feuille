@@ -1,0 +1,56 @@
+{
+  "echantillon": { "courts_par_case": 4, "longs_par_case": 2 },
+  "parts_en_mode_complet": 8,
+  "defauts": {
+    "modele": "fastino/gliner2.5-multi-v1",
+    "libelles": "prod",
+    "par_appel": 0,
+    "taille_morceau": 384,
+    "recouvrement": 64,
+    "chevauchement": "flat",
+    "seuil": 0.05,
+    "valeurs": "list",
+    "documents": "courts",
+    "via": "modele",
+    "verifier": false,
+    "complet": false
+  },
+  "reglages": [
+    { "nom": "worker", "via": "worker", "documents": "tous", "verifier": true, "complet": true },
+
+    { "nom": "prod", "libelles": "prod", "verifier": true, "complet": true },
+    { "nom": "lisible", "libelles": "lisible", "verifier": true, "complet": true },
+    { "nom": "prod_courte", "libelles": "prod_courte" },
+    { "nom": "technique", "libelles": "technique" },
+    { "nom": "lisible_courte", "libelles": "lisible_courte" },
+    { "nom": "lisible_longue", "libelles": "lisible_longue" },
+
+    { "nom": "prod_par1", "par_appel": 1 },
+    { "nom": "prod_par4", "par_appel": 4 },
+    { "nom": "prod_par8", "par_appel": 8 },
+    { "nom": "lisible_par1", "libelles": "lisible", "par_appel": 1 },
+    { "nom": "lisible_par4", "libelles": "lisible", "par_appel": 4 },
+    { "nom": "lisible_par8", "libelles": "lisible", "par_appel": 8 },
+
+    { "nom": "lisible_seuil_0.3", "libelles": "lisible", "seuil": 0.3 },
+    { "nom": "lisible_seuil_0.5", "libelles": "lisible", "seuil": 0.5 },
+    { "nom": "lisible_seuil_0.7", "libelles": "lisible", "seuil": 0.7 },
+    { "nom": "lisible_nested", "libelles": "lisible", "chevauchement": "nested" },
+    { "nom": "lisible_longest", "libelles": "lisible", "chevauchement": "longest" },
+    { "nom": "lisible_une_valeur", "libelles": "lisible", "valeurs": "str" },
+
+    { "nom": "prod_gliner20", "modele": "fastino/gliner2-multi-v1" },
+    { "nom": "lisible_gliner20", "modele": "fastino/gliner2-multi-v1", "libelles": "lisible" },
+    { "nom": "lisible_base_anglais", "modele": "fastino/gliner2.5-base-v1", "libelles": "lisible" },
+    { "nom": "lisible_small_anglais", "modele": "fastino/gliner2.5-small-v1", "libelles": "lisible" },
+
+    { "nom": "long_prod", "documents": "longs" },
+    { "nom": "long_128_32", "libelles": "lisible", "documents": "longs", "taille_morceau": 128, "recouvrement": 32 },
+    { "nom": "long_256_64", "libelles": "lisible", "documents": "longs", "taille_morceau": 256, "recouvrement": 64 },
+    { "nom": "long_384_0", "libelles": "lisible", "documents": "longs", "recouvrement": 0 },
+    { "nom": "long_384_64", "libelles": "lisible", "documents": "longs" },
+    { "nom": "long_384_128", "libelles": "lisible", "documents": "longs", "recouvrement": 128 },
+    { "nom": "long_512_96", "libelles": "lisible", "documents": "longs", "taille_morceau": 512, "recouvrement": 96 },
+    { "nom": "long_768_128", "libelles": "lisible", "documents": "longs", "taille_morceau": 768, "recouvrement": 128 }
+  ]
+}
