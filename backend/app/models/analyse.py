@@ -124,6 +124,9 @@ class Analyse(UUIDMixin, TimestampMixin, Base):
     # (API éphémère) ; pas encore éditable via l'API standard, donc pas d'historique de versions.
     multi_label: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     extraction_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # Groupes d'extraction, dans l'ordre : [{id, name, instructions, cardinality}]. Les entités d'un groupe le désignent
+    # par son nom (`EntityDefinition.group_name`) et portent ses labels et ses zones.
+    extraction_groups: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
 
     labels: Mapped[list["LabelDefinition"]] = relationship(
         back_populates="analyse",
@@ -234,6 +237,10 @@ class EntityDefinition(UUIDMixin, TimestampMixin, Base):
     )
     # Rang dans la liste de l'analyse (voir LabelDefinition.position).
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # Champ d'un groupe d'extraction : le nom du groupe ; s'il identifie l'objet ; s'il y prend plusieurs valeurs.
+    group_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    identifies: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    multiple: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     # Où chercher l'entité : seulement dans les pages classées dans l'un de ces labels (aucun : tout le dossier) et,
     # facultatif, seulement dans ces zones (rectangles en fractions de la page : x0, y0, x1, y1, et l'exemple sur lequel
     # la zone a été tracée). Sans zone : la page entière.
@@ -245,6 +252,10 @@ class EntityDefinition(UUIDMixin, TimestampMixin, Base):
     @property
     def label_ids(self) -> list[uuid.UUID]:
         return [label.id for label in self.labels]
+
+    @property
+    def group(self) -> str | None:
+        return self.group_name
 
 
 class StatusDefinition(UUIDMixin, TimestampMixin, Base):

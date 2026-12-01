@@ -5,14 +5,17 @@ import CollapsibleText from "@/components/analyses/CollapsibleText.vue";
 import EntityAdvice from "@/components/analyses/EntityAdvice.vue";
 import EntityDefinitionTips from "@/components/analyses/EntityDefinitionTips.vue";
 import EntityNatureHelp from "@/components/analyses/EntityNatureHelp.vue";
+import ExtractionGroups from "@/components/analyses/ExtractionGroups.vue";
 import EntityLocation from "@/components/analyses/EntityLocation.vue";
 import LlmAssistButton from "@/components/analyses/LlmAssistButton.vue";
 import PaginationBar from "@/components/PaginationBar.vue";
 import VersionHistory from "@/components/analyses/VersionHistory.vue";
 import EditorIntro from "@/components/analyses/EditorIntro.vue";
+import { useExtractionGroups } from "@/composables/useExtractionGroups";
 import { useListView } from "@/composables/useListView";
 import { suggestEntities, suggestEntityDefinition } from "@/composables/useLlmAssist";
 import type { EntityDefinition, EntityNature, EntityType, LabelDefinition, Version } from "@/types/analyse";
+import type { ExtractionGroup } from "@/types/extractionGroup";
 
 const props = withDefaults(
   defineProps<{
@@ -21,12 +24,12 @@ const props = withDefaults(
     labels?: LabelDefinition[];
     /** Lecture seule : le rôle de la personne ne permet pas de modifier les entités. */
     readonly?: boolean;
-    /** Entités rangées dans un groupe d'extraction : masquées ici, mais toujours enregistrées avec la liste. */
-    groupedIds?: string[];
+    /** Groupes d'extraction : leurs champs sont des entités de la liste, modifiées et enregistrées avec elle. */
+    groups?: ExtractionGroup[];
   }>(),
-  { labels: () => [], groupedIds: () => [] },
+  { labels: () => [], groups: () => [] },
 );
-const emit = defineEmits<{ save: [EntityDefinition[]]; restore: [string] }>();
+const emit = defineEmits<{ save: [EntityDefinition[], ExtractionGroup[]]; restore: [string] }>();
 
 const entityTypes: EntityType[] = ["texte", "date", "nombre", "booléen", "identifiant"];
 const entityNatures: { value: EntityNature; text: string }[] = [
@@ -40,7 +43,10 @@ const natureLabel = (nature: EntityNature | undefined) => (nature === "sémantiq
 const draftEntities = ref<EntityDefinition[]>(cloneEntities(props.entities));
 const isDirty = ref(false);
 const editingId = ref<string | null>(null);
-const listed = computed(() => draftEntities.value.filter((entity) => !props.groupedIds.includes(entity.id)));
+const draftGroups = ref<ExtractionGroup[]>(cloneGroups(props.groups));
+const grouping = useExtractionGroups(draftEntities, draftGroups);
+const { groupedIds, problems } = grouping;
+const listed = computed(() => draftEntities.value.filter((entity) => !groupedIds.value.includes(entity.id)));
 const groupedCount = computed(() => draftEntities.value.length - listed.value.length);
 const { query, pageIndex, pageSize, hasSearch, filtered, paged, reveal } = useListView(listed, (item) => `${item.name} ${item.definition}`);
 const isSuggestingList = ref(false);
@@ -61,19 +67,28 @@ function cloneEntities(entities: EntityDefinition[]): EntityDefinition[] {
   return entities.map((entity) => ({ ...entity, labelIds: [...entity.labelIds], zones: entity.zones.map((zone) => ({ ...zone })) }));
 }
 
+function cloneGroups(groups: ExtractionGroup[]): ExtractionGroup[] {
+  return groups.map((group) => ({ ...group, labelIds: [...group.labelIds], zones: group.zones.map((zone) => ({ ...zone })) }));
+}
+
 watch(
-  () => props.entities,
-  (entities) => {
+  () => [props.entities, props.groups] as const,
+  ([entities, groups], [previousEntities]) => {
+    // Les groupes par défaut changent d'identité à chaque rendu : seules de vraies données repartent de zéro.
+    if (entities === previousEntities && JSON.stringify(groups) === JSON.stringify(draftGroups.value)) return;
     draftEntities.value = cloneEntities(entities);
+    draftGroups.value = cloneGroups(groups);
     isDirty.value = false;
     editingId.value = null;
   },
 );
 
 watch(
-  draftEntities,
-  (entities) => {
-    isDirty.value = JSON.stringify(entities) !== JSON.stringify(props.entities);
+  [draftEntities, draftGroups],
+  () => {
+    isDirty.value =
+      JSON.stringify([draftEntities.value, draftGroups.value]) !==
+      JSON.stringify([cloneEntities(props.entities), cloneGroups(props.groups)]);
   },
   { deep: true },
 );
@@ -103,7 +118,7 @@ async function applySuggestions(model: string | null) {
   try {
     const suggestions = await suggestEntities(model);
     // La proposition remplace la liste affichée, jamais les entités rangées dans un groupe : on ne les voit pas ici.
-    const grouped = draftEntities.value.filter((entity) => props.groupedIds.includes(entity.id));
+    const grouped = draftEntities.value.filter((entity) => groupedIds.value.includes(entity.id));
     const taken = new Set(grouped.map((entity) => entity.name.toLocaleLowerCase("fr")));
     const proposed = suggestions
       .filter((entity) => !taken.has(entity.name.toLocaleLowerCase("fr")))
@@ -134,13 +149,18 @@ async function applyDefinitionSuggestion(entity: EntityDefinition, model: string
 }
 
 function save() {
-  emit("save", draftEntities.value);
+  emit("save", draftEntities.value, draftGroups.value);
   announce("Entités enregistrées.");
 }
 
 function formatVersionContent(entities: EntityDefinition[]) {
   return entities.length > 0
-    ? entities.map((entity) => `${entity.name || "(sans nom)"} (${natureLabel(entity.nature)}, ${entity.type})`).join(", ")
+    ? entities
+        .map((entity) => {
+          const group = entity.groupName ? `, groupe ${entity.groupName}` : "";
+          return `${entity.name || "(sans nom)"} (${natureLabel(entity.nature)}, ${entity.type}${group})`;
+        })
+        .join(", ")
     : "(aucune entité)";
 }
 </script>
@@ -161,7 +181,7 @@ function formatVersionContent(entities: EntityDefinition[]) {
       class="entities-editor__search"
     />
         <p v-if="groupedCount > 0" class="fr-hint-text fr-mb-0">
-      {{ groupedCount }} entité{{ groupedCount > 1 ? "s sont rangées" : " est rangée" }} dans les groupes d'extraction, plus bas.
+      {{ groupedCount }} entité{{ groupedCount > 1 ? "s sont rangées" : " est rangée" }} dans les groupes d'extraction, ci-dessous.
     </p>
     <p v-if="draftEntities.length === 0" class="fr-text--sm">Aucune entité définie.</p>
     <p v-else-if="listed.length === 0" class="fr-text--sm">Aucune entité hors groupe.</p>
@@ -228,10 +248,16 @@ function formatVersionContent(entities: EntityDefinition[]) {
 
     <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="filtered.length" label="Par page" />
 
+    <ExtractionGroups :model="grouping" :labels="labels" :readonly="readonly" />
+
+    <ul v-if="!readonly && problems.length > 0" class="fr-text--sm entities-editor__problems" role="alert">
+      <li v-for="problem in problems" :key="problem">{{ problem }}</li>
+    </ul>
+
     <div v-if="!readonly" class="entities-editor__actions">
       <DsfrButton label="Ajouter une entité" tertiary icon="ri-add-line" size="sm" @click="addEntity" />
       <LlmAssistButton label="Suggérer des entités" :loading="isSuggestingList" @click="applySuggestions" />
-      <DsfrButton label="Enregistrer" :disabled="!isDirty" size="sm" @click="save" />
+      <DsfrButton label="Enregistrer" :disabled="!isDirty || problems.length > 0" size="sm" @click="save" />
     </div>
 
         <p v-if="readonly" class="fr-hint-text fr-mb-0">
@@ -324,6 +350,11 @@ function formatVersionContent(entities: EntityDefinition[]) {
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.entities-editor__problems {
+  margin: 0;
+  color: var(--text-default-error);
 }
 
 .entities-editor__actions {

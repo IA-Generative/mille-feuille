@@ -4847,6 +4847,30 @@
       ],
       "title": "Example Page Number"
      },
+     "group_name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Name"
+     },
+     "group_object": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Object"
+     },
      "in_scope": {
       "anyOf": [
        {
@@ -4977,6 +5001,28 @@
        }
       ],
       "title": "Example Page Number"
+     },
+     "group_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Name"
+     },
+     "group_object": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Object"
      },
      "id": {
       "format": "uuid",
@@ -5114,6 +5160,28 @@
        }
       ],
       "title": "Example Page Number"
+     },
+     "group_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Name"
+     },
+     "group_object": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Object"
      },
      "id": {
       "format": "uuid",
@@ -7610,6 +7678,20 @@
       },
       "title": "Entities",
       "type": "array"
+     },
+     "groups": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ExtractionGroupIn"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Groups"
      }
     },
     "required": [
@@ -7625,6 +7707,18 @@
       "title": "Definition",
       "type": "string"
      },
+     "group": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
      "id": {
       "anyOf": [
        {
@@ -7637,6 +7731,11 @@
       ],
       "title": "Id"
      },
+     "identifies": {
+      "default": false,
+      "title": "Identifies",
+      "type": "boolean"
+     },
      "label_ids": {
       "items": {
        "format": "uuid",
@@ -7644,6 +7743,11 @@
       },
       "title": "Label Ids",
       "type": "array"
+     },
+     "multiple": {
+      "default": false,
+      "title": "Multiple",
+      "type": "boolean"
      },
      "name": {
       "title": "Name",
@@ -7679,10 +7783,27 @@
       "title": "Definition",
       "type": "string"
      },
+     "group": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
       "type": "string"
+     },
+     "identifies": {
+      "default": false,
+      "title": "Identifies",
+      "type": "boolean"
      },
      "label_ids": {
       "items": {
@@ -7691,6 +7812,11 @@
       },
       "title": "Label Ids",
       "type": "array"
+     },
+     "multiple": {
+      "default": false,
+      "title": "Multiple",
+      "type": "boolean"
      },
      "name": {
       "title": "Name",
@@ -8243,6 +8369,30 @@
        }
       ],
       "title": "Confidence"
+     },
+     "group_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Groupe d'extraction de l'entité, si elle en a un.",
+      "title": "Group Name"
+     },
+     "group_object": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Numéro de l'objet dans le document : les valeurs de même numéro vont ensemble.",
+      "title": "Group Object"
      },
      "in_scope": {
       "anyOf": [
@@ -9300,6 +9450,115 @@
     "title": "ExternalSourceOut",
     "type": "object"
    },
+   "ExtractionGroupIn": {
+    "description": "Un groupe d'extraction : des entités qui décrivent un même objet (le requérant, chaque infraction).",
+    "properties": {
+     "cardinality": {
+      "default": "unique",
+      "enum": [
+       "unique",
+       "plusieurs"
+      ],
+      "title": "Cardinality",
+      "type": "string"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "instructions": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Instructions",
+      "type": "string"
+     },
+     "label_ids": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "title": "Label Ids",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 100,
+      "title": "Name",
+      "type": "string"
+     },
+     "zones": {
+      "items": {
+       "$ref": "#/components/schemas/EntityZone"
+      },
+      "maxItems": 20,
+      "title": "Zones",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ExtractionGroupIn",
+    "type": "object"
+   },
+   "ExtractionGroupOut": {
+    "properties": {
+     "cardinality": {
+      "default": "unique",
+      "enum": [
+       "unique",
+       "plusieurs"
+      ],
+      "title": "Cardinality",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "instructions": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Instructions",
+      "type": "string"
+     },
+     "label_ids": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "title": "Label Ids",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 100,
+      "title": "Name",
+      "type": "string"
+     },
+     "zones": {
+      "items": {
+       "$ref": "#/components/schemas/EntityZone"
+      },
+      "maxItems": 20,
+      "title": "Zones",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "ExtractionGroupOut",
+    "type": "object"
+   },
    "ExtractionOut": {
     "properties": {
      "entities": {
@@ -9314,6 +9573,14 @@
        "$ref": "#/components/schemas/Version_list_EntityDefinitionOut__"
       },
       "title": "Entities Versions",
+      "type": "array"
+     },
+     "groups": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ExtractionGroupOut"
+      },
+      "title": "Groups",
       "type": "array"
      },
      "prompt": {
@@ -11119,10 +11386,26 @@
       "title": "Definition",
       "type": "string"
      },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
      "id": {
       "format": "uuid",
       "title": "Id",
       "type": "string"
+     },
+     "identifies": {
+      "default": false,
+      "title": "Identifies",
+      "type": "boolean"
      },
      "label_ids": {
       "default": [],
@@ -11132,6 +11415,11 @@
       },
       "title": "Label Ids",
       "type": "array"
+     },
+     "multiple": {
+      "default": false,
+      "title": "Multiple",
+      "type": "boolean"
      },
      "name": {
       "title": "Name",
@@ -11203,6 +11491,29 @@
     "title": "InternalExecutionStepOut",
     "type": "object"
    },
+   "InternalExtractionGroupOut": {
+    "properties": {
+     "cardinality": {
+      "default": "unique",
+      "title": "Cardinality",
+      "type": "string"
+     },
+     "instructions": {
+      "default": "",
+      "title": "Instructions",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "InternalExtractionGroupOut",
+    "type": "object"
+   },
    "InternalExtractionOut": {
     "properties": {
      "entities": {
@@ -11210,6 +11521,14 @@
        "$ref": "#/components/schemas/InternalEntityDefinitionOut"
       },
       "title": "Entities",
+      "type": "array"
+     },
+     "groups": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/InternalExtractionGroupOut"
+      },
+      "title": "Groups",
       "type": "array"
      },
      "prompt": {
@@ -20184,7 +20503,7 @@
  },
  "info": {
   "title": "mille-feuille BFF",
-  "version": "0.92.0"
+  "version": "0.93.0"
  },
  "openapi": "3.1.0",
  "paths": {

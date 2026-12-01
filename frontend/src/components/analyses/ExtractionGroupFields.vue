@@ -3,20 +3,20 @@ import { ref, useId } from "vue";
 
 import EntityDefinitionTips from "@/components/analyses/EntityDefinitionTips.vue";
 import type { EntityDefinition, EntityType } from "@/types/analyse";
-import type { FieldChange, GroupCardinality, GroupField } from "@/types/extractionGroup";
+import type { FieldChange, GroupCardinality } from "@/types/extractionGroup";
 
 const props = defineProps<{
   cardinality: GroupCardinality;
-  fields: GroupField[];
+  fields: EntityDefinition[];
   /** Entités qui ne sont dans aucun groupe. */
   available: EntityDefinition[];
-  nameError: (field: GroupField) => string;
+  nameError: (field: EntityDefinition) => string;
   /** Crée un champ ; renvoie son identifiant, ou le message de refus. */
   create: (name: string, type: EntityType) => { id: string } | { error: string };
 }>();
 const emit = defineEmits<{
   add: [string];
-  remove: [GroupField];
+  remove: [EntityDefinition];
   change: [string, FieldChange];
 }>();
 

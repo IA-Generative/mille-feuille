@@ -161,6 +161,18 @@ class LabelDefinitionIn(_In):
     definition: str = ""
 
 
+class ExtractionGroupIn(_In):
+    """Un groupe d'extraction : des entités qui décrivent un même objet (le requérant, chaque infraction)."""
+
+    id: uuid.UUID | None = None
+    name: str = Field(max_length=100)
+    instructions: str = Field(default="", max_length=4000)
+    cardinality: Literal["unique", "plusieurs"] = "unique"
+    # Où chercher : vaut pour toutes les entités du groupe.
+    label_ids: list[uuid.UUID] = []
+    zones: list[EntityZone] = Field(default_factory=list, max_length=20)
+
+
 class EntityDefinitionIn(_In):
     id: uuid.UUID | None = None
     name: str
@@ -170,6 +182,10 @@ class EntityDefinitionIn(_In):
     # Où chercher : les pages classées dans l'un de ces labels (aucun : tout le dossier) et, facultatif, ces zones.
     label_ids: list[uuid.UUID] = []
     zones: list[EntityZone] = Field(default_factory=list, max_length=20)
+    # Champ d'un groupe d'extraction : le nom du groupe ; s'il identifie l'objet ; s'il y prend plusieurs valeurs.
+    group: str | None = Field(default=None, max_length=100)
+    identifies: bool = False
+    multiple: bool = False
 
 
 class AgentCreate(_In):
@@ -264,6 +280,18 @@ class EntityDefinition(_Out):
     nature: EntityNature = EntityNature.ENTITE
     label_ids: list[uuid.UUID] = []
     zones: list[EntityZone] = []
+    group: str | None = None
+    identifies: bool = False
+    multiple: bool = False
+
+
+class ExtractionGroup(_Out):
+    id: uuid.UUID
+    name: str
+    instructions: str = ""
+    cardinality: str = "unique"
+    label_ids: list[uuid.UUID] = []
+    zones: list[EntityZone] = []
 
 
 class Classification(_Out):
@@ -278,6 +306,7 @@ class Extraction(_Out):
     prompt_versions: list[Version[str]]
     entities: list[EntityDefinition]
     entities_versions: list[Version[list[EntityDefinition]]]
+    groups: list[ExtractionGroup] = []
 
 
 class Agent(_Out):
@@ -449,6 +478,9 @@ class Prediction(_Out):
     source: PredictionSource
     # Entité à portée limitée : trouvée là où c'était demandé, ou ailleurs.
     in_scope: bool | None = None
+    # Champ d'un groupe d'extraction : le groupe et le numéro de l'objet dans le document.
+    group_name: str | None = None
+    group_object: int | None = None
     # Classification à l'image : la page d'exemple reconnue.
     example_id: uuid.UUID | None = None
     example_page_number: int | None = None

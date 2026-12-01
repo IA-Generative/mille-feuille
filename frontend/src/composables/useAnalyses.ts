@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from "vue";
 
+import type { ExtractionGroup } from "@/types/extractionGroup";
 import type { CustomField } from "@/types/tracking";
 import { examplesExist, seedExamples } from "@/composables/useLabelExamples";
 import { apiFetch } from "@/utils/api";
@@ -8,6 +9,7 @@ import type {
   Analyse,
   AnalyseSummary,
   EntityDefinition,
+  EntityZone,
   LabelDefinition,
   Version,
   StatusDraft,
@@ -33,6 +35,9 @@ function mapEntity(api: {
   type: EntityDefinition["type"];
   nature?: EntityDefinition["nature"];
   label_ids?: string[];
+  group?: string | null;
+  identifies?: boolean;
+  multiple?: boolean;
   zones?: { example_id: string | null; page_number?: number | null; x0: number; y0: number; x1: number; y1: number }[];
 }): EntityDefinition {
   return {
@@ -42,15 +47,36 @@ function mapEntity(api: {
     type: api.type,
     nature: api.nature ?? "entité",
     labelIds: api.label_ids ?? [],
-    zones: (api.zones ?? []).map(({ example_id, page_number, x0, y0, x1, y1 }) => ({
-      exampleId: example_id,
-      pageNumber: page_number ?? null,
-      x0,
-      y0,
-      x1,
-      y1,
-    })),
+    zones: mapZones(api.zones),
+    // Le groupe est désigné par son nom ; `mapExtraction` le remplace par son identifiant.
+    ...(api.group ? { groupName: api.group, identifies: !!api.identifies, multiple: !!api.multiple } : {}),
   };
+}
+
+function mapZones(zones: any[] | undefined): EntityZone[] {
+  return (zones ?? []).map(({ example_id, page_number, x0, y0, x1, y1 }) => ({
+    exampleId: example_id,
+    pageNumber: page_number ?? null,
+    x0,
+    y0,
+    x1,
+    y1,
+  }));
+}
+
+function mapGroups(extraction: any): { entities: EntityDefinition[]; groups: ExtractionGroup[] } {
+  const groups: ExtractionGroup[] = (extraction.groups ?? []).map((group: any) => ({
+    id: group.id,
+    name: group.name,
+    instructions: group.instructions ?? "",
+    cardinality: group.cardinality,
+    labelIds: group.label_ids ?? [],
+    zones: mapZones(group.zones),
+  }));
+  const entities = extraction.entities.map(mapEntity).map((entity: EntityDefinition) =>
+    entity.groupName ? { ...entity, groupId: groups.find((group) => group.name === entity.groupName)?.id ?? null } : entity,
+  );
+  return { entities, groups };
 }
 
 /** Un identifiant fabriqué par l'interface (`label-…`, `entity-…`) n'existe pas encore côté serveur : on ne l'envoie pas. */
@@ -130,7 +156,7 @@ function mapAnalyse(api: any): Analyse {
     extraction: {
       prompt: api.extraction.prompt,
       promptVersions: api.extraction.prompt_versions.map((v: any) => mapVersion(v, identity<string>)),
-      entities: api.extraction.entities.map(mapEntity),
+      ...mapGroups(api.extraction),
       entitiesVersions: api.extraction.entities_versions.map((v: any) =>
         mapVersion(v, (content: any[]) => content.map(mapEntity)),
       ),
@@ -318,26 +344,39 @@ export function useAnalyses() {
     cache[analyseId] = mapAnalyse(data);
   };
 
-  const updateExtractionEntities = async (analyseId: string, entities: EntityDefinition[]) => {
+  const updateExtractionEntities = async (analyseId: string, entities: EntityDefinition[], groups: ExtractionGroup[] = []) => {
+    const where = (labelIds: string[], zones: EntityZone[]) => ({
+      label_ids: labelIds.filter((labelId) => serverId(labelId)),
+      // Une zone tracée sur un exemple retiré depuis garde son rectangle, sans exemple.
+      zones: zones.map(({ exampleId, pageNumber, x0, y0, x1, y1 }) => ({
+        example_id: exampleId && examplesExist(exampleId) ? exampleId : null,
+        page_number: exampleId && examplesExist(exampleId) ? pageNumber : null,
+        x0,
+        y0,
+        x1,
+        y1,
+      })),
+    });
     const data = await apiFetch<any>(`/api/analyses/${analyseId}/extraction/entities`, {
       method: "PUT",
       body: JSON.stringify({
-        entities: entities.map(({ id, name, definition, type, nature, labelIds, zones }) => ({
+        entities: entities.map(({ id, name, definition, type, nature, labelIds, zones, groupId, identifies, multiple }) => ({
           id: serverId(id),
           name,
           definition,
           type,
           nature,
-          label_ids: labelIds.filter((labelId) => serverId(labelId)),
-          // Une zone tracée sur un exemple retiré depuis garde son rectangle, sans exemple.
-          zones: zones.map(({ exampleId, pageNumber, x0, y0, x1, y1 }) => ({
-            example_id: exampleId && examplesExist(exampleId) ? exampleId : null,
-            page_number: exampleId && examplesExist(exampleId) ? pageNumber : null,
-            x0,
-            y0,
-            x1,
-            y1,
-          })),
+          ...where(labelIds, zones),
+          group: groups.find((group) => group.id === groupId)?.name.trim() ?? null,
+          identifies: !!identifies,
+          multiple: !!multiple,
+        })),
+        groups: groups.map(({ id, name, instructions, cardinality, labelIds, zones }) => ({
+          id: serverId(id),
+          name: name.trim(),
+          instructions,
+          cardinality,
+          ...where(labelIds, zones),
         })),
       }),
     });

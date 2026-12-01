@@ -575,10 +575,14 @@ async def update_extraction_entities(
             nature=ent.nature,
             label_ids=ent.label_ids,
             zones=[zone.model_dump(mode="json") for zone in ent.zones],
+            group=ent.group,
+            identifies=ent.identifies,
+            multiple=ent.multiple,
         )
         for ent in body.entities
     ]
-    await _definitions_or_422(repository.update_extraction_entities(analyse, entities))
+    groups = None if body.groups is None else [group.model_dump(mode="json") for group in body.groups]
+    await _definitions_or_422(repository.update_extraction_entities(analyse, entities, groups=groups))
     return repository.to_schema(analyse)
 
 

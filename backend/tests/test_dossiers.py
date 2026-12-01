@@ -1548,3 +1548,43 @@ def test_a_measure_scores_the_model_without_touching_dossiers(client: TestClient
         headers=INTERNAL_HEADERS,
     )
     assert progress.json() == {"stop": True}
+
+
+def test_a_grouped_value_keeps_its_object_number(client: TestClient) -> None:
+    analyse_id = _create_analyse(client, f"Analyse groupes {uuid.uuid4().hex[:6]}")
+    entity = client.put(
+        f"/api/analyses/{analyse_id}/extraction/entities",
+        json={
+            "entities": [{"name": "date_infraction", "type": "date", "group": "Infraction"}],
+            "groups": [{"name": "Infraction", "cardinality": "plusieurs"}],
+        },
+    ).json()["extraction"]["entities"][0]
+    dossier = client.post("/api/dossiers", json={"name": "Dossier groupes", "analyse_id": analyse_id}).json()
+    dossier = client.post(
+        f"/api/dossiers/{dossier['id']}/documents",
+        files=[("files", ("avis.pdf", b"fake-bytes", "application/pdf"))],
+    ).json()
+    page = _create_page(client, dossier["documents"][0]["id"], 1, "le 02/02 puis le 14/03")
+
+    for number, value in ((1, "2026-02-02"), (2, "2026-03-14")):
+        client.post(
+            f"/api/internal/pages/{page['id']}/predictions",
+            json={
+                "kind": "entity",
+                "name": "date_infraction",
+                "value": value,
+                "entity_definition_id": entity["id"],
+                "group_name": "Infraction",
+                "group_object": number,
+            },
+            headers=INTERNAL_HEADERS,
+        )
+
+    seen = client.get(f"/api/dossiers/{dossier['id']}").json()["documents"][0]["pages"][0]["predictions"]
+    assert sorted((p["value"], p["group_name"], p["group_object"]) for p in seen) == [
+        ("2026-02-02", "Infraction", 1),
+        ("2026-03-14", "Infraction", 2),
+    ]
+    extractions = client.get(f"/api/dossiers/{dossier['id']}/extractions").json()
+    listed = extractions[0]["pages"][0]["entities"]
+    assert sorted(e["group_object"] for e in listed) == [1, 2]

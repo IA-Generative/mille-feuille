@@ -140,6 +140,10 @@ class EphemeralEntityResult(BaseModel):
         default=None,
         description="Entité limitée à des labels ou des zones : trouvée là où demandé (true) ou ailleurs (false).",
     )
+    group_name: str | None = Field(default=None, description="Groupe d'extraction de l'entité, si elle en a un.")
+    group_object: int | None = Field(
+        default=None, description="Numéro de l'objet dans le document : les valeurs de même numéro vont ensemble."
+    )
     pages: list[int] = Field(description="Toutes les pages sur lesquelles l'entité a été trouvée.")
     boxes: list[EphemeralBox] = Field(
         default=[],

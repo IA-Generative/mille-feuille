@@ -452,3 +452,96 @@ def test_an_entity_is_semantic_unless_said_otherwise(client: TestClient) -> None
     saved = _put_entities(client, _analyse(client), [_entity("nom"), _entity("code", nature="entité")])
 
     assert [e["nature"] for e in saved.json()["extraction"]["entities"]] == ["sémantique", "entité"]
+
+
+# --- Groupes d'extraction (#777) ---
+
+
+def _put_groups(client: TestClient, analyse_id: str, entities: list[dict], groups: list[dict] | None):
+    body = {"entities": entities} if groups is None else {"entities": entities, "groups": groups}
+    return client.put(f"/api/analyses/{analyse_id}/extraction/entities", json=body)
+
+
+def _offences(label_ids: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    entities = [
+        _entity("date_infraction", group="Infraction", identifies=True),
+        _entity("lieu_infraction", group="Infraction", multiple=True),
+        _entity("nom"),
+    ]
+    group = {"name": "Infraction", "instructions": "Une par retrait.", "cardinality": "plusieurs"}
+    return entities, [{**group, "label_ids": label_ids or []}]
+
+
+def test_a_group_gives_its_labels_to_its_fields_and_keeps_its_identity(client: TestClient) -> None:
+    analyse_id = _analyse(client)
+    label = _put_labels(client, analyse_id, [{"name": "Requête"}]).json()["classification"]["labels"][0]
+
+    extraction = _put_groups(client, analyse_id, *_offences([label["id"]])).json()["extraction"]
+
+    date, lieu, nom = extraction["entities"]
+    assert (date["group"], date["identifies"], lieu["multiple"], nom["group"]) == ("Infraction", True, True, None)
+    assert date["label_ids"] == lieu["label_ids"] == [label["id"]] and nom["label_ids"] == []
+    group = extraction["groups"][0]
+    assert (group["name"], group["cardinality"], group["label_ids"]) == ("Infraction", "plusieurs", [label["id"]])
+
+    renamed = [{**e, "group": "Retrait" if e["group"] else None} for e in extraction["entities"]]
+    again = _put_groups(client, analyse_id, renamed, [{**group, "name": "Retrait"}]).json()["extraction"]
+    assert [(g["id"], g["name"]) for g in again["groups"]] == [(group["id"], "Retrait")]
+
+
+def test_invalid_groups_are_refused(client: TestClient) -> None:
+    analyse_id = _analyse(client)
+    entities, groups = _offences()
+    cases = [
+        (entities, [{"name": " "}]),
+        (entities, [*groups, {"name": "infraction"}]),
+        (entities, [*groups, {"name": "Vide"}]),
+        ([{**entities[0], "nature": "entité"}], groups),
+        (entities, []),
+        ([*entities, _entity("NOM")], groups),
+    ]
+    for case_entities, case_groups in cases:
+        assert _put_groups(client, analyse_id, case_entities, case_groups).status_code == 422, case_groups
+
+
+def test_a_client_unaware_of_groups_keeps_them(client: TestClient) -> None:
+    analyse_id = _analyse(client)
+    saved = _put_groups(client, analyse_id, *_offences()).json()["extraction"]["entities"]
+    legacy = [{k: e[k] for k in ("id", "name", "definition", "type", "nature")} for e in saved]
+
+    kept = _put_groups(client, analyse_id, legacy, None).json()["extraction"]
+
+    assert [e["group"] for e in kept["entities"]] == ["Infraction", "Infraction", None]
+    assert [g["name"] for g in kept["groups"]] == ["Infraction"]
+
+    emptied = _put_groups(client, analyse_id, legacy[2:], None).json()["extraction"]
+    assert emptied["groups"] == []
+
+
+def test_groups_are_versioned_and_restored(client: TestClient) -> None:
+    analyse_id = _analyse(client)
+    saved = _put_groups(client, analyse_id, *_offences()).json()["extraction"]
+    flat = [{**e, "group": None} for e in saved["entities"]]
+    after = _put_groups(client, analyse_id, flat, []).json()["extraction"]
+    assert after["groups"] == []
+
+    version = next(v for v in after["entities_versions"] if any(e.get("group") for e in v["content"]))
+    restored = client.post(f"/api/analyses/{analyse_id}/extraction/entities/restore/{version['id']}").json()
+
+    extraction = restored["extraction"]
+    assert [(g["name"], g["instructions"]) for g in extraction["groups"]] == [("Infraction", "Une par retrait.")]
+    assert [e["identifies"] for e in extraction["entities"]] == [True, False, False]
+
+
+def test_the_worker_receives_the_groups(client: TestClient) -> None:
+    analyse_id = _analyse(client)
+    _put_groups(client, analyse_id, *_offences())
+
+    definitions = client.get(
+        f"/api/internal/analyses/{analyse_id}", headers={"X-App-Token": "dev-only-worker-token-not-for-prod"}
+    ).json()["extraction"]
+
+    assert definitions["groups"] == [
+        {"name": "Infraction", "instructions": "Une par retrait.", "cardinality": "plusieurs"}
+    ]
+    assert [(e["group"], e["identifies"]) for e in definitions["entities"]][0] == ("Infraction", True)

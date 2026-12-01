@@ -39,6 +39,7 @@ const mapPagePrediction = (p: any, pageId: string) => ({
   value: p.value,
   confidence: p.confidence ?? undefined,
   inScope: p.in_scope ?? undefined,
+  object: p.group_name ? `${p.group_name} ${p.group_object}` : undefined,
   boxes: (p.bounding_boxes ?? [])
     .filter((b: any) => b.document_page_id === pageId)
     .map((b: any) => ({ xMin: b.x_min, yMin: b.y_min, xMax: b.x_max, yMax: b.y_max })),

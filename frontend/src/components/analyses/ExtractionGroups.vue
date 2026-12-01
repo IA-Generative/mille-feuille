@@ -3,8 +3,8 @@ import { ref } from "vue";
 
 import ExtractionGroupCard from "@/components/analyses/ExtractionGroupCard.vue";
 import type { useExtractionGroups } from "@/composables/useExtractionGroups";
-import type { LabelDefinition } from "@/types/analyse";
-import type { ExtractionGroup, GroupField } from "@/types/extractionGroup";
+import type { EntityDefinition, LabelDefinition } from "@/types/analyse";
+import type { ExtractionGroup } from "@/types/extractionGroup";
 
 const props = defineProps<{ model: ReturnType<typeof useExtractionGroups>; labels: LabelDefinition[]; readonly?: boolean }>();
 const { groups, available, fieldsOf, fieldNameError, addGroup, removeGroup, addEntity, createField, removeField, setField, nameError } = props.model;
@@ -20,7 +20,7 @@ function add() {
 
 function remove(group: ExtractionGroup) {
   removeGroup(group.id);
-  status.value = `Groupe « ${group.name || "sans nom"} » supprimé ; ses entités reviennent dans la liste.`;
+  status.value = `Groupe « ${group.name || "sans nom"} » supprimé ; ses champs reviennent dans la liste.`;
 }
 
 function addTo(group: ExtractionGroup, entityId: string) {
@@ -30,8 +30,8 @@ function addTo(group: ExtractionGroup, entityId: string) {
   notice.value = switched ? `« ${name} » passe en sémantique : un groupe est extrait par l'IA.` : "";
 }
 
-function drop(group: ExtractionGroup, field: GroupField) {
-  removeField(group.id, field.id);
+function drop(field: EntityDefinition) {
+  removeField(field.id);
   status.value = `« ${field.name} » est sorti du groupe.`;
 }
 
@@ -49,7 +49,6 @@ function create(group: ExtractionGroup, name: string, type: Parameters<typeof cr
       Un groupe réunit les informations d'un même objet : celles du requérant, ou, pour chaque infraction, sa date, son lieu et
       ses points.
     </p>
-    <p class="fr-info-text fr-mb-0">Aperçu : les groupes ne sont pas encore enregistrés ni utilisés à l'extraction.</p>
     <p class="fr-sr-only" role="status">{{ status }}</p>
     <p v-if="notice" class="fr-info-text fr-mb-0">{{ notice }}</p>
 
@@ -70,8 +69,8 @@ function create(group: ExtractionGroup, name: string, type: Parameters<typeof cr
           @done="editingId = null"
           @remove="remove(group)"
           @add-entity="(id) => addTo(group, id)"
-          @remove-field="(field) => drop(group, field)"
-          @change-field="(id, change) => setField(group.id, id, change)"
+          @remove-field="drop"
+          @change-field="setField"
         />
       </li>
     </ul>

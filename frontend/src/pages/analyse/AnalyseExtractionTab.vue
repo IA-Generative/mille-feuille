@@ -3,10 +3,8 @@ import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
 import EntitiesEditor from "@/components/analyses/EntitiesEditor.vue";
-import ExtractionGroups from "@/components/analyses/ExtractionGroups.vue";
 import PromptEditor from "@/components/analyses/PromptEditor.vue";
 import { useAnalyses } from "@/composables/useAnalyses";
-import { useExtractionGroups } from "@/composables/useExtractionGroups";
 import { usePermissions } from "@/composables/usePermissions";
 import { suggestExtractionPrompt } from "@/composables/useLlmAssist";
 
@@ -25,11 +23,6 @@ const analyse = computed(() => getById(String(route.params.id)));
 // Labels et entités : le créateur et les administrateurs (le backend reste juge).
 const { can, loaded } = usePermissions("analyses", () => analyse.value?.id);
 const readonly = computed(() => !analyse.value || !loaded.value || !can("analyse.configure"));
-
-const groups = useExtractionGroups(
-  computed(() => String(route.params.id)),
-  computed(() => analyse.value?.extraction.entities ?? []),
-);
 
 onMounted(() => {
   if (!analyse.value) fetchAnalyse(String(route.params.id));
@@ -55,11 +48,11 @@ onMounted(() => {
     <hr class="analyse-tab__divider" />
     <EntitiesEditor
       :readonly="readonly"
-      :grouped-ids="groups.groupedIds.value"
+      :groups="analyse.extraction.groups"
       :entities="analyse.extraction.entities"
       :labels="analyse.classification.labels"
       :versions="analyse.extraction.entitiesVersions"
-      @save="(entities) => updateExtractionEntities(analyse!.id, entities)"
+      @save="(entities, groups) => updateExtractionEntities(analyse!.id, entities, groups)"
       @restore="(versionId) => restoreExtractionEntitiesVersion(analyse!.id, versionId)"
     >
       <template #description>
@@ -69,8 +62,6 @@ onMounted(() => {
         Cliquez ensuite sur « Terminer », puis sur « Enregistrer » : « Terminer » seul n'enregistre pas.
       </template>
     </EntitiesEditor>
-    <hr class="analyse-tab__divider" />
-    <ExtractionGroups :model="groups" :labels="analyse.classification.labels" :readonly="readonly" />
   </div>
   <div v-else>
     <p>Chargement…</p>

@@ -101,6 +101,8 @@ export interface PagePrediction {
   confidence?: number;
   /** Trouvée là où la définition la demande (`true`) ou ailleurs (`false`) ; absent : rien de demandé. */
   inScope?: boolean;
+  /** Champ d'un groupe d'extraction : l'objet auquel la valeur appartient (« Infraction 2 »). */
+  object?: string;
   /** Zones sur **cette** page, en fractions de la page. */
   boxes?: { xMin: number; yMin: number; xMax: number; yMax: number }[];
   /** Passages de **cette** page d'où vient la valeur, en positions de caractères (comptés comme le serveur). */

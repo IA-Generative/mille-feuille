@@ -20,6 +20,8 @@ export interface PageEntity {
   /** Ajoutée à la main : elle se corrige et se retire, sans prédiction à juger. */
   manual?: boolean;
   outOfScope: boolean;
+  /** Objet d'un groupe d'extraction auquel la valeur appartient. */
+  object?: string;
   boxes: NonNullable<PagePrediction["boxes"]>;
   passages: NonNullable<PagePrediction["passages"]>;
 }
@@ -64,6 +66,7 @@ export function entitiesOfPage(page: DocumentPage, documentId: string, elements:
       elementId: element?.id,
       versionId: retained?.id,
       outOfScope: prediction.inScope === false,
+      object: prediction.object,
       // Une valeur rejetée reste dans la liste, sans zone ni surlignage.
       boxes: state === "rejeté" ? [] : boxes,
       zoneCorrected: !!drawn && state !== "rejeté",

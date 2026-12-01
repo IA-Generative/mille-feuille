@@ -72,6 +72,23 @@ Chaque définition d'entité porte une **nature** (`entity_definitions.nature`) 
 
 Le LLM reprend aussi les entités que GLiNER ne peut pas extraire (type booléen) et toutes les entités quand `GLINER_ENABLED=false` : elles ne resteraient sinon extraites par personne. La migration passe en `sémantique` les définitions existantes de type booléen ; les autres restent des entités. La nature entre dans l'empreinte des unités (`PIPELINE_VERSION` passe à `pipeline-2` : la première relance recalcule tout).
 
+## Groupes d'extraction
+
+Un **groupe** réunit des entités qui décrivent un même objet : le requérant (groupe `unique`), ou chaque infraction (`plusieurs`) avec sa date, son lieu et ses points.
+
+**Définition.** `analyses.extraction_groups` : `[{id, name, instructions, cardinality}]`. Une entité d'un groupe porte son nom (`group_name`), `identifies` (elle identifie l'objet) et `multiple` (plusieurs valeurs par objet). Elle est sémantique et porte les labels et les zones de son groupe : la portée et son contrôle sont ceux d'une entité seule. `PUT /api/analyses/{id}/extraction/entities` reçoit `entities` et `groups` ; sans `groups`, les groupes existants sont conservés. Avec des groupes, les noms d'entités sont uniques, et un groupe a au moins une entité. Les groupes sont versionnés et restaurés avec les entités.
+
+**Extraction** (`worker/extraction/app/groups.py`). Par document et par groupe, une unité de calcul : un appel au LLM par lot de pages, avec un schéma construit depuis le groupe (une liste d'objets, un champ par entité). Les objets des lots sont ensuite fusionnés :
+
+- groupe `unique` : un seul objet ; deux valeurs différentes d'un champ sont gardées toutes les deux et signalées dans le journal ;
+- groupe `plusieurs` : deux objets de lots différents sont le même si leurs champs d'identification sont présents et égaux ; à défaut, seulement s'ils sont identiques. Deux objets d'un même lot restent distincts.
+
+Un document où le groupe a été trouvé là où il était attendu (labels, zones) n'est pas relu ailleurs pour lui. Une réponse illisible fait échouer l'étape.
+
+**Résultats.** Chaque prédiction d'un champ porte `group_name` et `group_object` (numéro de l'objet dans le document).
+
+**Pas encore fait** : corriger ou déplacer des objets et les retrouver d'une relance à l'autre (#781), affichage en tableau (#782), mesure par objet (#783), agents et modèles de documents (#784). L'API éphémère rend les numéros d'objet mais ne permet pas de déclarer des groupes.
+
 ## Texte brut, span et bbox d'une valeur sémantique
 
 Une valeur sémantique est souvent reformulée (« M. Dupont », un résumé) : elle n'est pas dans le texte. Le LLM renvoie donc en plus, pour chaque valeur, les **passages** du texte sur lesquels elle repose (numéro de page + texte recopié mot pour mot). Le worker retrouve chaque passage dans le contenu de sa page (casse et espaces ignorés) et dépose la prédiction avec :

@@ -114,6 +114,8 @@ def add_prediction(
     bounding_box_ids: list[str] | None = None,
     unit_id: str | None = None,
     passages: list[dict] | None = None,
+    group_name: str | None = None,
+    group_object: int | None = None,
 ) -> dict:
     in_scope = asked.in_scope()
     body = {
@@ -134,6 +136,8 @@ def add_prediction(
         body["unit_id"] = unit_id
     if in_scope is not None:
         body["in_scope"] = in_scope
+    if group_name is not None:
+        body["group_name"], body["group_object"] = group_name, group_object
     if measure.current():
         return measure.add_prediction(client, page_id, body)
     response = client.post(f"/pages/{page_id}/predictions", json=body)
