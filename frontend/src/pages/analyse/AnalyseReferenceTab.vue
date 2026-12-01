@@ -10,17 +10,21 @@ import ReferenceComparison from "@/components/quality/reference/ReferenceCompari
 import { explainComparison, explainMeasure } from "@/components/quality/reference/explain";
 import ReferenceErrors from "@/components/quality/reference/ReferenceErrors.vue";
 import ReferenceExplanation from "@/components/quality/reference/ReferenceExplanation.vue";
+import ReferenceObjects from "@/components/quality/reference/ReferenceObjects.vue";
 import ReferenceRun from "@/components/quality/reference/ReferenceRun.vue";
 import ReferenceScores from "@/components/quality/reference/ReferenceScores.vue";
 import ReferenceVersions from "@/components/quality/reference/ReferenceVersions.vue";
 import { useReferenceErrors } from "@/composables/useReferenceErrors";
 import { useReferenceMeasures } from "@/composables/useReferenceMeasures";
+import { useReferenceObjects } from "@/composables/useReferenceObjects";
 import { useReferenceVersions } from "@/composables/useReferenceVersions";
 
 const route = useRoute();
 const analyseId = () => String(route.params.id);
 const { versions, available, selected, busy, error, load, freeze } = useReferenceVersions(analyseId);
 onMounted(load);
+const objects = useReferenceObjects(analyseId);
+onMounted(objects.load);
 const run = useReferenceMeasures(analyseId, () => selected.value);
 const { measure, comparison, earlier, compared, latest, running } = run;
 const errors = useReferenceErrors(
@@ -90,6 +94,8 @@ async function onFreeze() {
       />
       <ComparisonRules />
     </template>
+
+    <ReferenceObjects v-if="objects.groups.value.length" :groups="objects.groups.value" />
   </section>
 </template>
 
