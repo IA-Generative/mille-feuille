@@ -1,0 +1,127 @@
+name: GLiNER benchmark
+
+# Mesure l'extraction GLiNER sur les jeux fictifs de benchmarks/gliner quand le code d'inférence change, et commite les
+# résultats sur la même branche. Non bloquant : à ne pas mettre dans les vérifications requises.
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - worker/extraction/app/gliner.py
+      - worker/extraction/app/config.py
+      - worker/extraction/pyproject.toml
+      - worker/extraction/uv.lock
+      - benchmarks/gliner/**
+      - .github/workflows/gliner-bench.yml
+      - "!benchmarks/gliner/resultats/**"
+      - "!benchmarks/gliner/**.md"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "echantillon (tous les réglages) ou complet (6 000 documents, réglages principaux)"
+        type: choice
+        options: [echantillon, complet]
+        default: echantillon
+
+concurrency:
+  group: gliner-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MODE: ${{ inputs.mode || 'echantillon' }}
+  GLINER_NUM_THREADS: "4"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      travaux: ${{ steps.plan.outputs.travaux }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        run: echo "travaux=$(python3 benchmarks/gliner/run.py --plan "$MODE")" >> "$GITHUB_OUTPUT"
+
+  mesure:
+    name: ${{ matrix.reglage }} (${{ matrix.part }})
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.travaux) }}
+    env:
+      REGLAGE: ${{ matrix.reglage }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: worker/extraction/uv.lock
+      - name: Install worker dependencies
+        working-directory: worker/extraction
+        run: uv sync --frozen
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/huggingface
+          key: gliner-${{ matrix.reglage }}-${{ hashFiles('benchmarks/gliner/parametres.json', 'worker/extraction/app/config.py') }}
+          restore-keys: gliner-
+      - name: Run the extraction
+        working-directory: benchmarks/gliner
+        run: |
+          complet=""
+          if [ "$MODE" = "complet" ]; then complet="--complet"; fi
+          ../../worker/extraction/.venv/bin/python run.py "$REGLAGE" $complet --part "$PART"
+      - name: Artifact name
+        id: nom
+        run: echo "nom=brut-$REGLAGE-${PART//\//-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.nom.outputs.nom }}
+          path: benchmarks/gliner/resultats/brut/*.jsonl.gz
+          retention-days: 30
+
+  rapport:
+    name: Rapport
+    needs: mesure
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      # Le jeton reste dans le dépôt cloné : il sert à pousser le commit des résultats.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: brut-*
+          path: benchmarks/gliner/resultats/brut
+          merge-multiple: true
+      - name: Compute the metrics
+        run: |
+          python3 benchmarks/gliner/score.py --commit "${GITHUB_SHA::8}"
+          cat "benchmarks/gliner/resultats/$MODE/RAPPORT.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit the results
+        env:
+          BRANCHE: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add benchmarks/gliner/resultats
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: résultats gliner ($MODE) pour ${GITHUB_SHA::8}"
+          git pull --rebase origin "$BRANCHE"
+          git push origin "HEAD:$BRANCHE"
