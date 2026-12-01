@@ -12,7 +12,10 @@ vi.mock("@/composables/useLlmAssist", () => ({
   suggestEntityDefinition: async () => ({}),
 }));
 
-const entity = (id: string): EntityDefinition => ({
+const group = { id: "g1", name: "Requérant", instructions: "", cardinality: "unique" as const, labelIds: [], zones: [] };
+
+const entity = (id: string, groupId: string | null = null): EntityDefinition => ({
+  groupId,
   id,
   name: id,
   definition: "",
@@ -25,7 +28,7 @@ const entity = (id: string): EntityDefinition => ({
 describe("EntitiesEditor et groupes", () => {
   it("masque les entités groupées sans les retirer de ce qui est enregistré", async () => {
     const wrapper = mount(EntitiesEditor, {
-      props: { entities: [entity("nom"), entity("date")], versions: [], groupedIds: ["nom"] },
+      props: { entities: [entity("nom", "g1"), entity("date")], versions: [], groups: [group] },
       global: { stubs: { LlmAssistButton: true, VersionHistory: true } },
     });
 
@@ -39,11 +42,12 @@ describe("EntitiesEditor et groupes", () => {
       .trigger("click");
 
     expect((wrapper.emitted("save")![0][0] as EntityDefinition[]).map((e) => e.id)).toEqual(["nom"]);
+    expect(wrapper.emitted("save")![0][1]).toEqual([group]);
   });
 
   it("garde les entités groupées quand une proposition remplace la liste", async () => {
     const wrapper = mount(EntitiesEditor, {
-      props: { entities: [entity("nom"), entity("date")], versions: [], groupedIds: ["nom"] },
+      props: { entities: [entity("nom", "g1"), entity("date")], versions: [], groups: [group] },
       global: {
         stubs: {
           VersionHistory: true,

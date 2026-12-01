@@ -1,19 +1,18 @@
 import { mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { defineComponent, h, ref } from "vue";
 
 import ExtractionGroups from "@/components/analyses/ExtractionGroups.vue";
-import { resetExtractionGroups, useExtractionGroups } from "@/composables/useExtractionGroups";
+import { useExtractionGroups } from "@/composables/useExtractionGroups";
 import type { EntityDefinition } from "@/types/analyse";
-
-const entities: EntityDefinition[] = [
-  { id: "date", name: "date_infraction", definition: "", type: "date", nature: "sémantique", labelIds: [], zones: [] },
-];
 
 function mountGroups() {
   const Host = defineComponent({
     setup() {
-      const model = useExtractionGroups(ref("a1"), ref(entities));
+      const entities = ref<EntityDefinition[]>([
+        { id: "date", name: "date_infraction", definition: "", type: "date", nature: "sémantique", labelIds: [], zones: [] },
+      ]);
+      const model = useExtractionGroups(entities, ref([]));
       return () => h(ExtractionGroups, { model, labels: [] });
     },
   });
@@ -27,12 +26,8 @@ const click = (wrapper: ReturnType<typeof mountGroups>, text: string) =>
     .trigger("click");
 
 describe("ExtractionGroups", () => {
-  beforeEach(resetExtractionGroups);
-
   it("crée un groupe répété, y range une entité et montre le résultat attendu", async () => {
     const wrapper = mountGroups();
-    expect(wrapper.text()).toContain("ne sont pas encore enregistrés");
-
     await click(wrapper, "Nouveau groupe");
     await wrapper.find('input[value="plusieurs"]').setValue();
     await wrapper.find(".group-fields__add select").setValue("date");
@@ -60,7 +55,7 @@ describe("ExtractionGroups", () => {
     await click(wrapper, "Nouveau groupe");
 
     await wrapper.find('button[title="Supprimer le groupe « (sans nom) »"], button[aria-label="Supprimer le groupe « (sans nom) »"]').trigger("click");
-    expect(wrapper.text()).toContain("Ses entités reviennent dans la liste");
+    expect(wrapper.text()).toContain("Ses champs reviennent dans la liste");
     await click(wrapper, "Supprimer le groupe");
 
     expect(wrapper.text()).toContain("Aucun groupe.");

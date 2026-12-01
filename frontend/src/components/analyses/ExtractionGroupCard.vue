@@ -5,13 +5,13 @@ import EntityLocation from "@/components/analyses/EntityLocation.vue";
 import ExtractionGroupFields from "@/components/analyses/ExtractionGroupFields.vue";
 import ExtractionGroupPreview from "@/components/analyses/ExtractionGroupPreview.vue";
 import type { EntityDefinition, EntityType, LabelDefinition } from "@/types/analyse";
-import type { ExtractionGroup, FieldChange, GroupField } from "@/types/extractionGroup";
+import type { ExtractionGroup, FieldChange } from "@/types/extractionGroup";
 
 const props = defineProps<{
   group: ExtractionGroup;
-  fields: GroupField[];
+  fields: EntityDefinition[];
   available: EntityDefinition[];
-  fieldNameError: (field: GroupField) => string;
+  fieldNameError: (field: EntityDefinition) => string;
   labels: LabelDefinition[];
   nameError: string;
   editing: boolean;
@@ -23,7 +23,7 @@ const emit = defineEmits<{
   done: [];
   remove: [];
   addEntity: [string];
-  removeField: [GroupField];
+  removeField: [EntityDefinition];
   changeField: [string, FieldChange];
 }>();
 
@@ -54,7 +54,7 @@ const choices = [
     </header>
 
     <div v-if="confirming" class="group-card__confirm" role="alertdialog" :aria-label="`Supprimer le groupe ${title}`">
-      <p class="fr-text--sm fr-mb-0">Supprimer ce groupe ? Ses entités reviennent dans la liste. Les champs créés ici sont perdus.</p>
+      <p class="fr-text--sm fr-mb-0">Supprimer ce groupe ? Ses champs reviennent dans la liste des entités.</p>
       <DsfrButton label="Supprimer le groupe" size="sm" @click="emit('remove')" />
       <DsfrButton label="Annuler" secondary size="sm" @click="confirming = false" />
     </div>

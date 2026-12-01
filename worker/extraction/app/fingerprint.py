@@ -76,3 +76,23 @@ def extraction_fingerprint(
         # Seulement si le document a une source : l'empreinte des documents sans source ne change pas.
         payload["source"] = {"name": source.get("name"), "description": source.get("description")}
     return _digest(payload)
+
+
+def group_extraction_fingerprint(
+    pages: list[dict], group: dict, entity_definitions: list[dict], prompt: str, source: dict | None = None
+) -> str:
+    """Un document × un groupe d'extraction : ce que couvre `extraction_fingerprint`, plus le groupe et le rôle de ses
+    champs."""
+    payload = {
+        "unit": "extraction_group",
+        "pipeline": PIPELINE_VERSION,
+        "pages": [{"number": p["page_number"], "text": text_hash(p.get("content"))} for p in pages],
+        "entities": _definitions(entity_definitions),
+        "roles": [[bool(d.get("identifies")), bool(d.get("multiple"))] for d in entity_definitions],
+        "group": {key: group.get(key) for key in ("name", "instructions", "cardinality")},
+        "prompt": prompt,
+        "llm": settings.LLM_MODEL,
+    }
+    if source:
+        payload["source"] = {"name": source.get("name"), "description": source.get("description")}
+    return _digest(payload)

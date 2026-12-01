@@ -2,9 +2,10 @@
 import { computed } from "vue";
 
 import { previewRows } from "@/composables/groupPreview";
-import type { GroupCardinality, GroupField } from "@/types/extractionGroup";
+import type { EntityDefinition } from "@/types/analyse";
+import type { GroupCardinality } from "@/types/extractionGroup";
 
-const props = defineProps<{ name: string; cardinality: GroupCardinality; fields: GroupField[] }>();
+const props = defineProps<{ name: string; cardinality: GroupCardinality; fields: EntityDefinition[] }>();
 const title = computed(() => props.name || "Objet");
 const rows = computed(() => previewRows(props.cardinality, props.fields));
 </script>

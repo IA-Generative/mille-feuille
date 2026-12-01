@@ -35,7 +35,14 @@ from app.services.tools.ids import unique
 
 if TYPE_CHECKING:
     from app.core.security.factory import RequestContext
-    from app.schemas.analyse import AgentOut, AnalyseOut, CustomFieldsUpdate, DueSettingsIn, StatusDefinitionIn
+    from app.schemas.analyse import (
+        AgentOut,
+        AnalyseOut,
+        CustomFieldsUpdate,
+        DueSettingsIn,
+        ExtractionGroupOut,
+        StatusDefinitionIn,
+    )
 
 
 # Statuts donnés à toute nouvelle analyse (nom, couleur, initial, final) : un point de départ que
@@ -67,6 +74,9 @@ class EntityInput:
     id: uuid.UUID | None = None
     label_ids: list[uuid.UUID] = field(default_factory=list)
     zones: list[dict] = field(default_factory=list)
+    group: str | None = None
+    identifies: bool = False
+    multiple: bool = False
 
 
 class StatusInUseError(Exception):
@@ -263,8 +273,12 @@ class AnalyseRepository:
         elif field == VersionedField.EXTRACTION_PROMPT:
             await self.update_extraction_prompt(analyse, content)
         elif field == VersionedField.EXTRACTION_ENTITIES:
+            groups = {item["group"]: item["group_definition"] for item in content if item.get("group_definition")}
             await self.update_extraction_entities(
-                analyse, [self._entity_from_snapshot(item) for item in content], allow_unknown_ids=True
+                analyse,
+                [self._entity_from_snapshot(item) for item in content],
+                groups=list(groups.values()),
+                allow_unknown_ids=True,
             )
         elif field == VersionedField.AGENT_PROMPT and agent:
             await self.update_agent_prompt(analyse, agent, content)
@@ -359,7 +373,9 @@ class AnalyseRepository:
         await self.db.refresh(analyse)
 
     @staticmethod
-    def _entity_snapshot(entities) -> list[dict]:
+    def _entity_snapshot(entities, groups: list[dict]) -> list[dict]:
+        """L'historique des entités porte aussi leur groupe : il se restaure avec elles."""
+        by_name = {group["name"]: group for group in groups}
         return [
             {
                 "id": str(entity.id),
@@ -369,6 +385,10 @@ class AnalyseRepository:
                 "nature": entity.nature,
                 "label_ids": [str(label_id) for label_id in entity.label_ids],
                 "zones": entity.zones or [],
+                "group": entity.group_name,
+                "identifies": entity.identifies,
+                "multiple": entity.multiple,
+                "group_definition": by_name.get(entity.group_name),
             }
             for entity in entities
         ]
@@ -385,10 +405,130 @@ class AnalyseRepository:
             nature=item.get("nature", EntityNature.ENTITE),
             label_ids=[uuid.UUID(label_id) for label_id in item.get("label_ids") or []],
             zones=item.get("zones") or [],
+            group=item.get("group"),
+            identifies=item.get("identifies", False),
+            multiple=item.get("multiple", False),
         )
 
+    @staticmethod
+    def _groups_out(analyse: Analyse) -> "list[ExtractionGroupOut]":
+        """Chaque groupe avec les labels et zones que portent ses entités."""
+        from app.schemas.analyse import ExtractionGroupOut
+
+        out = []
+        for group in analyse.extraction_groups or []:
+            first = next((e for e in analyse.entities if e.group_name == group["name"]), None)
+            out.append(
+                ExtractionGroupOut(
+                    **group,
+                    label_ids=list(first.label_ids) if first else [],
+                    zones=(first.zones or []) if first else [],
+                )
+            )
+        return out
+
+    @staticmethod
+    def _grouped(analyse: Analyse, entities: list, groups: list[dict] | None) -> tuple[list[dict], list]:
+        """Les groupes à enregistrer et les entités rattachées, avec les labels et zones de leur groupe.
+
+        ``groups`` absent (un client qui ne connaît pas les groupes) : les groupes existants sont gardés, chaque entité
+        connue reste dans le sien ; un groupe vidé disparaît. Sinon la liste est vérifiée : noms uniques, au moins une
+        entité par groupe, entités d'un groupe sémantiques, noms d'entités uniques."""
+        entities = [
+            EntityInput(
+                id=e.id,
+                name=e.name,
+                definition=e.definition,
+                type=e.type,
+                nature=e.nature,
+                label_ids=list(e.label_ids),
+                zones=list(e.zones or []),
+                group=e.group,
+                identifies=bool(e.identifies),
+                multiple=bool(e.multiple),
+            )
+            for e in entities
+        ]
+        kept_as_is = groups is None
+        places: dict[str, tuple[list, list]] = {}
+        if kept_as_is:
+            existing = {entity.id: entity for entity in analyse.entities}
+            groups = list(analyse.extraction_groups or [])
+            names = {group["name"] for group in groups}
+            for entity in analyse.entities:
+                if entity.group_name:
+                    places.setdefault(entity.group_name, (list(entity.label_ids), list(entity.zones or [])))
+            for entity in entities:
+                row = existing.get(entity.id) if entity.id is not None else None
+                if entity.group is None and row is not None and row.group_name:
+                    entity.group, entity.identifies, entity.multiple = row.group_name, row.identifies, row.multiple
+                if entity.group not in names:
+                    entity.group = None
+            used = {entity.group for entity in entities}
+            groups = [group for group in groups if group["name"] in used]
+
+        known = {group["id"]: group for group in analyse.extraction_groups or []}
+        saved: list[dict] = []
+        seen: set[str] = set()
+        for group in groups:
+            name = (group.get("name") or "").strip()
+            if not name:
+                raise DefinitionValidationError("Donnez un nom à chaque groupe.")
+            if name.casefold() in seen:
+                raise DefinitionValidationError(f"Deux groupes s'appellent « {name} ».")
+            seen.add(name.casefold())
+            if not any(entity.group == group.get("name") for entity in entities):
+                raise DefinitionValidationError(f"Le groupe « {name} » n'a aucun champ.")
+            if group.get("name") in {*places}:
+                label_ids, zones = places[group["name"]]
+            else:
+                label_ids, zones = group.get("label_ids") or [], group.get("zones") or []
+            group_id = str(group["id"]) if group.get("id") else None
+            cardinality = group.get("cardinality") or "unique"
+            for entity in entities:
+                if entity.group != group.get("name"):
+                    continue
+                if entity.nature != EntityNature.SEMANTIQUE:
+                    raise DefinitionValidationError(
+                        f"« {entity.name} » : une entité d'un groupe est extraite par l'IA (nature sémantique)."
+                    )
+                entity.group = name
+                entity.identifies = entity.identifies and cardinality == "plusieurs"
+                entity.label_ids = [uuid.UUID(str(label_id)) for label_id in label_ids]
+                entity.zones = [dict(zone) for zone in zones]
+            saved.append(
+                {
+                    # L'identité d'un groupe survit à son renommage.
+                    "id": group_id if group_id in known else str(uuid.uuid4()),
+                    "name": name,
+                    "instructions": group.get("instructions") or "",
+                    "cardinality": cardinality,
+                }
+            )
+
+        declared = {group["name"] for group in saved}
+        for entity in entities:
+            if entity.group is None:
+                entity.identifies = entity.multiple = False
+            elif entity.group not in declared:
+                raise DefinitionValidationError(f"« {entity.name} » : le groupe « {entity.group} » n'existe pas.")
+        if saved:
+            names_seen: set[str] = set()
+            for entity in entities:
+                if entity.name.casefold() in names_seen:
+                    raise DefinitionValidationError(
+                        f"Deux entités s'appellent « {entity.name} » : les noms sont uniques avec des groupes."
+                    )
+                names_seen.add(entity.name.casefold())
+        return saved, entities
+
     async def update_extraction_entities(
-        self, analyse: Analyse, entities: "list[EntityInput | EntityDefinition]", *, allow_unknown_ids: bool = False
+        self,
+        analyse: Analyse,
+        entities: "list[EntityInput | EntityDefinition]",
+        *,
+        groups: list[dict] | None = None,
+        allow_unknown_ids: bool = False,
     ) -> None:
         """Remplace la liste des entités en **conservant l'identité** de celles dont l'``id`` est fourni. Les labels où
         chercher doivent être des labels de l'analyse, et les zones tracées sur un exemple de l'un d'eux ; à la
@@ -398,6 +538,7 @@ class AnalyseRepository:
         ids = [entity.id for entity in entities if entity.id is not None]
         if len(set(ids)) != len(ids):
             raise DefinitionValidationError("Une entité apparaît deux fois dans la liste.")
+        saved_groups, entities = self._grouped(analyse, entities, groups)
         if not allow_unknown_ids and any(entity_id not in existing for entity_id in ids):
             raise DefinitionValidationError("Entité inconnue : elle n'appartient pas à cette analyse.")
         labels = {label.id: label for label in analyse.labels}
@@ -416,7 +557,12 @@ class AnalyseRepository:
                     zone["example_id"] = zone["page_number"] = None
             resolved.append(([labels[label_id] for label_id in wanted if label_id in labels], zones))
 
-        self._record_version(analyse, VersionedField.EXTRACTION_ENTITIES, self._entity_snapshot(analyse.entities))
+        self._record_version(
+            analyse,
+            VersionedField.EXTRACTION_ENTITIES,
+            self._entity_snapshot(analyse.entities, analyse.extraction_groups or []),
+        )
+        analyse.extraction_groups = saved_groups
         kept: list[EntityDefinition] = []
         for position, (incoming, (entity_labels, zones)) in enumerate(zip(entities, resolved, strict=True)):
             row = existing.get(incoming.id) if incoming.id is not None else None
@@ -425,6 +571,7 @@ class AnalyseRepository:
             row.name, row.definition = incoming.name, incoming.definition
             row.type, row.nature, row.position = incoming.type, incoming.nature, position
             row.labels, row.zones = entity_labels, zones
+            row.group_name, row.identifies, row.multiple = incoming.group, incoming.identifies, incoming.multiple
             kept.append(row)
         for entity_id, entity in existing.items():
             if entity_id not in ids:
@@ -972,6 +1119,7 @@ class AnalyseRepository:
                 for v in self.field_versions(analyse, VersionedField.EXTRACTION_PROMPT)
             ],
             entities=[EntityDefinitionOut.model_validate(entity) for entity in analyse.entities],
+            groups=self._groups_out(analyse),
             entities_versions=[
                 Version(
                     id=v.id,

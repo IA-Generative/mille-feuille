@@ -66,6 +66,23 @@ class EntityZone(BaseModel):
         return self
 
 
+class ExtractionGroupIn(BaseModel):
+    """Un groupe d'extraction : des entités qui décrivent un même objet (le requérant, chaque infraction)."""
+
+    id: uuid.UUID | None = None
+    name: str = Field(max_length=100)
+    instructions: str = Field(default="", max_length=4000)
+    # « unique » : un seul objet par document ; « plusieurs » : autant que le document en contient.
+    cardinality: Literal["unique", "plusieurs"] = "unique"
+    # Où chercher : vaut pour toutes les entités du groupe, comme pour une entité seule.
+    label_ids: list[uuid.UUID] = Field(default_factory=list)
+    zones: list[EntityZone] = Field(default_factory=list, max_length=MAX_ENTITY_ZONES)
+
+
+class ExtractionGroupOut(ExtractionGroupIn):
+    id: uuid.UUID
+
+
 class EntityDefinitionIn(BaseModel):
     # Absent pour une nouvelle entité ; fourni pour conserver son identité (les prédictions s'y réfèrent).
     id: uuid.UUID | None = None
@@ -77,6 +94,10 @@ class EntityDefinitionIn(BaseModel):
     # seulement dans ces zones (absentes : la page entière).
     label_ids: list[uuid.UUID] = Field(default_factory=list)
     zones: list[EntityZone] = Field(default_factory=list, max_length=MAX_ENTITY_ZONES)
+    # Champ d'un groupe d'extraction : le nom du groupe ; s'il identifie l'objet ; s'il y prend plusieurs valeurs.
+    group: str | None = Field(default=None, max_length=100)
+    identifies: bool = False
+    multiple: bool = False
 
 
 class EntityDefinitionOut(EntityDefinitionIn):
@@ -232,6 +253,7 @@ class ExtractionOut(BaseModel):
     prompt_versions: list[Version[str]]
     entities: list[EntityDefinitionOut]
     entities_versions: list[Version[list[EntityDefinitionOut]]]
+    groups: list[ExtractionGroupOut] = []
 
 
 # Identifiant d'un outil d'agent : un tool interne (ex. « calculatrice ») ou l'identifiant d'un tool d'un serveur MCP.
@@ -364,6 +386,8 @@ class LabelsUpdate(BaseModel):
 
 class EntitiesUpdate(BaseModel):
     entities: list[EntityDefinitionIn]
+    # Absent : les groupes existants et le rattachement des entités sont conservés.
+    groups: list[ExtractionGroupIn] | None = None
 
 
 class StatusesUpdate(BaseModel):

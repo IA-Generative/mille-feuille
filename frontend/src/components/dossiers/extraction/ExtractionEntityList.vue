@@ -25,6 +25,7 @@ const percent = (c?: number) => (c === undefined ? "" : `${Math.round(c * 100)} 
       <div class="extraction-entities__body">
         <span class="fr-text--sm extraction-entities__muted">{{ entity.name }}</span>
         <strong>{{ entity.value }}</strong>
+        <span v-if="entity.object" class="fr-badge fr-badge--sm fr-badge--no-icon">{{ entity.object }}</span>
         <span v-if="entity.inScope === false" class="fr-badge fr-badge--sm fr-badge--warning fr-badge--no-icon extraction-entities__scope">
           Hors de l'endroit demandé
         </span>

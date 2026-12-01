@@ -22,6 +22,8 @@ export interface ExtractedEntity {
   source: string;
   /** Trouvée là où la définition le demande (`true`) ou ailleurs (`false`) ; absent : rien de demandé. */
   inScope?: boolean;
+  /** Champ d'un groupe d'extraction : l'objet auquel la valeur appartient (« Infraction 2 »). */
+  object?: string;
   /** Numéros de toutes les pages de l'entité. */
   pages: number[];
   /** Où la valeur se trouve sur cette page ; vide si elle n'a pas pu être localisée. */

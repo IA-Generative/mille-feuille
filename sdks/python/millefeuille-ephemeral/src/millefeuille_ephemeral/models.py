@@ -159,6 +159,9 @@ class EphemeralEntityResult(_Out):
     source: PredictionSource
     # Entité limitée à des labels ou des zones : trouvée là où demandé (True) ou ailleurs (False).
     in_scope: bool | None = None
+    # Champ d'un groupe d'extraction : le groupe et le numéro de l'objet dans le document.
+    group_name: str | None = None
+    group_object: int | None = None
     # Toutes les pages sur lesquelles l'entité a été trouvée.
     pages: list[int]
     prediction_id: uuid.UUID

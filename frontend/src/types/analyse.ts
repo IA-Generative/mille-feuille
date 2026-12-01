@@ -1,3 +1,4 @@
+import type { ExtractionGroup } from "@/types/extractionGroup";
 import type { CustomField } from "@/types/tracking";
 export type EntityType = "texte" | "date" | "nombre" | "booléen" | "identifiant";
 
@@ -64,6 +65,12 @@ export interface EntityDefinition {
   labelIds: string[];
   /** Zones où chercher (facultatif, aucune : la page entière). */
   zones: EntityZone[];
+  /** Champ d'un groupe d'extraction : le groupe ; s'il identifie l'objet ; s'il y prend plusieurs valeurs. */
+  groupId?: string | null;
+  identifies?: boolean;
+  multiple?: boolean;
+  /** Nom du groupe tel que lu : sert à décrire une version de l'historique. */
+  groupName?: string;
 }
 
 /**
@@ -88,6 +95,7 @@ export interface Extraction {
   promptVersions: PromptVersion[];
   entities: EntityDefinition[];
   entitiesVersions: Version<EntityDefinition[]>[];
+  groups: ExtractionGroup[];
 }
 
 /**

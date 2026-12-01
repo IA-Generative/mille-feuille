@@ -40,7 +40,7 @@ const percent = (value: number) => `${Math.round(value * 100)} %`;
       >
         <span class="pe__number" aria-hidden="true">{{ index + 1 }}</span>
         <span class="pe__body">
-          <span class="pe__name">{{ entity.name }}</span>
+          <span class="pe__name">{{ entity.name }}<template v-if="entity.object"> · {{ entity.object }}</template></span>
           <strong class="pe__value">{{ entity.value }}</strong>
           <span class="pe__details">
             {{ entity.origin }}<template v-if="entity.confidence !== undefined"> · {{ percent(entity.confidence) }}</template>

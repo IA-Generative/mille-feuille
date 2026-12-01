@@ -251,6 +251,9 @@ class DocumentPrediction(UUIDMixin, TimestampMixin, Base):
     # kind == ENTITY, définition limitée à des labels ou des zones : trouvée là où c'était demandé (True) ou ailleurs
     # dans le dossier (False). NULL : la définition ne demandait rien de particulier.
     in_scope: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # Champ d'un groupe d'extraction : le groupe, et le numéro de l'objet dans le document (« Infraction 2 »).
+    group_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    group_object: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     label_definition: Mapped["LabelDefinition | None"] = relationship()
     entity_definition: Mapped["EntityDefinition | None"] = relationship()

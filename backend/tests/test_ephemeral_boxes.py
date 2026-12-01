@@ -27,6 +27,8 @@ def test_each_page_of_a_multi_page_entity_only_gets_its_own_boxes() -> None:
         confidence=0.9,
         source=PredictionSource.GLINER,
         in_scope=None,
+        group_name=None,
+        group_object=None,
         bounding_boxes=[_box(page_1, 0.3), _box(page_2, 0.5)],
         passages=[_passage(page_1, 0, 6), _passage(page_2, 10, 16)],
     )
@@ -67,6 +69,8 @@ def test_an_entity_that_could_not_be_located_has_no_boxes() -> None:
         confidence=None,
         source=PredictionSource.TEXTUAL,
         in_scope=None,
+        group_name=None,
+        group_object=None,
         bounding_boxes=[],
         passages=[],
     )

@@ -1,5 +1,5 @@
-import type { EntityType } from "@/types/analyse";
-import type { GroupCardinality, GroupField } from "@/types/extractionGroup";
+import type { EntityDefinition, EntityType } from "@/types/analyse";
+import type { GroupCardinality } from "@/types/extractionGroup";
 
 // Valeurs inventées, seulement pour montrer la forme du résultat.
 const SAMPLES: Record<EntityType, [string, string]> = {
@@ -14,7 +14,7 @@ const SAMPLES: Record<EntityType, [string, string]> = {
  * Lignes d'exemple d'un groupe : une pour un groupe unique, deux pour un groupe répété. La seconde laisse un champ vide,
  * quand il n'identifie pas l'objet : une information absente reste vide.
  */
-export function previewRows(cardinality: GroupCardinality, fields: GroupField[]): string[][] {
+export function previewRows(cardinality: GroupCardinality, fields: Pick<EntityDefinition, "type" | "identifies" | "multiple">[]): string[][] {
   const row = (index: 0 | 1) =>
     fields.map((field) => (field.multiple ? SAMPLES[field.type].join(", ") : SAMPLES[field.type][index]));
   if (cardinality === "unique") return [row(0)];

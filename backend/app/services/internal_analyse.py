@@ -4,6 +4,7 @@ from app.schemas.dossier import (
     InternalAnalyseOut,
     InternalClassificationOut,
     InternalEntityDefinitionOut,
+    InternalExtractionGroupOut,
     InternalExtractionOut,
     InternalKnowledgeCollectionOut,
     InternalLabelDefinitionOut,
@@ -34,6 +35,7 @@ def build_internal_analyse(analyse: Analyse) -> InternalAnalyseOut:
         extraction=InternalExtractionOut(
             prompt=analyse.extraction_prompt,
             entities=[InternalEntityDefinitionOut.model_validate(entity) for entity in analyse.entities],
+            groups=[InternalExtractionGroupOut(**group) for group in analyse.extraction_groups or []],
         ),
         agents=[InternalAgentOut.model_validate(agent) for agent in analyse.agents],
         knowledge_collections=[

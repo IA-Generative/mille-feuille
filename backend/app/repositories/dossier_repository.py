@@ -978,6 +978,8 @@ class DossierRepository:
         example_id: uuid.UUID | None = None,
         example_page_number: int | None = None,
         in_scope: bool | None = None,
+        group_name: str | None = None,
+        group_object: int | None = None,
         page_ids: list[uuid.UUID] | None = None,
         bounding_box_ids: list[uuid.UUID] | None = None,
         passages: list[PredictionPassage] | None = None,
@@ -999,6 +1001,8 @@ class DossierRepository:
             example_id=example_id,
             example_page_number=example_page_number,
             in_scope=in_scope,
+            group_name=group_name,
+            group_object=group_object,
         )
         prediction.passages = passages or []
         self.db.add(prediction)

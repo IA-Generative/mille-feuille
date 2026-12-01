@@ -205,6 +205,9 @@ class DocumentPredictionSummaryOut(BaseModel):
     # Méthode : textuelle (LLM) ou visuelle (CLIP) pour une classification ; textuelle (LLM) ou gliner pour une entité.
     source: PredictionSource
     in_scope: bool | None = None
+    # Champ d'un groupe d'extraction : le groupe et le numéro de l'objet dans le document.
+    group_name: str | None = None
+    group_object: int | None = None
     # Classification à l'image : la page d'exemple reconnue (vide si l'exemple a été supprimé).
     example_id: uuid.UUID | None = None
     example_page_number: int | None = None
@@ -284,6 +287,8 @@ class DocumentPredictionIn(BaseModel):
     example_page_number: int | None = Field(default=None, ge=1)
     # Entité à portée limitée : trouvée là où c'était demandé, ou ailleurs (None : rien de demandé).
     in_scope: bool | None = None
+    group_name: str | None = Field(default=None, max_length=100)
+    group_object: int | None = Field(default=None, ge=1)
     # Pages/bbox additionnelles au-delà de la page de l'URL (POST
     # .../pages/{page_id}/predictions) : toujours incluse dans le résultat,
     # inutile de la répéter ici. Les bbox doivent déjà exister (voir POST
@@ -846,6 +851,16 @@ class InternalEntityDefinitionOut(BaseModel):
     # seulement dans ces zones (rectangles en fractions de la page). Voir EntityDefinition.
     label_ids: list[uuid.UUID] = []
     zones: list[dict] = []
+    # Champ d'un groupe d'extraction.
+    group: str | None = None
+    identifies: bool = False
+    multiple: bool = False
+
+
+class InternalExtractionGroupOut(BaseModel):
+    name: str
+    instructions: str = ""
+    cardinality: str = "unique"
 
 
 class InternalClassificationOut(BaseModel):
@@ -857,6 +872,7 @@ class InternalClassificationOut(BaseModel):
 class InternalExtractionOut(BaseModel):
     prompt: str
     entities: list[InternalEntityDefinitionOut]
+    groups: list[InternalExtractionGroupOut] = []
 
 
 class InternalAgentOut(BaseModel):

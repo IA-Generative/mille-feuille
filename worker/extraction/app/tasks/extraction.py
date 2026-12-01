@@ -21,11 +21,11 @@ import logging
 import time
 from functools import partial
 
-from app import api_client, asked, gliner, llm, measure, scope, usage, zone_location
+from app import api_client, asked, gliner, groups, llm, measure, scope, usage, zone_location
 from app.celery_app import celery_app
 from app.config import settings
 from app.extraction_planner import group_definitions, new_entities, normalize_value, plan_lots, text_budget
-from app.fingerprint import extraction_fingerprint, gliner_extraction_fingerprint
+from app.fingerprint import extraction_fingerprint, gliner_extraction_fingerprint, group_extraction_fingerprint
 from app.locate import find_spans, rects_for_span
 
 logger = logging.getLogger(__name__)
@@ -120,6 +120,8 @@ def _deposit_entity(
     unit_id: str | None = None,
     content_by_number: dict[int, str] | None = None,
     text_boxes_by_page: dict[str, list[dict]] | None = None,
+    group_name: str | None = None,
+    group_object: int | None = None,
 ) -> bool:
     """Dépose une entité extraite comme prédiction. Renvoie True si le dépôt
     a réussi, False si l'entité n'est pas dans les définitions."""
@@ -166,6 +168,8 @@ def _deposit_entity(
         bounding_box_ids=bounding_box_ids,
         unit_id=unit_id,
         passages=[{k: v for k, v in p.items() if k != "page_number"} for p in passages],
+        group_name=group_name,
+        group_object=group_object,
     )
     logger.info(
         "Entity '%s' = '%s' (confidence=%.2f, pages=%s)",
@@ -344,6 +348,119 @@ def _extract_by_document(
     return total
 
 
+def _process_group_document(
+    client,
+    document: dict,
+    group: dict,
+    members: list[dict],
+    extraction_prompt: str,
+    step_id: str | None,
+    unit_id: str | None,
+) -> int:
+    """Les objets d'un groupe dans un document : un appel par lot de pages, fusion des objets, puis une prédiction par
+    valeur avec le numéro de son objet. Renvoie le nombre de valeurs déposées."""
+    pages, page_id_by_number = _page_dicts(document)
+    source = document.get("source")
+    budget = text_budget(
+        max_tokens=settings.EXTRACTION_MAX_TOKENS,
+        reserved_output_tokens=settings.EXTRACTION_RESERVED_OUTPUT_TOKENS,
+        prompt=extraction_prompt + (group.get("instructions") or "") + llm.source_section(source),
+        definitions=members,
+    )
+    lots = []
+    for lot in plan_lots(pages, budget=budget, overlap=settings.EXTRACTION_OVERLAP_PAGES):
+        found = llm.extract_group_batch(
+            pages=[{"page_number": p["page_number"], "content": p["content"]} for p in lot],
+            group=group,
+            entity_definitions=members,
+            extraction_prompt=extraction_prompt,
+            source=source,
+        )
+        numbers = [p["page_number"] for p in lot]
+        # Une page hors du lot ne peut pas avoir été lue ; sans page, la valeur est rattachée au début du lot.
+        for item in found:
+            for values in item.values():
+                for value in values:
+                    value.page_numbers = [n for n in value.page_numbers if n in numbers] or numbers[:1]
+        lots.append(found)
+
+    keys = [d["name"] for d in members if d.get("identifies")]
+    objects = groups.merge(lots, group.get("cardinality"), keys)
+    by_name = {d["name"]: d for d in members}
+    contents = {p["page_number"]: p["content"] for p in pages}
+    boxes: dict[str, list[dict]] = {}
+    count = 0
+    for number, item in enumerate(objects, 1):
+        for name, values in item.items():
+            for value in values:
+                count += _deposit_entity(
+                    client,
+                    llm.EntityValue(
+                        entity_name=name,
+                        value=value.value,
+                        confidence=value.confidence,
+                        page_numbers=value.page_numbers,
+                        passages=value.passages,
+                    ),
+                    by_name,
+                    page_id_by_number,
+                    set(page_id_by_number),
+                    unit_id,
+                    contents,
+                    boxes,
+                    group_name=group["name"],
+                    group_object=number,
+                )
+    short = str(document["id"])[:8]
+    api_client.journal(client, step_id, f"Document {short}, {group['name']} : {len(objects)} objet(s)")
+    different = groups.conflicts(objects, members)
+    if different:
+        api_client.journal(
+            client,
+            step_id,
+            f"Document {short}, {group['name']} : plusieurs valeurs différentes à vérifier pour {', '.join(different)}",
+            "warning",
+        )
+    return count
+
+
+def _extract_group(
+    client,
+    dossier_id: str,
+    dossier: dict,
+    group: dict,
+    members: list[dict],
+    extraction_prompt: str,
+    found: set[tuple[str, str]],
+    step_id: str | None,
+) -> int:
+    """Un groupe dans chaque document, une unité de calcul par document (la fusion porte sur tout le document).
+    ``found`` retient les documents où il a été trouvé : leur reste n'est pas lu pour lui."""
+    total = 0
+    for document in dossier["documents"]:
+        key = (group["name"], document["id"])
+        pages, _ = _page_dicts(document)
+        if not pages or key in found:
+            continue
+
+        def reused(entities, key=key):
+            if entities:
+                found.add(key)
+
+        count = _run_unit(
+            client,
+            dossier_id,
+            {"document_id": document["id"], "page_ids": [p["id"] for p in pages], "group_name": group["name"]},
+            group_extraction_fingerprint(pages, group, members, extraction_prompt, document.get("source")),
+            partial(_process_group_document, client, document, group, members, extraction_prompt, step_id),
+            on_reused=reused,
+        )
+        if count:
+            found.add(key)
+        total += count
+    return total
+
+
 def _extract_semantic(
     client,
     dossier_id: str,
@@ -352,15 +469,26 @@ def _extract_semantic(
     page_id_by_number: dict,
     entity_defs: list[dict],
     extraction_prompt: str,
+    declared_groups: list[dict] | None = None,
+    found: set[tuple[str, str]] | None = None,
+    step_id: str | None = None,
 ) -> int:
     """Extraction sémantique (LLM, source=textual) : les définitions de nature sémantique, et les entités que GLiNER
-    ne traite pas (booléens, ou GLiNER désactivé). Renvoie le nombre de valeurs déposées."""
-    semantic_defs = gliner.semantic(entity_defs, settings.GLINER_ENABLED)
+    ne traite pas (booléens, ou GLiNER désactivé). Les définitions d'un groupe sont extraites par objet. Renvoie le
+    nombre de valeurs déposées."""
+    semantic_defs, grouped = groups.split(gliner.semantic(entity_defs, settings.GLINER_ENABLED), declared_groups or [])
+    found = set() if found is None else found
+    total = sum(
+        _extract_group(client, dossier_id, dossier, group, members, extraction_prompt, found, step_id)
+        for group, members in grouped
+    )
     if not semantic_defs:
-        return 0
+        return total
     if settings.EXTRACTION_MODE == "legacy":
-        return _extract_legacy(client, dossier_id, all_pages, page_id_by_number, semantic_defs, extraction_prompt)
-    return _extract_by_document(client, dossier_id, dossier, semantic_defs, extraction_prompt)
+        return total + _extract_legacy(
+            client, dossier_id, all_pages, page_id_by_number, semantic_defs, extraction_prompt
+        )
+    return total + _extract_by_document(client, dossier_id, dossier, semantic_defs, extraction_prompt)
 
 
 def _gliner_entities(pages: list[dict], entity_defs: list[dict]) -> dict[tuple[str, str], dict]:
@@ -501,6 +629,7 @@ def _extract_scoped(
     entity_defs: list[dict],
     extraction_prompt: str,
     step_id: str | None = None,
+    declared_groups: list[dict] | None = None,
 ) -> tuple[int, int, int, list[str]]:
     """Extrait chaque groupe de définitions de même portée (label, zones) dans le dossier tel que ce groupe le voit.
     Renvoie (entités du LLM, entités de GLiNER, pages lues, remarques pour le journal)."""
@@ -511,6 +640,8 @@ def _extract_scoped(
     llm_total = gliner_total = pages_read = 0
     notes: list[str] = []
     asked_rows: list[dict] = []
+    # Les (groupe, document) déjà trouvés là où ils étaient attendus.
+    found_groups: set[tuple[str, str]] = set()
     locate = zone_location.memoized(zone_location.locate_zones)
     for key, defs in scope.partition(entity_defs):
         names = ", ".join(d["name"] for d in defs)
@@ -539,7 +670,16 @@ def _extract_scoped(
             with asked.searching(in_scope):
                 started = time.monotonic()
                 semantic = _extract_semantic(
-                    client, dossier_id, view, all_pages, page_id_by_number, defs, extraction_prompt
+                    client,
+                    dossier_id,
+                    view,
+                    all_pages,
+                    page_id_by_number,
+                    defs,
+                    extraction_prompt,
+                    declared_groups,
+                    found_groups,
+                    step_id,
                 )
                 llm_total += semantic
                 elsewhere += semantic if in_scope is False else 0
@@ -625,7 +765,13 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
             # Deux extractions de même niveau : les entités nommées vont à GLiNER, le reste (sémantique) au LLM. Les
             # définitions sont groupées par portée : tout le dossier, ou les pages d'un label (et leurs zones).
             llm_entities, gliner_entities, pages_read, notes = _extract_scoped(
-                client, dossier_id, dossier, entity_defs, extraction_prompt, step_id
+                client,
+                dossier_id,
+                dossier,
+                entity_defs,
+                extraction_prompt,
+                step_id,
+                definitions["extraction"].get("groups", []),
             )
             for note in notes:
                 api_client.journal(client, step_id, note, "warning")
@@ -668,6 +814,7 @@ def measure_extraction(measure_id: str) -> None:
                             {**dossier, "documents": [document]},
                             extraction["entities"],
                             extraction["prompt"],
+                            declared_groups=extraction.get("groups", []),
                         )
                     except Exception:
                         logger.warning("Mesure %s : document %s en échec", measure_id, document["id"], exc_info=True)
