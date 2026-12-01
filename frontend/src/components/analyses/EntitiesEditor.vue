@@ -2,6 +2,9 @@
 import { nextTick, ref, watch } from "vue";
 
 import CollapsibleText from "@/components/analyses/CollapsibleText.vue";
+import EntityAdvice from "@/components/analyses/EntityAdvice.vue";
+import EntityDefinitionTips from "@/components/analyses/EntityDefinitionTips.vue";
+import EntityNatureHelp from "@/components/analyses/EntityNatureHelp.vue";
 import EntityLocation from "@/components/analyses/EntityLocation.vue";
 import LlmAssistButton from "@/components/analyses/LlmAssistButton.vue";
 import PaginationBar from "@/components/PaginationBar.vue";
@@ -139,6 +142,7 @@ function formatVersionContent(entities: EntityDefinition[]) {
     <h4 class="fr-h6 entities-editor__title">Entités à extraire</h4>
     <p class="fr-sr-only" role="status">{{ statusMessage }}</p>
     <EditorIntro v-if="$slots.description"><slot name="description" /></EditorIntro>
+    <EntityAdvice v-if="!readonly" />
 
     <DsfrInput
       v-if="hasSearch"
@@ -193,7 +197,9 @@ function formatVersionContent(entities: EntityDefinition[]) {
             <DsfrSelect v-model="item.type" label="Type" :options="entityTypes" />
             <DsfrSelect v-model="item.nature" label="Nature" :options="entityNatures" />
           </div>
+          <EntityNatureHelp :entity="item" @semantic="item.nature = 'sémantique'" />
           <DsfrInput v-model="item.definition" label="Définition" label-visible is-textarea rows="3" />
+          <EntityDefinitionTips :nature="item.nature" />
           <EntityLocation v-model:label-ids="item.labelIds" v-model:zones="item.zones" :labels="labels" />
           <div class="entities-editor__form-actions">
             <LlmAssistButton
