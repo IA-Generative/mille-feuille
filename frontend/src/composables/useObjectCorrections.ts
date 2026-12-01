@@ -65,7 +65,7 @@ export function useObjectCorrections(source: Ref<ObjectTable>, save: () => SaveO
   }
 
   /** Remplace la valeur d'indice `index` ; sans valeur à cet indice, en ajoute une. Un texte vide la retire. */
-  async function setValue(number: number, field: string, index: number, text: string) {
+  async function setValue(number: number, field: string, index: number, text: string, page?: number) {
     const wanted = text.trim();
     const current = cell(number, field)?.[index];
     if ((current?.value ?? "") === wanted) return;
@@ -74,7 +74,7 @@ export function useObjectCorrections(source: Ref<ObjectTable>, save: () => SaveO
       await apply(`${verb} : ${field}, ${title(number)}`, change(current, number, wanted ? { value: wanted } : { rejected: true }));
       return;
     }
-    const saved = await send([{ field, value: wanted, object: number }]);
+    const saved = await send([{ field, value: wanted, object: number, ...(page ? { page } : {}) }]);
     if (saved) {
       history.value.push({
         label: `Valeur ajoutée : ${field}, ${title(number)}`,

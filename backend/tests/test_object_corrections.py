@@ -195,3 +195,15 @@ def test_an_undone_gesture_is_not_carried_over(client: TestClient) -> None:
 
     assert len(dossier.table()) == 4
     assert not any(e["needs_review"] for e in dossier.elements())
+
+
+def test_an_added_value_is_on_a_page(client: TestClient) -> None:
+    dossier = Grouped(client)
+    dossier.extract(TWO, FP_EXT)
+
+    [of_object] = dossier.change([{"definition_name": "lieu", "value": "Rocade", "object": 2}])
+    [chosen] = dossier.change([{"definition_name": "lieu", "value": "Gare", "object": 3, "page_number": 2}])
+    [first] = dossier.change([{"definition_name": "lieu", "value": "Port", "object": 4}])
+
+    assert [of_object["first_page_number"], chosen["first_page_number"], first["first_page_number"]] == [1, 2, 1]
+    dossier.change([{"definition_name": "lieu", "value": "x", "object": 1, "page_number": 9}], expected=422)

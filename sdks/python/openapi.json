@@ -13658,6 +13658,18 @@
       "title": "Object",
       "type": "integer"
      },
+     "page_number": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page Number"
+     },
      "rejected": {
       "default": false,
       "title": "Rejected",

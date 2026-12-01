@@ -11,9 +11,10 @@ export interface Selection {
   index?: number;
 }
 
-const props = defineProps<{ table: ObjectTable; selection: Selection }>();
+/** `pages` : les pages du document, pour dire où est écrite une valeur ajoutée. */
+const props = withDefaults(defineProps<{ table: ObjectTable; selection: Selection; pages?: number[] }>(), { pages: () => [] });
 const emit = defineEmits<{
-  value: [string];
+  value: [string, number?];
   move: [number | null];
   merge: [number];
   remove: [];
@@ -24,6 +25,8 @@ const valueId = useId();
 const targetId = useId();
 const draft = ref("");
 const target = ref("");
+const pageId = useId();
+const page = ref(0);
 const panel = ref<HTMLElement>();
 
 const current = computed(() => {
@@ -39,6 +42,10 @@ watch(
   () => {
     draft.value = current.value?.value ?? "";
     target.value = "";
+    // Par défaut, la page des autres valeurs de l'objet : c'est le plus souvent là qu'il manque quelque chose.
+    const row = props.table.rows.find((item) => item.number === props.selection.number);
+    const known = row?.cells.flat().map((value) => value.page).filter(Boolean) ?? [];
+    page.value = known.length ? Math.min(...known) : (props.pages[0] ?? 0);
     // Au clavier, on arrive directement dans le panneau : sur la valeur, ou sur la première action de l'objet.
     nextTick(() => panel.value?.querySelector<HTMLElement>("input, select, form button, .object-editor__remove button")?.focus());
   },
@@ -62,9 +69,15 @@ function merge() {
     </div>
 
     <template v-if="selection.field">
-      <form class="object-editor__line" @submit.prevent="emit('value', draft)">
+      <form class="object-editor__line" @submit.prevent="emit('value', draft, current || !page ? undefined : page)">
         <label class="fr-label" :for="valueId">Valeur</label>
         <input :id="valueId" v-model="draft" class="fr-input" />
+        <template v-if="!current && pages.length > 1">
+          <label class="fr-label object-editor__page-label" :for="pageId">Écrite en page</label>
+          <select :id="pageId" v-model="page" class="fr-select object-editor__page">
+            <option v-for="number in pages" :key="number" :value="number">{{ number }}</option>
+          </select>
+        </template>
         <DsfrButton type="submit" label="Corriger" size="sm" />
         <DsfrButton v-if="current" label="Retirer" secondary size="sm" @click="emit('value', '')" />
       </form>
@@ -125,6 +138,14 @@ function merge() {
 
 .object-editor__line .fr-label {
   min-width: 8rem;
+}
+
+.object-editor__line .object-editor__page-label {
+  min-width: 0;
+}
+
+.object-editor__line .object-editor__page {
+  width: 6rem;
 }
 
 .object-editor__line .fr-input,

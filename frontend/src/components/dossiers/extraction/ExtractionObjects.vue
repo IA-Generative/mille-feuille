@@ -8,7 +8,7 @@ import type { ObjectTable, ObjectValue } from "@/composables/groupObjects";
 import { type SaveObjects, useObjectCorrections } from "@/composables/useObjectCorrections";
 
 /** `save` absent : la personne ne peut pas corriger (droit « valider » ou analyse figée). */
-const props = defineProps<{ table: ObjectTable; save?: SaveObjects }>();
+const props = defineProps<{ table: ObjectTable; save?: SaveObjects; pages?: number[] }>();
 const emit = defineEmits<{ goto: [number] }>();
 
 const corrections = useObjectCorrections(
@@ -148,7 +148,8 @@ function add() {
       v-if="editing && selection"
       :table="shown"
       :selection="selection"
-      @value="(text) => done(() => corrections.setValue(selection!.number, selection!.field!, selection!.index ?? 0, text))"
+      :pages="pages"
+      @value="(text, page) => done(() => corrections.setValue(selection!.number, selection!.field!, selection!.index ?? 0, text, page))"
       @move="(to) => done(() => corrections.moveValue(selection!.number, selection!.field!, selection!.index ?? 0, to))"
       @merge="(into) => done(() => corrections.mergeObjects(selection!.number, into))"
       @remove="done(() => corrections.removeObject(selection!.number))"

@@ -55,7 +55,7 @@ onMounted(load);
       </div>
       <h3 v-else class="fr-text--md extraction-results__title">{{ documents[0].name }}</h3>
 
-      <ExtractionObjects v-for="table in tables" :key="`${selected.id}-${table.name}`" :table="table" :save="saveFor(table.name)" @goto="showPage" />
+      <ExtractionObjects v-for="table in tables" :key="`${selected.id}-${table.name}`" :table="table" :save="saveFor(table.name)" :pages="selected.pages.map((page) => page.pageNumber)" @goto="showPage" />
 
       <ExtractionExplorer ref="explorer" :key="selected.id" :dossier-id="dossierId" :document="selected" />
     </template>
