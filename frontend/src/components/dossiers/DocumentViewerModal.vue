@@ -11,6 +11,7 @@ import ExampleMatch from "@/components/dossiers/viewer/ExampleMatch.vue";
 import PageClassification from "@/components/dossiers/viewer/PageClassification.vue";
 import ResultActions, { type ValueType } from "@/components/dossiers/viewer/ResultActions.vue";
 import ZoneEditor from "@/components/dossiers/viewer/ZoneEditor.vue";
+import { type GroupedDefinition, objectChoices } from "@/composables/annotationObjects";
 import { useAskedZones } from "@/composables/useAskedZones";
 import { useDossierPageImage } from "@/composables/useDossierPageImage";
 import { useDossiers } from "@/composables/useDossiers";
@@ -114,7 +115,7 @@ const validation = useViewerValidation(props.dossierId, () => props.document.id,
 // Les labels et les types d'entités de l'analyse, pour proposer la bonne saisie.
 const labelNames = ref<string[]>([]);
 const labelDefinitions = ref<{ id: string; name: string }[]>([]);
-const entityDefinitions = ref<{ id: string; name: string }[]>([]);
+const entityDefinitions = ref<GroupedDefinition[]>([]);
 const entityTypes = ref<Record<string, ValueType>>({});
 onMounted(async () => {
   if (!props.analyseId) return;
@@ -122,7 +123,15 @@ onMounted(async () => {
     const definition = await apiFetch<any>(`/api/analyses/${props.analyseId}`);
     labelDefinitions.value = definition.classification.labels.map((l: any) => ({ id: l.id, name: l.name }));
     labelNames.value = labelDefinitions.value.map((l) => l.name);
-    entityDefinitions.value = definition.extraction.entities.map((e: any) => ({ id: e.id, name: e.name }));
+    const single = new Set(
+      (definition.extraction.groups ?? []).filter((g: any) => g.cardinality === "unique").map((g: any) => g.name),
+    );
+    entityDefinitions.value = definition.extraction.entities.map((e: any) => ({
+      id: e.id,
+      name: e.name,
+      group: e.group,
+      single: single.has(e.group),
+    }));
     entityTypes.value = Object.fromEntries(definition.extraction.entities.map((e: any) => [e.name, e.type]));
   } catch {
     // Analyse non visible : la correction reste en saisie libre.
@@ -184,6 +193,7 @@ const canAnnotate = computed(
   () => can("dossier.edit") && !!analysis.value && !analysis.value.frozen && entityDefinitions.value.length > 0,
 );
 const { fetchDossier } = useDossiers();
+const addingObjects = computed(() => objectChoices(entityDefinitions.value, elements.value, props.document.id));
 const adding = ref<{ passage?: { start: number; end: number }; value: string; zone?: Rect } | null>(null);
 const textSelection = ref<Selected | null>(null);
 function startAdding(selection: Selected | null = null) {
@@ -442,6 +452,7 @@ const actions = computed(() => [
             <AddValueForm
               v-if="adding"
               :entities="entityDefinitions"
+              :objects="addingObjects"
               :initial-value="adding.value"
               :from-text="!!adding.passage"
               :has-zone="!!adding.zone"
