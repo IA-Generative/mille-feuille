@@ -72,10 +72,6 @@ def extraction_fingerprint(
         "prompt": prompt,
         "llm": settings.LLM_MODEL,
     }
-    linked = [[d.get("name"), d["linked_names"]] for d in entity_definitions if d.get("linked_names")]
-    if linked:
-        # Seulement s'il y a des liens : l'empreinte des autres unités ne change pas.
-        payload["linked"] = linked
     if source:
         # Seulement si le document a une source : l'empreinte des documents sans source ne change pas.
         payload["source"] = {"name": source.get("name"), "description": source.get("description")}

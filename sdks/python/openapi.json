@@ -7645,14 +7645,6 @@
       "title": "Label Ids",
       "type": "array"
      },
-     "linked_names": {
-      "items": {
-       "type": "string"
-      },
-      "maxItems": 20,
-      "title": "Linked Names",
-      "type": "array"
-     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -7698,14 +7690,6 @@
        "type": "string"
       },
       "title": "Label Ids",
-      "type": "array"
-     },
-     "linked_names": {
-      "items": {
-       "type": "string"
-      },
-      "maxItems": 20,
-      "title": "Linked Names",
       "type": "array"
      },
      "name": {
@@ -11147,14 +11131,6 @@
        "type": "string"
       },
       "title": "Label Ids",
-      "type": "array"
-     },
-     "linked_names": {
-      "default": [],
-      "items": {
-       "type": "string"
-      },
-      "title": "Linked Names",
       "type": "array"
      },
      "name": {

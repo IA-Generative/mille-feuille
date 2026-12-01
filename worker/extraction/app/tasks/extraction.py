@@ -21,7 +21,7 @@ import logging
 import time
 from functools import partial
 
-from app import api_client, asked, gliner, links, llm, measure, scope, usage, zone_location
+from app import api_client, asked, gliner, llm, measure, scope, usage, zone_location
 from app.celery_app import celery_app
 from app.config import settings
 from app.extraction_planner import group_definitions, new_entities, normalize_value, plan_lots, text_budget
@@ -504,8 +504,6 @@ def _extract_scoped(
 ) -> tuple[int, int, int, list[str]]:
     """Extrait chaque groupe de définitions de même portée (label, zones) dans le dossier tel que ce groupe le voit.
     Renvoie (entités du LLM, entités de GLiNER, pages lues, remarques pour le journal)."""
-    # Des entités liées sont lues aux mêmes endroits : ceux de chacune d'elles.
-    entity_defs = links.widen(entity_defs, gliner.semantic(entity_defs, settings.GLINER_ENABLED))
     page_labels: dict[str, list[str]] = {}
     matches: dict[str, dict] = {}
     if scope.has_label_scope(entity_defs) or scope.has_zone_scope(entity_defs):

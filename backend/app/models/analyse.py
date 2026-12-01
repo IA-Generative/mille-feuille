@@ -239,9 +239,6 @@ class EntityDefinition(UUIDMixin, TimestampMixin, Base):
     # la zone a été tracée). Sans zone : la page entière.
     labels: Mapped[list["LabelDefinition"]] = relationship(secondary=entity_definition_labels, lazy="selectin")
     zones: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
-    # Entités qu'on peut confondre avec celle-ci, par leur nom : elles sont extraites dans le même appel. Le lien vaut
-    # dans les deux sens ; la liste étant remplacée d'un bloc, un renommage y est reporté à l'enregistrement.
-    linked_names: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
 
     analyse: Mapped["Analyse"] = relationship(back_populates="entities")
 

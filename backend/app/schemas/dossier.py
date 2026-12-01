@@ -846,8 +846,6 @@ class InternalEntityDefinitionOut(BaseModel):
     # seulement dans ces zones (rectangles en fractions de la page). Voir EntityDefinition.
     label_ids: list[uuid.UUID] = []
     zones: list[dict] = []
-    # Entités qu'on peut confondre avec celle-ci : elles sont extraites ensemble.
-    linked_names: list[str] = []
 
 
 class InternalClassificationOut(BaseModel):
