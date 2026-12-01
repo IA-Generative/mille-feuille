@@ -75,6 +75,7 @@ def _current(definitions: dict) -> dict:
     return verification_coverage.current_definitions(
         [SimpleNamespace(**label) for label in definitions["classification"]["labels"]],
         [SimpleNamespace(**entity) for entity in definitions["extraction"]["entities"]],
+        definitions["extraction"].get("groups"),
     )
 
 

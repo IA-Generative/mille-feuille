@@ -1,8 +1,9 @@
 """Ce que couvre une page « vérifiée en entier » : les classes et entités qu'il y avait à chercher à ce moment-là.
 
-Chacune est gardée avec l'empreinte de ce qui dit quoi chercher (nom, définition, et pour une entité son type et sa
-nature). Les endroits où le modèle cherche (labels, zones) n'en font pas partie : ils ne changent pas ce qu'une personne
-doit trouver sur la page."""
+Chacune est gardée avec l'empreinte de ce qui dit quoi chercher (nom, définition, pour une entité son type et sa
+nature, et pour le champ d'un groupe ce qui fait un objet : groupe, cardinalité, consigne, une ou plusieurs valeurs).
+Les endroits où le modèle cherche (labels, zones) n'en font pas partie : ils ne changent pas ce qu'une personne doit
+trouver sur la page."""
 
 import hashlib
 import json
@@ -16,14 +17,25 @@ def _print(*parts: str) -> str:
     return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()[:16]
 
 
-def current_definitions(labels: list[LabelDefinition], entities: list[EntityDefinition]) -> dict:
-    """{"labels": {id: (nom, empreinte)}, "entities": {...}} des définitions en cours."""
+def _entity_print(entity, groups: dict[str, dict]) -> str:
+    parts = [entity.name, entity.definition, entity.type, entity.nature]
+    # Hors groupe, l'empreinte ne change pas : les pages déjà vérifiées le restent.
+    group = groups.get(getattr(entity, "group", None))
+    if group is not None:
+        multiple = str(bool(getattr(entity, "multiple", False)))
+        parts += [group["name"], group.get("cardinality") or "unique", group.get("instructions") or "", multiple]
+    return _print(*parts)
+
+
+def current_definitions(
+    labels: list[LabelDefinition], entities: list[EntityDefinition], groups: list[dict] | None = None
+) -> dict:
+    """{"labels": {id: (nom, empreinte)}, "entities": {...}} des définitions en cours. ``groups`` : les groupes
+    d'extraction de l'analyse."""
+    by_name = {group["name"]: group for group in groups or []}
     return {
         "labels": {str(label.id): (label.name, _print(label.name, label.definition)) for label in labels},
-        "entities": {
-            str(entity.id): (entity.name, _print(entity.name, entity.definition, entity.type, entity.nature))
-            for entity in entities
-        },
+        "entities": {str(entity.id): (entity.name, _entity_print(entity, by_name)) for entity in entities},
     }
 
 
