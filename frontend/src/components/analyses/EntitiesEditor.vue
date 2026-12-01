@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 
 import CollapsibleText from "@/components/analyses/CollapsibleText.vue";
 import EntityAdvice from "@/components/analyses/EntityAdvice.vue";
@@ -21,10 +21,10 @@ const props = withDefaults(
     labels?: LabelDefinition[];
     /** Lecture seule : le rôle de la personne ne permet pas de modifier les entités. */
     readonly?: boolean;
-    /** Nom du groupe d'extraction de chaque entité qui en a un. */
-    groupNames?: Record<string, string>;
+    /** Entités rangées dans un groupe d'extraction : masquées ici, mais toujours enregistrées avec la liste. */
+    groupedIds?: string[];
   }>(),
-  { labels: () => [], groupNames: () => ({}) },
+  { labels: () => [], groupedIds: () => [] },
 );
 const emit = defineEmits<{ save: [EntityDefinition[]]; restore: [string] }>();
 
@@ -40,7 +40,9 @@ const natureLabel = (nature: EntityNature | undefined) => (nature === "sémantiq
 const draftEntities = ref<EntityDefinition[]>(cloneEntities(props.entities));
 const isDirty = ref(false);
 const editingId = ref<string | null>(null);
-const { query, pageIndex, pageSize, hasSearch, filtered, paged, reveal } = useListView(draftEntities, (item) => `${item.name} ${item.definition}`);
+const listed = computed(() => draftEntities.value.filter((entity) => !props.groupedIds.includes(entity.id)));
+const groupedCount = computed(() => draftEntities.value.length - listed.value.length);
+const { query, pageIndex, pageSize, hasSearch, filtered, paged, reveal } = useListView(listed, (item) => `${item.name} ${item.definition}`);
 const isSuggestingList = ref(false);
 const suggestingDefinitionId = ref<string | null>(null);
 const statusMessage = ref("");
@@ -100,12 +102,13 @@ async function applySuggestions(model: string | null) {
   announce("Génération en cours…");
   try {
     const suggestions = await suggestEntities(model);
-    draftEntities.value = suggestions.map((entity, index) => ({
-      ...entity,
-      id: `entity-suggestion-${index}`,
-      labelIds: [],
-      zones: [],
-    }));
+    // La proposition remplace la liste affichée, jamais les entités rangées dans un groupe : on ne les voit pas ici.
+    const grouped = draftEntities.value.filter((entity) => props.groupedIds.includes(entity.id));
+    const taken = new Set(grouped.map((entity) => entity.name.toLocaleLowerCase("fr")));
+    const proposed = suggestions
+      .filter((entity) => !taken.has(entity.name.toLocaleLowerCase("fr")))
+      .map((entity, index) => ({ ...entity, id: `entity-suggestion-${index}`, labelIds: [], zones: [] }));
+    draftEntities.value = [...grouped, ...proposed];
     editingId.value = null;
     announce("Liste proposée : vérifiez-la, puis enregistrez.");
   } catch (error) {
@@ -157,7 +160,11 @@ function formatVersionContent(entities: EntityDefinition[]) {
       hint="Par nom ou définition"
       class="entities-editor__search"
     />
-        <p v-if="draftEntities.length === 0" class="fr-text--sm">Aucune entité définie.</p>
+        <p v-if="groupedCount > 0" class="fr-hint-text fr-mb-0">
+      {{ groupedCount }} entité{{ groupedCount > 1 ? "s sont rangées" : " est rangée" }} dans les groupes d'extraction, plus bas.
+    </p>
+    <p v-if="draftEntities.length === 0" class="fr-text--sm">Aucune entité définie.</p>
+    <p v-else-if="listed.length === 0" class="fr-text--sm">Aucune entité hors groupe.</p>
     <p v-else-if="filtered.length === 0" class="fr-text--sm">Aucun résultat pour « {{ query }} ».</p>
 
     <ul v-else class="entities-editor__list">
@@ -175,7 +182,6 @@ function formatVersionContent(entities: EntityDefinition[]) {
               <span class="fr-badge fr-badge--sm fr-badge--no-icon" :class="item.nature === 'sémantique' ? 'fr-badge--purple-glycine' : 'fr-badge--green-menthe'">
                 {{ natureLabel(item.nature) }}
               </span>
-              <span v-if="groupNames[item.id]" class="fr-badge fr-badge--sm fr-badge--no-icon">Groupe : {{ groupNames[item.id] }}</span>
               <span v-for="name in labelNamesOf(item)" :key="name" class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">{{ name }}</span>
               <span v-if="item.zones.length > 0" class="fr-badge fr-badge--sm fr-badge--no-icon">
                 {{ item.zones.length }} zone{{ item.zones.length > 1 ? "s" : "" }}

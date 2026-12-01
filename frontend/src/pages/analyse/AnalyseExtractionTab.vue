@@ -55,7 +55,7 @@ onMounted(() => {
     <hr class="analyse-tab__divider" />
     <EntitiesEditor
       :readonly="readonly"
-      :group-names="groups.groupNames.value"
+      :grouped-ids="groups.groupedIds.value"
       :entities="analyse.extraction.entities"
       :labels="analyse.classification.labels"
       :versions="analyse.extraction.entitiesVersions"

@@ -3,13 +3,16 @@ import type { EntityType, EntityZone } from "@/types/analyse";
 /** « unique » : un seul objet par document (le requérant). « plusieurs » : autant que le document en contient. */
 export type GroupCardinality = "unique" | "plusieurs";
 
-/** Un champ d'un groupe : une entité déjà définie (`entityId`), ou un champ créé dans le groupe. */
+/**
+ * Un champ d'un groupe : une entité déjà définie (`entityId`), ou un champ créé dans le groupe. Une entité rangée dans un
+ * groupe n'est plus dans la liste : son nom, son type et sa définition se modifient ici.
+ */
 export interface GroupField {
   id: string;
   entityId: string | null;
-  /** Renseignés pour un champ créé dans le groupe ; ceux de l'entité font foi sinon. */
   name: string;
   type: EntityType;
+  definition: string;
   /** Il identifie l'objet : deux lignes qui ont la même valeur sont le même objet (groupes répétés). */
   identifies: boolean;
   /** Le champ prend plusieurs valeurs pour un même objet (les articles invoqués, par exemple). */
@@ -25,3 +28,5 @@ export interface ExtractionGroup {
   labelIds: string[];
   zones: EntityZone[];
 }
+
+export type FieldChange = Partial<Pick<GroupField, "name" | "type" | "definition" | "identifies" | "multiple">>;
