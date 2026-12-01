@@ -19,6 +19,22 @@ export interface PresentationEntity {
   page?: number;
 }
 
+export interface PresentationObject {
+  /** Numéro de l'objet dans son document, comme dans les résultats. */
+  number: number;
+  /** Le document, quand le groupe en couvre plusieurs. */
+  document?: string;
+  values: (PresentationEntity & { review?: boolean })[];
+}
+
+/** Un groupe d'extraction : des objets dont les valeurs vont ensemble. */
+export interface PresentationGroup {
+  name: string;
+  /** Un seul objet attendu : il se présente sans numéro. */
+  single: boolean;
+  objects: PresentationObject[];
+}
+
 export interface PresentationAgent {
   name: string;
   /** La synthèse de l'agent, en markdown. */
@@ -55,7 +71,9 @@ export interface DossierPresentation {
   /** Le résumé n'a pas pu être généré : la raison, pour proposer de réessayer. */
   summaryError?: string;
   classification?: PresentationClassification;
+  /** Les valeurs hors groupe. */
   entities: PresentationEntity[];
+  groups?: PresentationGroup[];
   agents: PresentationAgent[];
   documents: PresentationDocument[];
   suggestions: SuggestedQuestion[];

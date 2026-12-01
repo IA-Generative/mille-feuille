@@ -20,9 +20,13 @@ from app.schemas.dossier_presentation import (
     PresentationClassificationOut,
     PresentationDocumentOut,
     PresentationEntityOut,
+    PresentationGroupOut,
+    PresentationObjectOut,
+    PresentationValueOut,
     SuggestedQuestionOut,
 )
 from app.schemas.question_answer import QuestionAnswerSourceOut
+from app.services.dossier_objects import current_objects
 
 # « Demande de logement (confiance : 94%) » : la sortie de l'étape de classification, telle que les cartes de résultats
 # la lisaient.
@@ -56,12 +60,56 @@ async def _entities(db: AsyncSession, dossier: Dossier) -> list[PresentationEnti
     for element in elements:
         if element.kind != AnalysisElementKind.ENTITY or element.retained_version is None:
             continue
+        version = element.retained_version
+        # Une valeur rejetée ne compte pas ; celles d'un objet sont présentées avec lui.
+        if version.validation_status == "rejeté" or (element.group_name and version.group_object):
+            continue
         value = str((element.retained_version.value or {}).get("value", "")).strip()
         if value:
             entities.append(
                 PresentationEntityOut(name=element.definition_name or "", value=value, page=element.first_page_number)
             )
     return entities
+
+
+async def _groups(db: AsyncSession, dossier: Dossier) -> list[PresentationGroupOut]:
+    """Les objets de chaque groupe, groupes dans l'ordre de l'analyse, objets dans l'ordre des documents."""
+    objects = await current_objects(db, dossier.id, dossier.analyse_id)
+    if not objects:
+        return []
+    analyse = await AnalyseRepository(db).get(dossier.analyse_id) if dossier.analyse_id else None
+    declared = {group["name"]: group for group in (analyse.extraction_groups if analyse else None) or []}
+    order = list(declared)
+    documents = {str(document.id): (rank, document.name) for rank, document in enumerate(dossier.documents)}
+    found: dict[str, list[dict]] = {}
+    for item in sorted(objects, key=lambda o: (documents.get(o["document_id"], (len(documents), ""))[0], o["number"])):
+        found.setdefault(item["group"], []).append(item)
+
+    groups = []
+    for name in sorted(found, key=lambda n: order.index(n) if n in order else len(order)):
+        items = found[name]
+        several_documents = len({item["document_id"] for item in items}) > 1
+        groups.append(
+            PresentationGroupOut(
+                name=name,
+                single=declared[name]["cardinality"] == "unique" if name in declared else len(items) == 1,
+                objects=[
+                    PresentationObjectOut(
+                        number=item["number"],
+                        document=documents.get(item["document_id"], (0, None))[1] if several_documents else None,
+                        values=[
+                            PresentationValueOut(
+                                name=value["field"], value=value["value"], page=value["page"], review=value["review"]
+                            )
+                            for value in item["values"]
+                            if value["value"].strip()
+                        ],
+                    )
+                    for item in items
+                ],
+            )
+        )
+    return groups
 
 
 async def _suggestions(db: AsyncSession, dossier: Dossier) -> list[SuggestedQuestionOut]:
@@ -135,6 +183,7 @@ async def build_presentation(db: AsyncSession, dossier: Dossier) -> DossierPrese
         else None,
         classification=_classification(dossier),
         entities=await _entities(db, dossier),
+        groups=await _groups(db, dossier),
         agents=[
             PresentationAgentOut(name=step.label, output=step.output)
             for step in dossier.execution_steps

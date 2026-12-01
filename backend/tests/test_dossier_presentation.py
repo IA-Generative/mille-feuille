@@ -10,7 +10,7 @@ from sqlalchemy import update
 
 from app.db import async_session_factory
 from app.models.dossier import Dossier, DossierStatus, ExecutionStep, ExecutionStepKind, ExecutionStepStatus
-from app.models.dossier_analysis import ElementVersionOrigin
+from app.models.dossier_analysis import AnalysisElementKind, ElementVersionOrigin
 from app.models.question_answer import DossierQuestionAnswer, QuestionAnswerStatus
 from app.models.summary import SummaryStatus
 from app.repositories.dossier_analysis_repository import DossierAnalysisRepository
@@ -140,8 +140,6 @@ def test_a_finished_analysis_is_presented_with_everything_it_produced(
             )
             analyses = DossierAnalysisRepository(db)
             analysis = await analyses.create_analysis(uuid.UUID(dossier_id))
-            from app.models.dossier_analysis import AnalysisElementKind
-
             element = await analyses.create_element(
                 analysis,
                 kind=AnalysisElementKind.ENTITY,
@@ -276,3 +274,36 @@ def test_a_failed_summary_is_reported_so_that_one_can_try_again(client: TestClie
 
     assert body["status"] == "ready" and body["summary"] is None
     assert body["summary_error"] == "Le modèle ne répond pas"
+
+
+def test_the_values_of_a_group_are_presented_object_by_object(client: TestClient) -> None:
+    dossier = new_dossier(client)
+
+    async def produce() -> None:
+        async with async_session_factory() as db:
+            analyses = DossierAnalysisRepository(db)
+            analysis = await analyses.create_analysis(uuid.UUID(dossier["id"]))
+            for name, value, number in (("date", "2 février", 1), ("date", "14 mars", 2), ("lieu", "Lyon", 2)):
+                await analyses.create_element(
+                    analysis,
+                    kind=AnalysisElementKind.ENTITY,
+                    value={"value": value},
+                    definition_name=name,
+                    document_id=uuid.UUID(dossier["document"]),
+                    group_name="Infraction",
+                    group_object=number,
+                    origin=ElementVersionOrigin.MODEL,
+                )
+
+    client.portal.call(produce)
+    set_status(client, dossier["id"], DossierStatus.TERMINE)
+
+    body = presentation(client, dossier["id"])
+
+    assert body["entities"] == []
+    [group] = body["groups"]
+    assert (group["name"], group["single"]) == ("Infraction", False)
+    assert [(o["number"], o["document"], [v["value"] for v in o["values"]]) for o in group["objects"]] == [
+        (1, None, ["2 février"]),
+        (2, None, ["14 mars", "Lyon"]),
+    ]

@@ -6526,6 +6526,14 @@
       ],
       "title": "Error"
      },
+     "groups": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/PresentationGroupOut"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
      "refreshing": {
       "default": false,
       "title": "Refreshing",
@@ -15123,6 +15131,99 @@
      "value"
     ],
     "title": "PresentationEntityOut",
+    "type": "object"
+   },
+   "PresentationGroupOut": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "objects": {
+      "items": {
+       "$ref": "#/components/schemas/PresentationObjectOut"
+      },
+      "title": "Objects",
+      "type": "array"
+     },
+     "single": {
+      "title": "Single",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "single",
+     "objects"
+    ],
+    "title": "PresentationGroupOut",
+    "type": "object"
+   },
+   "PresentationObjectOut": {
+    "description": "Un objet d'un groupe d'extraction (une infraction, le requérant) : les valeurs qui vont ensemble.",
+    "properties": {
+     "document": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document"
+     },
+     "number": {
+      "title": "Number",
+      "type": "integer"
+     },
+     "values": {
+      "items": {
+       "$ref": "#/components/schemas/PresentationValueOut"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "required": [
+     "number",
+     "values"
+    ],
+    "title": "PresentationObjectOut",
+    "type": "object"
+   },
+   "PresentationValueOut": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
+     "review": {
+      "default": false,
+      "title": "Review",
+      "type": "boolean"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "value"
+    ],
+    "title": "PresentationValueOut",
     "type": "object"
    },
    "PromptCreateIn": {

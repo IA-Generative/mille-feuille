@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { computed } from "vue";
+
 import PresentationAgents from "@/components/presentation/PresentationAgents.vue";
 import PresentationDocuments from "@/components/presentation/PresentationDocuments.vue";
 import PresentationEntities from "@/components/presentation/PresentationEntities.vue";
 import PresentationFacts from "@/components/presentation/PresentationFacts.vue";
+import PresentationObjects from "@/components/presentation/PresentationObjects.vue";
 import PresentationPending from "@/components/presentation/PresentationPending.vue";
 import PresentationSection from "@/components/presentation/PresentationSection.vue";
 import PresentationSummary from "@/components/presentation/PresentationSummary.vue";
@@ -11,7 +14,7 @@ import type { DossierPresentation, SuggestedQuestion } from "@/types/dossierPres
 
 // La présentation d'un dossier, en tête de sa conversation : l'essentiel d'abord (nature, chiffres, résumé), le détail
 // dans des blocs repliés, puis les questions dont la réponse est déjà prête. Chaque bloc est un composant séparé.
-defineProps<{
+const props = defineProps<{
   presentation: DossierPresentation;
   /** Pour le lien vers les résultats pendant le traitement. */
   dossierId?: string;
@@ -25,6 +28,14 @@ const emit = defineEmits<{
   detail: [kind: "label" | "entity"];
   regenerateSummary: [];
 }>();
+
+// Toutes les valeurs trouvées, dans un objet ou non.
+const entityCount = computed(() =>
+  (props.presentation.groups ?? []).reduce(
+    (total, group) => total + group.objects.reduce((sum, object) => sum + object.values.length, 0),
+    props.presentation.entities.length,
+  ),
+);
 </script>
 
 <template>
@@ -49,7 +60,7 @@ const emit = defineEmits<{
         <h2 class="dossier-presentation__title">{{ presentation.dossierName }}</h2>
         <PresentationFacts
           :classification="presentation.classification"
-          :entity-count="presentation.entities.length"
+          :entity-count="entityCount"
           :agent-count="presentation.agents.length"
           :document-count="presentation.documents.length"
           :detailable="detailable"
@@ -72,11 +83,12 @@ const emit = defineEmits<{
 
       <div class="dossier-presentation__sections">
         <PresentationSection
-          v-if="presentation.entities.length > 0"
+          v-if="entityCount > 0"
           title="Informations clés"
           icon="ri-braces-line"
-          :count="presentation.entities.length"
+          :count="entityCount"
         >
+          <PresentationObjects v-if="presentation.groups?.length" :groups="presentation.groups" class="fr-mb-2w" />
           <PresentationEntities
             :entities="presentation.entities"
             :detailable="detailable"
