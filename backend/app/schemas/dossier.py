@@ -289,6 +289,8 @@ class DocumentPredictionIn(BaseModel):
     in_scope: bool | None = None
     group_name: str | None = Field(default=None, max_length=100)
     group_object: int | None = Field(default=None, ge=1)
+    # Le worker doute de la valeur (objet peut-être en double, valeurs contradictoires) : son élément est à revoir.
+    review_reason: str | None = Field(default=None, max_length=500)
     # Pages/bbox additionnelles au-delà de la page de l'URL (POST
     # .../pages/{page_id}/predictions) : toujours incluse dans le résultat,
     # inutile de la répéter ici. Les bbox doivent déjà exister (voir POST

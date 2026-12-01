@@ -200,6 +200,30 @@ def test_entity_prediction_becomes_an_entity_element(client: TestClient) -> None
     assert element["retained_version"]["value"] == {"value": "Dupont"}
 
 
+def test_a_value_the_worker_doubts_is_to_review_with_its_reason(client: TestClient) -> None:
+    dossier_id = _create_dossier(client)
+    _launch(client, dossier_id)
+    page = _page(client, dossier_id)
+    unit = _unit(client, dossier_id, "extraction")
+    reason = "Peut-être le même objet que Infraction 2."
+
+    response = client.post(
+        f"/api/internal/pages/{page['id']}/predictions",
+        json={
+            "kind": "entity",
+            "name": "lieu",
+            "value": "Villefictive",
+            "unit_id": unit["id"],
+            "review_reason": reason,
+        },
+        headers=INTERNAL,
+    )
+
+    assert response.status_code == 201, response.text
+    [element] = _current(client, dossier_id)["elements"]
+    assert (element["needs_review"], element["review_reason"]) == (True, reason)
+
+
 def test_prediction_without_unit_is_deposited_as_before(client: TestClient) -> None:
     dossier_id = _create_dossier(client)
     _launch(client, dossier_id)

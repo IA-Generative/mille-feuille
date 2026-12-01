@@ -29,8 +29,10 @@ export interface ExtractedEntity {
   /** L'élément d'analyse de la valeur et sa version retenue : de quoi la corriger. */
   elementId?: string;
   versionId?: string;
-  /** Correction reportée d'une exécution précédente, à revoir. */
+  /** Correction à revoir après une relance, ou valeur dont l'extraction doute. */
   review?: boolean;
+  /** Pourquoi elle est à revoir. */
+  reviewReason?: string;
   /** Numéros de toutes les pages de l'entité. */
   pages: number[];
   /** Où la valeur se trouve sur cette page ; vide si elle n'a pas pu être localisée. */

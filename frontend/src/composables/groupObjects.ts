@@ -6,6 +6,7 @@ export interface ObjectValue {
   page: number;
   outOfScope: boolean;
   review?: boolean;
+  reviewReason?: string;
   /** Les éléments d'analyse qui portent cette valeur : un geste les concerne tous. */
   elements?: { id: string; versionId: string }[];
 }
@@ -17,6 +18,15 @@ export interface ObjectTable {
   rows: { number: number; cells: ObjectValue[][] }[];
   /** Plus grand numéro d'objet déjà utilisé, retraits compris. */
   highest?: number;
+}
+
+/** Ce qu'il y a à revoir dans un groupe, une ligne par objet et par raison. */
+export function reviewNotes(table: ObjectTable): string[] {
+  return table.rows.flatMap((row) => {
+    const reasons = new Set(row.cells.flat().flatMap((value) => (value.review && value.reviewReason ? [value.reviewReason] : [])));
+    const label = table.single ? table.name : `${table.name} ${row.number}`;
+    return [...reasons].map((reason) => `${label} : ${reason}`);
+  });
 }
 
 /**
@@ -43,6 +53,7 @@ export function objectTables(document: ExtractedDocument, groups: ExtractionGrou
         values.push(item);
       }
       if (entity.review) item.review = true;
+      if (entity.reviewReason) item.reviewReason = entity.reviewReason;
       if (entity.elementId && entity.versionId) (item.elements ??= []).push({ id: entity.elementId, versionId: entity.versionId });
     }
   }

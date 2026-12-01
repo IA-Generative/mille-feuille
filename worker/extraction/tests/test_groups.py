@@ -152,3 +152,39 @@ def test_a_document_where_the_group_was_found_is_not_read_again_for_it(monkeypat
     assert found == {("Infraction", "doc-1")}
 
     assert _run(monkeypatch, [{"date": [value("2026-02-02")]}], found) == []
+
+
+def test_objects_the_model_never_saw_together_and_that_nothing_opposes_are_doubtful() -> None:
+    definitions = [definition("date", identifies=True), definition("lieu")]
+    lots = [
+        [{"date": [value("2026-02-02")], "lieu": [value("Villefictive")]}],
+        [{"lieu": [value("Villefictive", 2)]}],
+    ]
+    objects, seen_in = groups.merge_tracked(lots, "plusieurs", ["date"])
+
+    assert len(objects) == 2
+    assert groups.doubts(objects, seen_in, definitions) == {1: [2], 2: [1]}
+
+
+def test_objects_of_one_lot_or_opposed_by_a_field_are_not_doubtful() -> None:
+    definitions = [definition("date"), definition("lieu")]
+    together = [[{"lieu": [value("A")]}, {"lieu": [value("A")], "date": [value("2026-02-02")]}]]
+    opposed = [
+        [{"date": [value("2026-02-02")], "lieu": [value("A")]}],
+        [{"date": [value("2026-03-14", 2)], "lieu": [value("A", 2)]}],
+    ]
+
+    for lots in (together, opposed):
+        objects, seen_in = groups.merge_tracked(lots, "plusieurs", ["date"])
+        assert groups.doubts(objects, seen_in, definitions) == {}
+
+
+def test_the_values_of_a_doubtful_object_are_deposited_to_review(monkeypatch) -> None:
+    deposited = _run(monkeypatch, [{"date": [value("2026-02-02"), value("2026-03-14")]}, {"lieu": [value("A")]}])
+
+    assert [p["review_reason"] for p in deposited] == [
+        "Plusieurs valeurs différentes pour ce champ.",
+        "Plusieurs valeurs différentes pour ce champ.",
+        None,
+    ]
+    assert extraction._review_reason("Infraction", False, [2]) == "Peut-être le même objet que Infraction 2."

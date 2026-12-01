@@ -80,7 +80,9 @@ def prediction_element_args(prediction: DocumentPrediction, page: DocumentPage) 
     }
 
 
-async def record_prediction(unit_id: uuid.UUID, prediction_id: uuid.UUID, page_id: uuid.UUID) -> None:
+async def record_prediction(
+    unit_id: uuid.UUID, prediction_id: uuid.UUID, page_id: uuid.UUID, review_reason: str | None = None
+) -> None:
     """Crée l'élément d'une prédiction déposée dans une unité, dans **sa propre
     session** : un échec est journalisé et n'affecte jamais le dépôt de la
     prédiction (déjà enregistré) ni la session de la requête."""
@@ -91,7 +93,7 @@ async def record_prediction(unit_id: uuid.UUID, prediction_id: uuid.UUID, page_i
             prediction = await session.get(DocumentPrediction, prediction_id)
             page = await session.get(DocumentPage, page_id)
             if unit is not None and prediction is not None and page is not None:
-                await _create_element_from_prediction(repository, unit, prediction, page)
+                await _create_element_from_prediction(repository, unit, prediction, page, review_reason)
     except Exception:
         logger.exception("Analyse de dossier : échec de création de l'élément de la prédiction %s", prediction_id)
 
@@ -104,6 +106,7 @@ async def _create_element_from_prediction(
     unit: AnalysisUnit,
     prediction: DocumentPrediction,
     page: DocumentPage,
+    review_reason: str | None = None,
 ) -> AnalysisElement | None:
     """Renvoie None si l'élément existe déjà (dépôt rejoué) ou si l'analyse de
     l'unité n'existe plus."""
@@ -121,10 +124,12 @@ async def _create_element_from_prediction(
         unit=unit,
         **prediction_element_args(prediction, page),
     )
-    # Trouvée ailleurs que là où la définition la demande : à vérifier (la reprise d'une exécution le conserve).
-    if prediction.in_scope is False:
+    # Trouvée ailleurs que là où la définition la demande, ou douteuse pour le worker : à vérifier (la reprise d'une
+    # exécution le conserve).
+    reasons = [review_reason, OUT_OF_SCOPE_REASON if prediction.in_scope is False else None]
+    if any(reasons):
         element.needs_review = True
-        element.review_reason = OUT_OF_SCOPE_REASON
+        element.review_reason = " ".join(reason for reason in reasons if reason)
         await repository.db.commit()
     return element
 

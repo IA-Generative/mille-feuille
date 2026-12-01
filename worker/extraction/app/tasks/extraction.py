@@ -122,6 +122,7 @@ def _deposit_entity(
     text_boxes_by_page: dict[str, list[dict]] | None = None,
     group_name: str | None = None,
     group_object: int | None = None,
+    review_reason: str | None = None,
 ) -> bool:
     """Dépose une entité extraite comme prédiction. Renvoie True si le dépôt
     a réussi, False si l'entité n'est pas dans les définitions."""
@@ -170,6 +171,7 @@ def _deposit_entity(
         passages=[{k: v for k, v in p.items() if k != "page_number"} for p in passages],
         group_name=group_name,
         group_object=group_object,
+        review_reason=review_reason,
     )
     logger.info(
         "Entity '%s' = '%s' (confidence=%.2f, pages=%s)",
@@ -385,13 +387,16 @@ def _process_group_document(
         lots.append(found)
 
     keys = [d["name"] for d in members if d.get("identifies")]
-    objects = groups.merge(lots, group.get("cardinality"), keys)
+    objects, seen_in = groups.merge_tracked(lots, group.get("cardinality"), keys)
+    doubtful = groups.doubts(objects, seen_in, members) if group.get("cardinality") != groups.UNIQUE else {}
+    single = {d["name"] for d in members if not d.get("multiple")}
     by_name = {d["name"]: d for d in members}
     contents = {p["page_number"]: p["content"] for p in pages}
     boxes: dict[str, list[dict]] = {}
     count = 0
     for number, item in enumerate(objects, 1):
         for name, values in item.items():
+            reason = _review_reason(group["name"], name in single and len(values) > 1, doubtful.get(number))
             for value in values:
                 count += _deposit_entity(
                     client,
@@ -410,6 +415,7 @@ def _process_group_document(
                     boxes,
                     group_name=group["name"],
                     group_object=number,
+                    review_reason=reason,
                 )
     short = str(document["id"])[:8]
     api_client.journal(client, step_id, f"Document {short}, {group['name']} : {len(objects)} objet(s)")
@@ -421,7 +427,25 @@ def _process_group_document(
             f"Document {short}, {group['name']} : plusieurs valeurs différentes à vérifier pour {', '.join(different)}",
             "warning",
         )
+    if doubtful:
+        numbers = ", ".join(str(number) for number in sorted(doubtful))
+        api_client.journal(
+            client,
+            step_id,
+            f"Document {short}, {group['name']} : objets {numbers} peut-être en double, à vérifier",
+            "warning",
+        )
     return count
+
+
+def _review_reason(group: str, several: bool, same: list[int] | None) -> str | None:
+    """Pourquoi une valeur d'un objet est à revoir, None si rien ne la rend douteuse."""
+    if several:
+        return "Plusieurs valeurs différentes pour ce champ."
+    if same:
+        others = ", ".join(f"{group} {number}" for number in same[:3])
+        return f"Peut-être le même objet que {others}."
+    return None
 
 
 def _extract_group(

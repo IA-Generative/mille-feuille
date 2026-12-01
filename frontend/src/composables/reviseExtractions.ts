@@ -27,7 +27,7 @@ export function reviseExtractions(documents: ExtractedDocument[], elements: any[
     return {
       elementId: element.id,
       versionId: element.retained_version.id,
-      ...(element.needs_review ? { review: true } : {}),
+      ...(element.needs_review ? { review: true, ...(element.review_reason ? { reviewReason: element.review_reason } : {}) } : {}),
       ...(groupName && groupObject ? { groupName, groupObject, object: `${groupName} ${groupObject}` } : {}),
     };
   };

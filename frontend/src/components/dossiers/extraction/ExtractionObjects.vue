@@ -4,7 +4,7 @@ import { computed, ref, toRef } from "vue";
 
 import ObjectEditor, { type Selection } from "@/components/dossiers/extraction/ObjectEditor.vue";
 import PaginationBar from "@/components/PaginationBar.vue";
-import type { ObjectTable, ObjectValue } from "@/composables/groupObjects";
+import { type ObjectTable, type ObjectValue, reviewNotes } from "@/composables/groupObjects";
 import { type SaveObjects, useObjectCorrections } from "@/composables/useObjectCorrections";
 
 /** `save` absent : la personne ne peut pas corriger (droit « valider » ou analyse figée). */
@@ -16,6 +16,7 @@ const corrections = useObjectCorrections(
   () => props.save,
 );
 const shown = corrections.table;
+const notes = computed(() => reviewNotes(shown.value));
 const editing = ref(false);
 const selection = ref<Selection | null>(null);
 const status = ref("");
@@ -78,6 +79,9 @@ function add() {
     </p>
     <p class="fr-sr-only" role="status">{{ status }}</p>
     <DsfrAlert v-if="corrections.error.value" type="error" small :description="corrections.error.value" />
+    <ul v-if="notes.length > 0" class="extraction-objects__notes" aria-label="À revoir">
+      <li v-for="note in notes" :key="note">{{ note }}</li>
+    </ul>
 
     <dl v-if="fiche" class="extraction-objects__card">
       <div v-for="(field, column) in shown.fields" :key="field" class="extraction-objects__line">
@@ -189,6 +193,12 @@ function add() {
   margin: 0;
   font-size: 0.75rem;
   color: var(--text-mention-grey);
+}
+
+.extraction-objects__notes {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-default-warning);
 }
 
 .extraction-objects__card,

@@ -249,7 +249,7 @@ async def add_document_prediction(
     )
     if unit is not None:
         # Analyse de dossier (#125) : un élément par prédiction.
-        await analysis_builder.record_prediction(unit.id, prediction.id, page.id)
+        await analysis_builder.record_prediction(unit.id, prediction.id, page.id, body.review_reason)
     return prediction
 
 
