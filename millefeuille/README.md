@@ -1,6 +1,6 @@
 # millefeuille
 
-![Version: 0.89.0](https://img.shields.io/badge/Version-0.89.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.92.0](https://img.shields.io/badge/AppVersion-0.92.0-informational?style=flat-square)
+![Version: 0.90.0](https://img.shields.io/badge/Version-0.90.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.93.0](https://img.shields.io/badge/AppVersion-0.93.0-informational?style=flat-square)
 
 A Helm chart to deploy millefeuille.
 
