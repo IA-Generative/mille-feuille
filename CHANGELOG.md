@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.93.0](https://github.com/IA-Generative/mille-feuille/compare/v0.92.0...v0.93.0) (2026-12-01)
+
+
+### Features
+
+* enregistrer les entités liées et les extraire ensemble ([342fdfa](https://github.com/IA-Generative/mille-feuille/commit/342fdfa7c42ca9b0d824883be5e4b40b5ca39b87))
+* **frontend:** conseiller le choix de la nature et la rédaction des définitions d'entités ([7c62295](https://github.com/IA-Generative/mille-feuille/commit/7c62295da91095e912257d4598cd7cbc57556da1))
+* **frontend:** lier les entités qu'on peut confondre (données simulées) ([1a2e2fb](https://github.com/IA-Generative/mille-feuille/commit/1a2e2fbb942ecda1fc696ed76559a39a8646ee48))
+* remplacer « GLiNER » par « simple » et « LLM » par « IA » à l'écran ([fa3d61a](https://github.com/IA-Generative/mille-feuille/commit/fa3d61ac6405368924650f663d8fa46ed998b7cc))
+* rendre une nouvelle entité sémantique par défaut ([a51513e](https://github.com/IA-Generative/mille-feuille/commit/a51513edea0dce7ea626059dec52437fd103e59d))
+
 ## [0.92.0](https://github.com/IA-Generative/mille-feuille/compare/v0.91.0...v0.92.0) (2026-12-01)
 
 
