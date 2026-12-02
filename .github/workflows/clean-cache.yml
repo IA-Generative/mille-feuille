@@ -23,6 +23,11 @@ jobs:
       pull-requests: read
     outputs:
       prs: ${{ steps.list.outputs.prs }}
+      batch-1: ${{ steps.list.outputs.batch-1 }}
+      batch-2: ${{ steps.list.outputs.batch-2 }}
+      batch-3: ${{ steps.list.outputs.batch-3 }}
+      batch-4: ${{ steps.list.outputs.batch-4 }}
+      batch-5: ${{ steps.list.outputs.batch-5 }}
       image-base: ${{ steps.image-base.outputs.IMAGE_BASE }}
     steps:
       - name: Compute image base
@@ -51,6 +56,14 @@ jobs:
           printf '%s\n' "$PRS" | jq -r '.[] | "  #\(.number) (\(.headRefName))"'
           echo "prs=$PRS" >> "$GITHUB_OUTPUT"
 
+          # A matrix is capped at 256 jobs and the image sweep runs one job per
+          # (pull request x service): 20 pull requests x 12 services = 240.
+          # `gh pr list` returns at most 100, hence 5 batches.
+          for N in 1 2 3 4 5; do
+            BATCH=$(printf '%s' "$PRS" | jq -c --argjson n "$N" '.[($n - 1) * 20 : $n * 20]')
+            echo "batch-$N=$BATCH" >> "$GITHUB_OUTPUT"
+          done
+
   sweep-caches:
     name: Sweep caches
     needs: list-closed-prs
@@ -66,17 +79,125 @@ jobs:
       PR_NUMBER: ${{ matrix.pr.number }}
       BRANCH_NAME: ${{ matrix.pr.headRefName }}
 
-  sweep-images:
-    name: Sweep images
+  sweep-images-1:
+    name: Sweep images (batch 1)
     needs: list-closed-prs
-    if: ${{ needs.list-closed-prs.outputs.prs != '[]' }}
+    if: ${{ needs.list-closed-prs.outputs.batch-1 != '[]' }}
     uses: dnum-mi/fabnum-cicd/.github/workflows/clean-images.yml@v0
     permissions:
       packages: write
     strategy:
       fail-fast: false
       matrix:
-        pr: ${{ fromJSON(needs.list-closed-prs.outputs.prs) }}
+        pr: ${{ fromJSON(needs.list-closed-prs.outputs.batch-1) }}
+        service:
+          - frontend
+          - ephemeral-frontend
+          - backend
+          - worker-document-process
+          - worker-classification
+          - worker-extraction
+          - worker-template-matching
+          - worker-ocr-layout
+          - worker-ocr
+          - worker-ocr-table
+          - worker-ocr-vision
+          - worker-document-render
+    with:
+      IMAGE: ${{ needs.list-closed-prs.outputs.image-base }}/${{ matrix.service }}:pr-${{ matrix.pr.number }}
+
+  sweep-images-2:
+    name: Sweep images (batch 2)
+    needs: list-closed-prs
+    if: ${{ needs.list-closed-prs.outputs.batch-2 != '[]' }}
+    uses: dnum-mi/fabnum-cicd/.github/workflows/clean-images.yml@v0
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.list-closed-prs.outputs.batch-2) }}
+        service:
+          - frontend
+          - ephemeral-frontend
+          - backend
+          - worker-document-process
+          - worker-classification
+          - worker-extraction
+          - worker-template-matching
+          - worker-ocr-layout
+          - worker-ocr
+          - worker-ocr-table
+          - worker-ocr-vision
+          - worker-document-render
+    with:
+      IMAGE: ${{ needs.list-closed-prs.outputs.image-base }}/${{ matrix.service }}:pr-${{ matrix.pr.number }}
+
+  sweep-images-3:
+    name: Sweep images (batch 3)
+    needs: list-closed-prs
+    if: ${{ needs.list-closed-prs.outputs.batch-3 != '[]' }}
+    uses: dnum-mi/fabnum-cicd/.github/workflows/clean-images.yml@v0
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.list-closed-prs.outputs.batch-3) }}
+        service:
+          - frontend
+          - ephemeral-frontend
+          - backend
+          - worker-document-process
+          - worker-classification
+          - worker-extraction
+          - worker-template-matching
+          - worker-ocr-layout
+          - worker-ocr
+          - worker-ocr-table
+          - worker-ocr-vision
+          - worker-document-render
+    with:
+      IMAGE: ${{ needs.list-closed-prs.outputs.image-base }}/${{ matrix.service }}:pr-${{ matrix.pr.number }}
+
+  sweep-images-4:
+    name: Sweep images (batch 4)
+    needs: list-closed-prs
+    if: ${{ needs.list-closed-prs.outputs.batch-4 != '[]' }}
+    uses: dnum-mi/fabnum-cicd/.github/workflows/clean-images.yml@v0
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.list-closed-prs.outputs.batch-4) }}
+        service:
+          - frontend
+          - ephemeral-frontend
+          - backend
+          - worker-document-process
+          - worker-classification
+          - worker-extraction
+          - worker-template-matching
+          - worker-ocr-layout
+          - worker-ocr
+          - worker-ocr-table
+          - worker-ocr-vision
+          - worker-document-render
+    with:
+      IMAGE: ${{ needs.list-closed-prs.outputs.image-base }}/${{ matrix.service }}:pr-${{ matrix.pr.number }}
+
+  sweep-images-5:
+    name: Sweep images (batch 5)
+    needs: list-closed-prs
+    if: ${{ needs.list-closed-prs.outputs.batch-5 != '[]' }}
+    uses: dnum-mi/fabnum-cicd/.github/workflows/clean-images.yml@v0
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.list-closed-prs.outputs.batch-5) }}
         service:
           - frontend
           - ephemeral-frontend
