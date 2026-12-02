@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.94.1](https://github.com/IA-Generative/mille-feuille/compare/v0.94.0...v0.94.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ci:** nettoyer les images des pr fermées par lots de 20 (limite de 256 jobs) ([0cd9f16](https://github.com/IA-Generative/mille-feuille/commit/0cd9f1652daae23213b4df010d0fa3d2afe66e02))
+
 ## [0.94.0](https://github.com/IA-Generative/mille-feuille/compare/v0.93.0...v0.94.0) (2026-12-01)
 
 
