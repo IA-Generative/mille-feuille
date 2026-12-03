@@ -14,7 +14,8 @@ export type UserTaskKind =
   | "helper_chat"
   | "document_summary"
   | "dossier_summary"
-  | "analyse_suggestion";
+  | "analyse_suggestion"
+  | "document_indexing";
 
 export type UserTaskStatus = "pending" | "running" | "success" | "failure";
 

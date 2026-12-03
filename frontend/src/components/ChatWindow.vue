@@ -99,6 +99,8 @@ const props = withDefaults(
     loadingMore?: boolean;
     /** Texte à placer dans la zone de saisie (ex : question reprise d'un autre chat). */
     prefill?: string;
+    /** Raison pour laquelle l'envoi est bloqué (documents pas encore prêts) ; vide quand le chat est disponible. */
+    blockedReason?: string | null;
   }>(),
   {
     streamEvents: () => [],
@@ -112,6 +114,7 @@ const props = withDefaults(
     hasMore: false,
     loadingMore: false,
     prefill: "",
+    blockedReason: null,
   },
 );
 
@@ -379,7 +382,7 @@ function onFilesSelected(event: Event) {
 
 function submit() {
   const content = draft.value.trim();
-  if (!content || props.isRunning) return;
+  if (!content || props.isRunning || props.blockedReason) return;
   following = true;
   foundId.value = null;
   emit("submit", content);
@@ -595,17 +598,17 @@ defineExpose({ resizeTextarea, showMessage });
             ref="textareaRef"
             v-model="draft"
             class="chat-window__textarea"
-            :placeholder="placeholder"
+            :placeholder="blockedReason || placeholder"
             aria-label="Message"
             rows="1"
-            :disabled="isRunning"
+            :disabled="isRunning || !!blockedReason"
             @input="resizeTextarea"
             @keydown.enter.exact.prevent="submit"
           />
           <button
             type="submit"
             class="chat-window__send"
-            :disabled="isRunning || !draft.trim()"
+            :disabled="isRunning || !!blockedReason || !draft.trim()"
             aria-label="Envoyer"
           >
             <VIcon name="ri-arrow-up-line" />
