@@ -18,6 +18,7 @@
   "dependencies": {
     "@gouvfr/dsfr": "^1.15.4",
     "@gouvminint/vue-dsfr": "^9.0.0",
+    "@iconify/vue": "^5.0.0",
     "@sigma/layer-webgl": "^4.0.0",
     "@sigma/node-border": "^4.0.0",
     "@sigma/node-image": "^4.0.2",
