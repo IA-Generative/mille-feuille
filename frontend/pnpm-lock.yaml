@@ -17,6 +17,9 @@ importers:
       '@gouvminint/vue-dsfr':
         specifier: ^9.0.0
         version: 9.0.0(@iconify/vue@5.0.3(vue@3.5.46(typescript@6.0.3)))(vue-router@5.5.1(@vue/compiler-sfc@3.5.46)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.10))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))
+      '@iconify/vue':
+        specifier: ^5.0.0
+        version: 5.0.3(vue@3.5.46(typescript@6.0.3))
       '@sigma/layer-webgl':
         specifier: ^4.0.0
         version: 4.0.0(sigma@4.0.6(graphology-types@0.24.8))
