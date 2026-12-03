@@ -815,6 +815,42 @@ class DossierRepository:
         # contexte async à la sérialisation - même raison que add_page.
         return step
 
+    async def has_text_to_analyse(self, dossier_id: uuid.UUID) -> bool:
+        """Faux seulement si le dossier a des documents, que toutes leurs extractions sont finies et que ni l'une ni
+        l'autre n'a produit de texte (fichier illisible, pages blanches) : il n'y a alors rien à analyser. Un dossier
+        sans document, ou dont une extraction est encore en cours, se lance comme avant."""
+        unfinished = (TextExtractionStatus.EN_ATTENTE, TextExtractionStatus.EN_COURS)
+        documents = await self.db.scalar(
+            select(func.count()).select_from(DossierDocument).where(DossierDocument.dossier_id == dossier_id)
+        )
+        if not documents:
+            return True
+        in_progress = await self.db.scalar(
+            select(func.count())
+            .select_from(DossierDocument)
+            .where(DossierDocument.dossier_id == dossier_id, DossierDocument.text_extraction_status.in_(unfinished))
+        )
+        if in_progress:
+            return True
+        with_text = await self.db.scalar(
+            select(func.count())
+            .select_from(DocumentPage)
+            .join(DossierDocument, DocumentPage.dossier_document_id == DossierDocument.id)
+            .where(DossierDocument.dossier_id == dossier_id, func.length(func.trim(DocumentPage.content)) > 0)
+        )
+        return bool(with_text)
+
+    async def finish_without_text(self, dossier: Dossier, message: str) -> None:
+        """Termine tout de suite une exécution qui n'a rien à analyser : chaque étape se clôt avec un avertissement, le
+        dossier passe à terminé, et aucun worker ni agent n'est lancé."""
+        for step in list(dossier.execution_steps):
+            self.db.add(ExecutionLog(execution_step_id=step.id, level=ExecutionLogLevel.WARNING, message=message))
+            step.status = ExecutionStepStatus.TERMINE
+            step.ended_at = datetime.now(UTC)
+            await finish_step_task(self.db, step)
+        await self._complete_dossier_if_all_steps_done(dossier.id)
+        await self.db.commit()
+
     async def _complete_dossier_if_all_steps_done(self, dossier_id: uuid.UUID) -> None:
         """Rien ne faisait jusqu'ici la synthèse "toutes les étapes sont
         terminées -> le Dossier lui-même est terminé" : le worker complète

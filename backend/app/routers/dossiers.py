@@ -795,6 +795,12 @@ async def launch_dossier_for(
     if analyse is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Analyse introuvable")
     await dossier_repository.launch(dossier, analyse, actor=actor)
+    if not await dossier_repository.has_text_to_analyse(dossier.id):
+        # Rien à lire (aucun fichier, ou aucun texte extrait) : ni worker ni agent, qui tourneraient dans le vide.
+        await dossier_repository.finish_without_text(
+            dossier, "Aucun texte disponible dans les documents : étape non exécutée."
+        )
+        return dossier
     # Dépose les tâches de classification et d'extraction sur leurs files
     # dédiées : chaque worker traite chaque page (VLM + LLM) et dépose les
     # prédictions via l'API interne. Les tâches sont indépendantes et
