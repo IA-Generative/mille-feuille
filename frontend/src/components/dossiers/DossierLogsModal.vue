@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import AppModal from "@/components/AppModal.vue";
 import { asText, durationLabel, filterLines, useDossierLogs, type LogFilter } from "@/composables/useDossierLogs";
@@ -17,18 +17,25 @@ const shown = computed(() => {
   return past ? past.tasks : [...extractions.value, ...tasks.value];
 });
 const filter = ref<LogFilter>("all");
+// "" : toutes les tâches ; sinon l'identifiant de la seule tâche affichée.
+const taskId = ref("");
+const visible = computed(() => (taskId.value ? shown.value.filter((task) => task.id === taskId.value) : shown.value));
+// Une autre exécution n'a pas les mêmes tâches : on revient à « Toutes » si celle choisie n'y est plus.
+watch(shown, (list) => {
+  if (taskId.value && !list.some((task) => task.id === taskId.value)) taskId.value = "";
+});
 const copied = ref(false);
 
 onMounted(load);
 useLiveRefresh(() => running.value, load);
 
 async function copy() {
-  await navigator.clipboard.writeText(asText(shown.value, filter.value));
+  await navigator.clipboard.writeText(asText(visible.value, filter.value));
   copied.value = true;
 }
 
 const actions = computed(() => [
-  { label: copied.value ? "Copié" : "Copier", disabled: !shown.value.length, onClick: copy },
+  { label: copied.value ? "Copié" : "Copier", disabled: !visible.value.length, onClick: copy },
   { label: "Fermer", secondary: true, onClick: () => emit("close") },
 ]);
 
@@ -47,6 +54,13 @@ const dateTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", 
         <option v-for="run in history" :key="run.id" :value="run.id">Du {{ dateTime(run.startedAt) }}</option>
       </select>
     </label>
+    <label v-if="shown.length > 1" class="dl__filter">
+      <span>Tâche</span>
+      <select v-model="taskId" class="fr-select" @change="copied = false">
+        <option value="">Toutes</option>
+        <option v-for="task in shown" :key="task.id" :value="task.id">{{ task.label }}</option>
+      </select>
+    </label>
     <label class="dl__filter">
       <span>Afficher</span>
       <select v-model="filter" class="fr-select" @change="copied = false">
@@ -60,7 +74,7 @@ const dateTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", 
     <p v-if="isLoading" class="dl__muted" role="status">Chargement…</p>
     <p v-else-if="!shown.length && !error" class="dl__muted">Aucune tâche : ce dossier n'a pas encore été lancé.</p>
 
-    <section v-for="task in shown" :key="task.id" class="dl__task">
+    <section v-for="task in visible" :key="task.id" class="dl__task">
       <header class="dl__head">
         <h3 class="dl__title">{{ task.label }}</h3>
         <DsfrBadge :label="STATUS_LABELS[task.status]" :type="STATUS_TYPES[task.status]" small />
