@@ -19,6 +19,7 @@ from app.agent.tools import NotIndexedError, SearchHit
 from app.db import async_session_factory
 from app.repositories.dossier_repository import DossierRepository
 from app.services import chat_stream
+from app.services.user_task_service import indexing_task_id
 from tests.test_conversation_tools import analyse_with_tools, open_chat
 
 CONTENT = "Le loyer mensuel est de 800 euros, charges comprises."
@@ -28,6 +29,8 @@ CONTENT = "Le loyer mensuel est de 800 euros, charges comprises."
 def _no_dispatch_no_usage(monkeypatch: pytest.MonkeyPatch) -> None:
     # Le message de la personne ne lance pas le travail tout seul : le test le lance, sur la boucle de l'application.
     monkeypatch.setattr("app.routers.dossiers.dispatch_chat_response", lambda *args: None)
+    monkeypatch.setattr("app.routers.internal.dispatch_document_summary", lambda *args: None)
+    monkeypatch.setattr("app.routers.internal.dispatch_index_document", lambda *args: None)
 
     async def no_usage(*args: object, **kwargs: object) -> None:
         return None
@@ -113,6 +116,16 @@ def setup_chat(client: TestClient, text: str = CONTENT) -> dict:
         json={"page_number": 1, "content": text},
         headers={"X-App-Token": "dev-only-worker-token-not-for-prod"},
     ).json()
+    # Le chat attend que le texte soit extrait puis les pages indexées : les workers l'ont fait.
+    worker = {"X-App-Token": "dev-only-worker-token-not-for-prod"}
+    client.put(
+        f"/api/internal/documents/{document['id']}/extraction-status", json={"status": "terminé"}, headers=worker
+    )
+    client.put(
+        f"/api/internal/user-tasks/{indexing_task_id(uuid.UUID(document['id']))}",
+        json={"status": "success"},
+        headers=worker,
+    )
     client.post(
         f"/api/dossiers/{dossier_id}/conversations/{conversation_id}/messages", json={"content": "Quel est le loyer ?"}
     )
@@ -293,3 +306,32 @@ def test_the_sse_stream_carries_the_answer_as_it_is_written(
     ]
     assert "".join(e["data"]["text"] for e in received if e["kind"] == "delta") == "800 euros."
     assert [e["kind"] for e in received if e["kind"] != "delta"] == ["tool_call", "tool_result", "done"]
+
+
+def test_the_chat_waits_for_the_text_then_the_embedding_of_the_documents(client: TestClient) -> None:
+    dossier_id, conversation_id = open_chat(client, analyse_with_tools(client, ["calculatrice"]))
+    client.post(
+        f"/api/dossiers/{dossier_id}/documents", files=[("files", ("bail.pdf", b"fake-bytes", "application/pdf"))]
+    )
+    document = client.get(f"/api/dossiers/{dossier_id}").json()["documents"][0]
+    worker = {"X-App-Token": "dev-only-worker-token-not-for-prod"}
+    url = f"/api/dossiers/{dossier_id}/conversations/{conversation_id}/messages"
+    readiness = f"/api/dossiers/{dossier_id}/chat-readiness"
+
+    assert client.get(readiness).json() == {"ready": False, "extracting": 1, "indexing": 0}
+    refused = client.post(url, json={"content": "Quel est le loyer ?"})
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "documents_en_preparation"
+
+    client.put(
+        f"/api/internal/documents/{document['id']}/extraction-status", json={"status": "terminé"}, headers=worker
+    )
+    assert client.get(readiness).json() == {"ready": False, "extracting": 0, "indexing": 1}
+    assert client.post(url, json={"content": "Quel est le loyer ?"}).status_code == 409
+
+    client.put(
+        f"/api/internal/user-tasks/{indexing_task_id(uuid.UUID(document['id']))}",
+        json={"status": "success"},
+        headers=worker,
+    )
+    assert client.get(readiness).json() == {"ready": True, "extracting": 0, "indexing": 0}
+    assert client.post(url, json={"content": "Quel est le loyer ?"}).status_code == 200

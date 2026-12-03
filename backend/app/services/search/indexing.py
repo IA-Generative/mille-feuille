@@ -47,8 +47,12 @@ async def _report_index(dossier_id: str, report: SearchIndexReport) -> None:
 
 async def _finish_task(document_id: str, error: str | None = None) -> None:
     """Clôt la tâche d'embedding du document dans le suivi de la personne."""
+    try:
+        task_id = indexing_task_id(uuid.UUID(document_id))
+    except ValueError:
+        return  # pas un document de la base : rien à suivre
     async with async_session_factory() as db:
-        await finish_document_task(db, indexing_task_id(uuid.UUID(document_id)), error=error)
+        await finish_document_task(db, task_id, error=error)
         await db.commit()
 
 
