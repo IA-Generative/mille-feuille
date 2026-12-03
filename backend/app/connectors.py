@@ -55,7 +55,17 @@ class S3Connector:
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_DEFAULT_REGION,
             verify=TlsSettings().verify,
-            config=BotoConfig(connect_timeout=2, read_timeout=2, retries={"max_attempts": 0}, client_cert=client_cert),
+            config=BotoConfig(
+                connect_timeout=2,
+                read_timeout=2,
+                retries={"max_attempts": 0},
+                client_cert=client_cert,
+                # Depuis boto3 1.36, un checksum est ajouté à chaque envoi par défaut. Les stockages compatibles S3
+                # (RustFS, MinIO, proxy mTLS) le refusent avec XAmzContentSHA256Mismatch : on ne le demande que
+                # quand l'opération l'exige.
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
         )
 
     def get_health(self) -> Health:
