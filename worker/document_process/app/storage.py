@@ -1,6 +1,10 @@
 import boto3
+from botocore.config import Config
 
 from app.config import settings
+
+# boto3 ajoute un checksum à chaque envoi depuis la 1.36 ; le stockage le refuse (XAmzContentSHA256Mismatch).
+CHECKSUMS = {"request_checksum_calculation": "when_required", "response_checksum_validation": "when_required"}
 
 
 class RustFsStorage:
@@ -14,6 +18,7 @@ class RustFsStorage:
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             verify=settings.ssl_verify,
+            config=Config(**CHECKSUMS),
         )
         self._bucket = settings.AWS_S3_BUCKET_NAME
 
