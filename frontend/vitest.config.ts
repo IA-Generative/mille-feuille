@@ -18,7 +18,7 @@ export default mergeConfig(
         provider: "v8",
         reporter: ["text", "lcov", "html"],
         include: ["src/**/*.{ts,vue}"], // sans ça, les fichiers jamais importés ne comptent pas
-        exclude: ["src/test/**", "src/main.ts", "src/**/*.d.ts", "src/**/*.test.ts"],
+        exclude: ["src/test/**", "src/main.ts", "src/icons.ts", "src/**/*.d.ts", "src/**/*.test.ts"], // icons.ts : généré
         // Plancher global : juste en dessous de la couverture mesurée (voir « Couverture » dans README.md).
         // Mesure de départ : instructions 0,21 %, branches 0,04 %, fonctions 0,24 %, lignes 0,24 %.
         thresholds: { statements: 0.2, branches: 0.03, functions: 0.2, lines: 0.2 },

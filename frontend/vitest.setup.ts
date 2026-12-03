@@ -1,10 +1,12 @@
-import VueDsfr from "@gouvminint/vue-dsfr";
+import VueDsfr, { createVueDsfrIconPlugin } from "@gouvminint/vue-dsfr";
 import { cleanup } from "@testing-library/vue";
 import { config } from "@vue/test-utils";
 import { afterEach, beforeEach, vi } from "vitest";
 
+import collections from "./src/icons";
+
 // Identique à main.ts : mêmes noms (DsfrButton, DsfrInput, DsfrAlert, VIcon…), mêmes icônes. Zéro doublure.
-config.global.plugins = [VueDsfr];
+config.global.plugins = [VueDsfr, createVueDsfrIconPlugin(collections, { preferOffline: true })];
 
 // Remplace apiFetch dans tous les fichiers de test. ApiError et userMessage restent les vrais.
 // Pour tester api.ts lui-même : await vi.importActual("@/utils/api").
