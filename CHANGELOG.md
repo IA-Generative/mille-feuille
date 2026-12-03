@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.97.0](https://github.com/IA-Generative/mille-feuille/compare/v0.96.0...v0.97.0) (2026-12-03)
+
+
+### Features
+
+* **dossiers:** terminer le lancement sans agents quand les documents n'ont aucun texte ([a95b718](https://github.com/IA-Generative/mille-feuille/commit/a95b718c35ccb2d827078d041cb1afc3ac042631))
+* **worker:** terminer l'extraction avec un avertissement si le fichier ou le texte manque ([7be18bc](https://github.com/IA-Generative/mille-feuille/commit/7be18bc6787d23d197322600dd2f0f2487d7666f))
+
 ## [0.96.0](https://github.com/IA-Generative/mille-feuille/compare/v0.95.0...v0.96.0) (2026-12-03)
 
 
