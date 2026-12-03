@@ -100,6 +100,60 @@ def test_extract_document_text_writes_pages_bboxes_screenshots_and_status(monkey
     assert sent_tasks == []
 
 
+def _backend(monkeypatch, status_bodies: list[dict], journal: list[dict]) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content) if request.content else {}
+        if request.url.path.endswith("/extraction-status"):
+            status_bodies.append(body)
+            return httpx.Response(200, json={"id": "doc-1", **body})
+        if request.url.path.endswith("/logs"):
+            journal.append(body)
+            return httpx.Response(204)
+        if request.url.path.endswith("/pages"):
+            return httpx.Response(200, json={"id": "page-1"})
+        return httpx.Response(200, json={"id": "doc-1", "name": "cni.pdf", "s3_key": "dossiers/x/cni.pdf"})
+
+    monkeypatch.setattr(
+        api_client,
+        "get_client",
+        lambda: httpx.Client(base_url="http://backend/api/internal", transport=httpx.MockTransport(handler)),
+    )
+
+
+def test_a_file_missing_from_the_storage_ends_the_extraction_with_a_warning(monkeypatch) -> None:
+    from botocore.exceptions import ClientError
+
+    status_bodies: list[dict] = []
+    journal: list[dict] = []
+    _backend(monkeypatch, status_bodies, journal)
+
+    def forbidden(key):
+        raise ClientError({"Error": {"Code": "403", "Message": "Forbidden"}}, "GetObject")
+
+    monkeypatch.setattr("app.tasks.storage.get_object", forbidden)
+
+    extract_document_text.run("doc-1")  # ne lève pas : la tâche ne doit pas être relancée
+
+    assert [body["status"] for body in status_bodies] == ["en_cours", "terminé"]
+    assert [line["level"] for line in journal] == ["warning"] and "indisponible" in journal[0]["message"]
+
+
+def test_a_document_without_text_ends_with_a_warning(monkeypatch) -> None:
+    status_bodies: list[dict] = []
+    journal: list[dict] = []
+    _backend(monkeypatch, status_bodies, journal)
+    monkeypatch.setattr("app.tasks.storage.get_object", lambda key: b"%PDF-vide")
+    blank = ParseResult(
+        pages=[ParsedPage(page_num=1, width=100, height=100, text="  ", blocks=[])], text="", total_pages=1
+    )
+    monkeypatch.setattr("app.tasks.parse_file", lambda data: blank)
+
+    extract_document_text.run("doc-1")
+
+    assert [body["status"] for body in status_bodies] == ["en_cours", "terminé"]
+    assert journal[-1] == {"level": "warning", "message": "Aucun texte extrait de ce document"}
+
+
 def test_extract_document_text_reports_failure_status(monkeypatch) -> None:
     status_bodies: list[dict] = []
 
