@@ -104,6 +104,17 @@ def use_searcher(monkeypatch: pytest.MonkeyPatch, searcher: Searcher) -> None:
     monkeypatch.setattr(job, "DossierSearcher", lambda dossier_id: searcher)
 
 
+def documents_ready(client: TestClient, document_id: str) -> None:
+    """Le chat attend que le texte soit extrait puis les pages indexées : ce que font les workers."""
+    worker = {"X-App-Token": "dev-only-worker-token-not-for-prod"}
+    client.put(f"/api/internal/documents/{document_id}/extraction-status", json={"status": "terminé"}, headers=worker)
+    client.put(
+        f"/api/internal/user-tasks/{indexing_task_id(uuid.UUID(document_id))}",
+        json={"status": "success"},
+        headers=worker,
+    )
+
+
 def setup_chat(client: TestClient, text: str = CONTENT) -> dict:
     """Un dossier avec un document d'une page, et une conversation où la personne vient de poser sa question."""
     dossier_id, conversation_id = open_chat(client, analyse_with_tools(client, ["calculatrice"]))
@@ -116,16 +127,7 @@ def setup_chat(client: TestClient, text: str = CONTENT) -> dict:
         json={"page_number": 1, "content": text},
         headers={"X-App-Token": "dev-only-worker-token-not-for-prod"},
     ).json()
-    # Le chat attend que le texte soit extrait puis les pages indexées : les workers l'ont fait.
-    worker = {"X-App-Token": "dev-only-worker-token-not-for-prod"}
-    client.put(
-        f"/api/internal/documents/{document['id']}/extraction-status", json={"status": "terminé"}, headers=worker
-    )
-    client.put(
-        f"/api/internal/user-tasks/{indexing_task_id(uuid.UUID(document['id']))}",
-        json={"status": "success"},
-        headers=worker,
-    )
+    documents_ready(client, document["id"])
     client.post(
         f"/api/dossiers/{dossier_id}/conversations/{conversation_id}/messages", json={"content": "Quel est le loyer ?"}
     )
