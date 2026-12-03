@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.95.0](https://github.com/IA-Generative/mille-feuille/compare/v0.94.2...v0.95.0) (2026-12-03)
+
+
+### Features
+
+* **chat:** bloquer le chat jusqu'à l'embedding et suivre ocr/embedding dans les tâches ([afddbe0](https://github.com/IA-Generative/mille-feuille/commit/afddbe00cd441376cc8c5099bc73fbe44c1e2604))
+
+
+### Bug Fixes
+
+* **chat:** corriger les tests du chat et de l'indexation après la garde sur les documents ([b6b45a7](https://github.com/IA-Generative/mille-feuille/commit/b6b45a78f5a25ddde8a4ffe4930ac67933286379))
+* **chat:** marquer les documents prêts dans les tests du chat des agents ([d536ecd](https://github.com/IA-Generative/mille-feuille/commit/d536ecd30d3cbf8cf90795d53ecbb5b5fff4e956))
+
 ## [0.94.2](https://github.com/IA-Generative/mille-feuille/compare/v0.94.1...v0.94.2) (2026-12-03)
 
 
