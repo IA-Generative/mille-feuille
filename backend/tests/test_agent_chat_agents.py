@@ -10,7 +10,7 @@ from app.agent import usage
 from app.agent.analysis_agents import AnalysisAgent, conversation_prompt, synthesis_of
 from app.agent.chat.agent_reply import mentioned
 from app.agent.chat.planner import agents_guide, parse
-from tests.test_agent_chat import Llm, Searcher, events, hit, messages, plan, run, use_searcher
+from tests.test_agent_chat import Llm, Searcher, documents_ready, events, hit, messages, plan, run, use_searcher
 from tests.test_conversation_tools import open_chat
 
 JURIST = {"name": "Juriste", "prompt": "Tu analyses les clauses juridiques du bail.", "tools": [], "output": True}
@@ -20,6 +20,8 @@ ACCOUNTANT = {"name": "Comptable", "prompt": "Tu vérifies les montants et les c
 @pytest.fixture(autouse=True)
 def _no_dispatch_no_usage(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.routers.dossiers.dispatch_chat_response", lambda *args: None)
+    monkeypatch.setattr("app.routers.internal.dispatch_document_summary", lambda *args: None)
+    monkeypatch.setattr("app.routers.internal.dispatch_index_document", lambda *args: None)
 
     async def no_usage(*args: object, **kwargs: object) -> None:
         return None
@@ -41,6 +43,7 @@ def setup_chat(client: TestClient, agents: list[dict], question: str = "Que dit 
         json={"page_number": 1, "content": "Résiliation avec un préavis de trois mois."},
         headers={"X-App-Token": "dev-only-worker-token-not-for-prod"},
     ).json()
+    documents_ready(client, document["id"])
     client.post(f"/api/dossiers/{dossier_id}/conversations/{conversation_id}/messages", json={"content": question})
     return {"dossier": dossier_id, "conversation": conversation_id, "document": document["id"], "page": page["id"]}
 
