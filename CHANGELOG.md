@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.94.2](https://github.com/IA-Generative/mille-feuille/compare/v0.94.1...v0.94.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **front:** correct installing dependecies ([a8eabdf](https://github.com/IA-Generative/mille-feuille/commit/a8eabdf2dac91ce939a260ed5f0ed48c96c5ab32))
+* **front:** install icons locally ([48fe1ce](https://github.com/IA-Generative/mille-feuille/commit/48fe1cee36ea93764e6c4cdd86651d4e06bf48e4))
+
 ## [0.94.1](https://github.com/IA-Generative/mille-feuille/compare/v0.94.0...v0.94.1) (2026-12-02)
 
 
