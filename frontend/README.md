@@ -7,7 +7,54 @@ pnpm install
 pnpm dev          # serveur de développement
 pnpm typecheck    # vue-tsc : application + fichiers de config Node
 pnpm build
+pnpm icons        # régénère src/icons.ts (voir « Icônes hors-ligne »)
 ```
+
+## Icônes hors-ligne
+
+Les icônes `ri-*` (Remix Icon) affichées par `<VIcon>` sont **embarquées dans l'application** : elles s'affichent sans
+accès à internet. Sans cela, vue-dsfr les télécharge une à une depuis l'API publique d'Iconify, et elles disparaissent
+sur un réseau isolé.
+
+Seules les icônes réellement utilisées sont embarquées (quelques dizaines de Ko), pas toute la collection (environ 1 Mo).
+Les icônes CSS du DSFR (`fr-icon-*`) et les SVG importés depuis `@gouvfr/dsfr` sont déjà locales : elles ne sont pas
+concernées.
+
+| Fichier | Rôle |
+|---|---|
+| `icons.source.ts` | **liste des icônes à embarquer** (noms sans le préfixe `ri-`). C'est le fichier à modifier. |
+| `src/icons.ts` | **généré** par `pnpm icons` à partir de la liste. À committer, à ne pas modifier à la main. |
+| `src/main.ts`, `vitest.setup.ts` | installent la collection avec `createVueDsfrIconPlugin(collections, { preferOffline: true })` |
+| `src/icons.test.ts` | vérifie que chaque `ri-*` du code est embarquée (et qu'aucune icône inutile ne l'est) |
+
+### Ajouter ou retirer une icône
+
+1. Utiliser l'icône dans le code (`<VIcon name="ri-…" />`, ou une constante comme dans `src/types/workers.ts`).
+2. Ajouter (ou retirer) son nom, **sans** le préfixe `ri-`, dans `icons.source.ts`. Les noms se trouvent sur
+   [remixicon.com](https://remixicon.com).
+3. Lancer `pnpm icons`.
+4. Committer `icons.source.ts` **et** `src/icons.ts`.
+
+Si on oublie, `src/icons.test.ts` échoue en indiquant l'icône concernée et le fichier qui l'utilise. Même chose si le
+code utilise un nom qui n'existe pas dans Remix Icon : `pnpm icons` ignore sans rien dire les noms inconnus, c'est le
+test qui le révèle.
+
+Pendant `pnpm icons`, une erreur ESLint (`couldn't find an eslint.config.*`) s'affiche : elle est sans conséquence, le
+fichier est bien généré (message « Les icônes ont été générées »).
+
+### Vérifier à la main
+
+1. `pnpm dev`, puis dans les DevTools, onglet *Network*, « Network request blocking » : bloquer `*api.iconify.design*`,
+   `*api.simplesvg.com*` et `*api.unisvg.com*`.
+2. Cocher « Disable cache » et recharger sans cache.
+3. Les icônes doivent rester affichées, sans aucune requête vers ces hôtes.
+
+### Docker
+
+Rien de particulier : l'image installe `@iconify-json/ri` (dépendance de développement) avec
+`pnpm install --frozen-lockfile`, et le build embarque `src/icons.ts`. Après l'ajout d'une dépendance, le conteneur de
+développement doit être reconstruit et son volume `node_modules` recréé :
+`docker compose down -v && docker compose up --build`.
 
 ## Tests unitaires
 
@@ -228,7 +275,8 @@ la mesure : elle n'aide pas à comprendre un test qui échoue (la sortie de `pnp
 
 - Tous les fichiers `src/**/*.ts` et `src/**/*.vue`, **y compris ceux qu'aucun test n'importe** (ils comptent pour 0 %).
   C'est pourquoi le chiffre de départ est très bas.
-- Sont exclus : `src/test/**` (les outils de test), les fichiers `*.test.ts`, `src/main.ts` et les `*.d.ts`.
+- Sont exclus : `src/test/**` (les outils de test), les fichiers `*.test.ts`, `src/main.ts`, `src/icons.ts` (fichier généré,
+  voir [Icônes](#icônes-hors-ligne)) et les `*.d.ts`.
 - Les seuils sont **globaux** (une valeur pour l'ensemble de `src/`), pas par fichier.
 
 #### Lire le résultat

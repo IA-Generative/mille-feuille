@@ -1,6 +1,7 @@
 import "@gouvfr/dsfr/dist/dsfr.min.css";
 import "@gouvfr/dsfr/dist/utility/icons/icons-system/icons-system.min.css";
-import VueDsfr from "@gouvminint/vue-dsfr";
+import VueDsfr, { createVueDsfrIconPlugin } from "@gouvminint/vue-dsfr";
+import collections from "./icons";
 import { createApp } from "vue";
 
 import App from "./App.vue";
@@ -14,4 +15,6 @@ initTheme();
 const app = createApp(App);
 app.use(router);
 app.use(VueDsfr);
+app.use(createVueDsfrIconPlugin(collections, { preferOffline: true }));
 app.mount("#app");
+
