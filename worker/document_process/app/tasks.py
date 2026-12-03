@@ -14,6 +14,7 @@ import hashlib
 import logging
 import time
 
+from botocore.exceptions import BotoCoreError, ClientError
 from liteparse.types import AnnotationRect, ParsedPage, TextItem, WordBox
 
 from app import api_client
@@ -116,7 +117,20 @@ def extract_document_text(self, document_id: str) -> None:
             document = api_client.get_document(client, document_id)
             logger.info("Extracting text for document %s (%s)", document_id, document["name"])
 
-            data = storage.get_object(document["s3_key"])
+            try:
+                data = storage.get_object(document["s3_key"])
+            except (ClientError, BotoCoreError) as error:
+                # Le fichier n'est pas lisible dans le stockage (absent, accès refusé…) : il n'y a rien à extraire, on
+                # termine tout de suite avec un avertissement plutôt qu'un échec qui relance la tâche.
+                logger.warning("Document %s illisible dans le stockage : %s", document_id, error)
+                api_client.journal(
+                    client,
+                    document_id,
+                    f"Fichier indisponible dans le stockage, aucun texte extrait : {error}",
+                    "warning",
+                )
+                api_client.set_extraction_status(client, document_id, status="terminé")
+                return
 
             # Hash SHA-256 du contenu du fichier (issue #52) : les bytes
             # sont déjà en mémoire, c'est le moment idéal pour le calculer.
@@ -175,6 +189,9 @@ def extract_document_text(self, document_id: str) -> None:
                     + ("" if screenshot_key else ", sans capture"),
                     "info" if page.text.strip() else "warning",
                 )
+
+            if not any(page.text.strip() for page in result.pages):
+                api_client.journal(client, document_id, "Aucun texte extrait de ce document", "warning")
 
             logger.info("Extracted %d page(s) for document %s", len(result.pages), document_id)
         except Exception as error:
