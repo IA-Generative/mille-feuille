@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.96.0](https://github.com/IA-Generative/mille-feuille/compare/v0.95.0...v0.96.0) (2026-12-03)
+
+
+### Features
+
+* **dossiers:** filtrer le journal des tâches par tâche ([4ddc9a2](https://github.com/IA-Generative/mille-feuille/commit/4ddc9a2e77f26d3968cf0dcbcf519e135559557d))
+
+
+### Bug Fixes
+
+* **backend:** ne calculer les checksums s3 que lorsque l'opération l'exige ([7517c77](https://github.com/IA-Generative/mille-feuille/commit/7517c779a5fb487ad76afa06e10137d1b3945168))
+
 ## [0.95.0](https://github.com/IA-Generative/mille-feuille/compare/v0.94.2...v0.95.0) (2026-12-03)
 
 
