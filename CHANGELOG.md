@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.97.1](https://github.com/IA-Generative/mille-feuille/compare/v0.97.0...v0.97.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **worker:** ne calculer les checksums s3 que lorsque l'opération l'exige ([da79f68](https://github.com/IA-Generative/mille-feuille/commit/da79f68a1f00c5928324bdc60e2abeb25bbb02e4))
+
 ## [0.97.0](https://github.com/IA-Generative/mille-feuille/compare/v0.96.0...v0.97.0) (2026-12-03)
 
 
