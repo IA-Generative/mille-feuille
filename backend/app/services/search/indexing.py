@@ -19,6 +19,7 @@ from app.models.search_index import IndexRebuild, IndexRebuildStatus, SearchInde
 from app.schemas.search_index import RebuildReport, SearchIndexReport
 from app.services.search import indexer
 from app.services.search import qdrant_store as store
+from app.services.user_task_service import finish_document_task, indexing_task_id
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,13 @@ async def _config(dossier_id: str):  # noqa: ANN202
 async def _report_index(dossier_id: str, report: SearchIndexReport) -> None:
     async with async_session_factory() as db:
         await _service(db).report_index(uuid.UUID(dossier_id), report)
+
+
+async def _finish_task(document_id: str, error: str | None = None) -> None:
+    """Clôt la tâche d'embedding du document dans le suivi de la personne."""
+    async with async_session_factory() as db:
+        await finish_document_task(db, indexing_task_id(uuid.UUID(document_id)), error=error)
+        await db.commit()
 
 
 async def _report_rebuild(rebuild_id: str, report: RebuildReport) -> None:
@@ -88,6 +96,7 @@ async def index_document(dossier_id: str, document_id: str) -> None:
         settings, fingerprint = config.effective, config.fingerprint
     if settings is None:
         logger.warning("Dossier %s non indexé : %s", dossier_id, config.problem)
+        await _finish_task(document_id, config.problem or "Réglages de recherche incomplets")
         return
     qdrant = store.get_client()
     collection = await asyncio.to_thread(store.active_collection, qdrant, dossier_id) or store.collection_name(
@@ -107,9 +116,11 @@ async def index_document(dossier_id: str, document_id: str) -> None:
     except Exception as error:
         logger.exception("Indexation du document %s impossible", document_id)
         await _report_index(dossier_id, SearchIndexReport(status=SearchIndexStatus.ERROR, error=str(error)[:500]))
+        await _finish_task(document_id, str(error)[:500])
         return
     total = await asyncio.to_thread(_count, qdrant, collection)
     await _report_index(dossier_id, SearchIndexReport(status=SearchIndexStatus.READY, chunk_count=total))
+    await _finish_task(document_id)
 
 
 async def rebuild_index(rebuild_id: str) -> None:

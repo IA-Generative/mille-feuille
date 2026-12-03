@@ -46,6 +46,7 @@ from app.models.document_page import PredictionKind
 from app.models.dossier import Dossier, DossierStatus, TextExtractionStatus
 from app.models.dossier_access import Visibility
 from app.models.dossier_event import DossierEventType
+from app.models.user_task import UserTaskKind
 from app.repositories.analyse_repository import AnalyseRepository
 from app.repositories.analysis_collaboration_repository import ElementLockedError
 from app.repositories.asked_zone_repository import AskedZoneRepository
@@ -105,6 +106,7 @@ from app.services.custom_fields import normalize_value, validate_value
 from app.services.ephemeral_results import to_extracted_pages
 from app.services.permissions import Permission
 from app.services.prediction_validation import AnalysisFrozenError, StaleResultError
+from app.services.user_task_service import chat_readiness, start_document_task
 
 router = APIRouter(
     prefix="/dossiers", tags=["Dossiers"], dependencies=[Depends(get_current_user), Depends(require_dossier_visible)]
@@ -639,6 +641,9 @@ async def add_documents(
     created = await repository.add_documents(dossier, documents)
     for document in created:
         dispatch_text_extraction(str(document.id))
+        await start_document_task(
+            db, user_id=user.user_id, kind=UserTaskKind.TEXT_EXTRACTION, document=document, dossier_id=dossier_id
+        )
         # Ni le nom ni le contenu du fichier : ce sont des données d'usager (#169).
         repository.events.add(
             dossier_id,
@@ -1103,6 +1108,16 @@ async def list_messages(
     return MessagePage(items=[_with_feedback(m, user.user_id) for m in messages], has_more=has_more)
 
 
+@router.get("/{dossier_id}/chat-readiness")
+async def get_chat_readiness(
+    dossier_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]
+) -> dict[str, int | bool]:
+    """Le chat est-il utilisable ? Faux tant que des documents attendent leur extraction de texte ou leur embedding."""
+    await _get_or_404(DossierRepository(db), dossier_id)
+    extracting, indexing = await chat_readiness(db, dossier_id)
+    return {"ready": not (extracting or indexing), "extracting": extracting, "indexing": indexing}
+
+
 @router.post(
     "/{dossier_id}/conversations/{conversation_id}/messages",
     response_model=MessageOut,
@@ -1119,6 +1134,16 @@ async def add_message(
     conversation = await repository.get_conversation(conversation_id)
     if conversation is None or conversation.dossier_id != dossier_id or conversation.user_id != user.user_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation introuvable")
+    extracting, indexing = await chat_readiness(db, dossier_id)
+    if extracting or indexing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "documents_en_preparation",
+                "message": "Les documents sont en cours de préparation (extraction du texte, embedding) : "
+                "le chat sera disponible quand ils seront prêts.",
+            },
+        )
     # Nettoie les événements de chat de l'exécution précédente : le
     # frontend SSE ne doit voir que les événements de cette nouvelle
     # exécution, pas ceux d'un run précédent.

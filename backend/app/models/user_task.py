@@ -21,6 +21,7 @@ class UserTaskKind(enum.StrEnum):
     DOCUMENT_SUMMARY = "document_summary"
     DOSSIER_SUMMARY = "dossier_summary"
     ANALYSE_SUGGESTION = "analyse_suggestion"
+    DOCUMENT_INDEXING = "document_indexing"
 
 
 class UserTaskStatus(enum.StrEnum):

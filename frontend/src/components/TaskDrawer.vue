@@ -14,7 +14,7 @@ import { computed, ref, toRef, watch } from "vue";
 import { useBackdropClose } from "@/composables/useBackdropClose";
 import { useDialogFocus } from "@/composables/useDialogFocus";
 import { useUserTasks } from "@/composables/useUserTasks";
-import type { UserTask, UserTaskStatus } from "@/types/userTask";
+import type { UserTask, UserTaskKind, UserTaskStatus } from "@/types/userTask";
 
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -31,10 +31,39 @@ watch(
   (open) => open && void refresh(),
 );
 
+// Filtre par type de tâche : « toutes » ou un groupe (extraction/OCR, embedding, analyse, chat…).
+type TaskFilter = "all" | "extraction" | "embedding" | "analysis" | "summary" | "chat";
+const filterGroups: Record<Exclude<TaskFilter, "all">, UserTaskKind[]> = {
+  extraction: ["text_extraction"],
+  embedding: ["document_indexing"],
+  analysis: ["classification", "entity_extraction", "agent_execution", "analyse_suggestion"],
+  summary: ["document_summary", "dossier_summary"],
+  chat: ["chat_response", "helper_chat"],
+};
+const filterLabels: Record<TaskFilter, string> = {
+  all: "Toutes",
+  extraction: "Extraction (OCR)",
+  embedding: "Embedding",
+  analysis: "Analyse",
+  summary: "Résumés",
+  chat: "Chat",
+};
+const filter = ref<TaskFilter>("all");
+const countOf = (f: TaskFilter) =>
+  f === "all" ? tasks.value.length : tasks.value.filter((t) => filterGroups[f].includes(t.kind)).length;
+// On ne propose que les filtres qui ont des tâches (plus « Toutes »).
+const availableFilters = computed(() =>
+  (Object.keys(filterLabels) as TaskFilter[]).filter((f) => f === "all" || countOf(f) > 0),
+);
+watch(availableFilters, (list) => {
+  if (!list.includes(filter.value)) filter.value = "all";
+});
+
 // Tâches triées : actives d'abord, puis par date de création décroissante.
 const sortedTasks = computed(() => {
   const isActive = (t: UserTask) => t.status === "pending" || t.status === "running";
-  return [...tasks.value].sort((a, b) => {
+  const shown = filter.value === "all" ? tasks.value : tasks.value.filter((t) => filterGroups[filter.value as Exclude<TaskFilter, "all">].includes(t.kind));
+  return [...shown].sort((a, b) => {
     const aActive = isActive(a);
     const bActive = isActive(b);
     if (aActive !== bActive) return aActive ? -1 : 1;
@@ -104,6 +133,21 @@ function targetLink(task: UserTask): string | null {
                 <VIcon name="ri-close-line" />
               </button>
             </header>
+
+            <!-- Filtres par type de tâche -->
+            <div v-if="availableFilters.length > 2" class="task-drawer__filters" role="group" aria-label="Filtrer par type de tâche">
+              <button
+                v-for="f in availableFilters"
+                :key="f"
+                type="button"
+                class="task-drawer__chip"
+                :class="{ 'task-drawer__chip--active': filter === f }"
+                :aria-pressed="filter === f"
+                @click="filter = f"
+              >
+                {{ filterLabels[f] }} <span class="task-drawer__chip-count">{{ countOf(f) }}</span>
+              </button>
+            </div>
 
             <!-- Corps -->
             <div class="task-drawer__body">
@@ -256,6 +300,44 @@ function targetLink(task: UserTask): string | null {
 .task-drawer__close:hover {
   background: var(--background-alt-grey-hover);
   color: var(--text-default-grey);
+}
+
+/* Filtres */
+.task-drawer__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0.625rem 1.25rem;
+  border-bottom: 1px solid var(--border-default-grey);
+  flex-shrink: 0;
+}
+
+.task-drawer__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border-default-grey);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-default-grey);
+  font-size: 0.75rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.task-drawer__chip:hover {
+  background: var(--background-alt-grey-hover);
+}
+
+.task-drawer__chip--active {
+  background: var(--background-action-high-blue-france);
+  border-color: transparent;
+  color: var(--text-inverted-blue-france);
+}
+
+.task-drawer__chip-count {
+  opacity: 0.7;
 }
 
 /* Corps */

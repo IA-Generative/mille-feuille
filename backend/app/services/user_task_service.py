@@ -13,14 +13,22 @@ Deux autres points d'entrée :
   faire évoluer le statut (PENDING → RUNNING → SUCCESS/FAILURE).
 """
 
+import uuid
 from collections.abc import Collection
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.dossier import Dossier, ExecutionStep, ExecutionStepKind, ExecutionStepStatus
+from app.models.dossier import (
+    Dossier,
+    DossierDocument,
+    ExecutionStep,
+    ExecutionStepKind,
+    ExecutionStepStatus,
+    TextExtractionStatus,
+)
 from app.models.user_task import UserTask, UserTaskKind, UserTaskStatus
 from app.schemas.user_task import UserTaskUpdateIn
 
@@ -35,6 +43,7 @@ _DEFAULT_LABELS: dict[UserTaskKind, str] = {
     UserTaskKind.DOCUMENT_SUMMARY: "Résumé de document",
     UserTaskKind.DOSSIER_SUMMARY: "Résumé du dossier",
     UserTaskKind.ANALYSE_SUGGESTION: "Suggestions d'analyse",
+    UserTaskKind.DOCUMENT_INDEXING: "Embedding du document",
 }
 
 
@@ -74,6 +83,50 @@ async def finish_step_task(db: AsyncSession, step: ExecutionStep) -> None:
             status=UserTaskStatus.FAILURE if failed else UserTaskStatus.SUCCESS,
             error=step.output if failed else None,
             ended_at=step.ended_at,
+        )
+    )
+
+
+def indexing_task_id(document_id: UUID) -> UUID:
+    """Identifiant de la tâche d'embedding d'un document, dérivé de celui du document (comme les étapes)."""
+    return uuid.uuid5(document_id, "indexation")
+
+
+async def start_document_task(
+    db: AsyncSession,
+    *,
+    user_id: str,
+    kind: UserTaskKind,
+    document,
+    dossier_id: UUID | None,  # noqa: ANN001
+) -> None:
+    """Tâche en cours pour un document (extraction de texte ou embedding), **sans valider**. L'identifiant est celui du
+    document (extraction) ou en dérive (embedding) : le worker n'a rien à mémoriser."""
+    task_id = document.id if kind == UserTaskKind.TEXT_EXTRACTION else indexing_task_id(document.id)
+    verb = "Extraction du texte" if kind == UserTaskKind.TEXT_EXTRACTION else "Embedding"
+    await db.merge(
+        UserTask(
+            id=task_id,
+            user_id=user_id,
+            kind=kind,
+            status=UserTaskStatus.RUNNING,
+            label=f"{verb} — {document.name}",
+            target_id=dossier_id,
+            target_type="dossier",
+            started_at=datetime.now(UTC),
+        )
+    )
+
+
+async def finish_document_task(db: AsyncSession, task_id: UUID, *, error: str | None = None) -> None:
+    """Clôt la tâche d'un document, **sans valider**. Sans effet si elle n'existe pas ou est déjà close."""
+    await db.execute(
+        update(UserTask)
+        .where(UserTask.id == task_id, UserTask.status.in_(_ACTIVE))
+        .values(
+            status=UserTaskStatus.FAILURE if error else UserTaskStatus.SUCCESS,
+            error=error,
+            ended_at=datetime.now(UTC),
         )
     )
 
@@ -166,3 +219,28 @@ async def get_task(db: AsyncSession, task_id: UUID, user_id: str) -> UserTask | 
     stmt = select(UserTask).where(UserTask.id == task_id, UserTask.user_id == user_id)
     result = await db.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def chat_readiness(db: AsyncSession, dossier_id: UUID) -> tuple[int, int]:
+    """(documents dont le texte n'est pas encore extrait, documents en cours d'embedding) : le chat répond quand les
+    deux sont à zéro, car il ne cherche que dans les pages indexées."""
+    extracting = await db.scalar(
+        select(func.count())
+        .select_from(DossierDocument)
+        .where(
+            DossierDocument.dossier_id == dossier_id,
+            DossierDocument.text_extraction_status.in_(
+                (TextExtractionStatus.EN_ATTENTE, TextExtractionStatus.EN_COURS)
+            ),
+        )
+    )
+    indexing = await db.scalar(
+        select(func.count())
+        .select_from(UserTask)
+        .where(
+            UserTask.target_id == dossier_id,
+            UserTask.kind == UserTaskKind.DOCUMENT_INDEXING,
+            UserTask.status.in_(_ACTIVE),
+        )
+    )
+    return extracting or 0, indexing or 0

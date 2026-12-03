@@ -10,6 +10,7 @@ from app.db import get_db
 from app.models.document_page import PredictionPassage
 from app.models.dossier import TextExtractionStatus
 from app.models.dossier_analysis import AnalysisUnitStatus
+from app.models.user_task import UserTask, UserTaskKind
 from app.repositories.analyse_repository import AnalyseRepository
 from app.repositories.asked_zone_repository import AskedZoneRepository
 from app.repositories.document_draft_repository import (
@@ -58,7 +59,7 @@ from app.services.execution_steps import complete_step
 from app.services.internal_analyse import build_internal_analyse
 from app.services.label_example_pages import ensure_pages
 from app.services.page_labels import page_label_ids, visual_matches
-from app.services.user_task_service import update_task
+from app.services.user_task_service import finish_document_task, start_document_task, update_task
 
 # Routes appelées par les workers Celery (pas par le navigateur) : le worker
 # dépose ici le résultat de son travail - logs en cours d'exécution, étape
@@ -109,6 +110,27 @@ async def add_document_log(
     await db.commit()
 
 
+async def _report_document_tasks(db: AsyncSession, document, body: TextExtractionStatusIn) -> None:  # noqa: ANN001
+    """Reporte l'extraction sur la tâche de la personne, et ouvre la tâche d'embedding quand le texte est prêt. Sans
+    tâche d'extraction (document ajouté sans personne), rien à suivre."""
+    if body.status not in (TextExtractionStatus.TERMINE, TextExtractionStatus.ECHEC):
+        return
+    task = await db.get(UserTask, document.id)
+    if task is None:
+        return
+    failed = body.status == TextExtractionStatus.ECHEC
+    await finish_document_task(db, document.id, error=(body.error or "Extraction en échec") if failed else None)
+    if body.status == TextExtractionStatus.TERMINE and document.dossier_id:
+        await start_document_task(
+            db,
+            user_id=task.user_id,
+            kind=UserTaskKind.DOCUMENT_INDEXING,
+            document=document,
+            dossier_id=document.dossier_id,
+        )
+    await db.commit()
+
+
 @router.put("/documents/{document_id}/extraction-status", response_model=DossierDocumentOut)
 async def set_document_extraction_status(
     document_id: uuid.UUID,
@@ -120,6 +142,7 @@ async def set_document_extraction_status(
     if document is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable")
     await repository.set_text_extraction_status(document, body.status, body.error)
+    await _report_document_tasks(db, document, body)
     if body.status == TextExtractionStatus.TERMINE and document.dossier_id:
         # Les pages sont écrites : le texte du document est résumé (issue #52) puis indexé dans la recherche du
         # dossier (découpage, embeddings, Qdrant).

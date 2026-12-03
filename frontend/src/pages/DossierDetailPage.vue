@@ -30,6 +30,7 @@ import ExecutionDetailModal from "@/components/dossiers/ExecutionDetailModal.vue
 import FeedbackReasonsModal from "@/components/dossiers/FeedbackReasonsModal.vue";
 import { useAnalyses } from "@/composables/useAnalyses";
 import { useChatStream } from "@/composables/useChatStream";
+import { useChatReadiness } from "@/composables/useChatReadiness";
 import ChatProposals from "@/components/analysis/ChatProposals.vue";
 import { userMessage } from "@/utils/api";
 import { parseAssistantSuggestion, parseMessageMarkers } from "@/utils/assistantSuggestion";
@@ -158,7 +159,7 @@ onBeforeUnmount(() => releaseDossierScreenshots(dossierId));
 
 async function onDocumentsAdded(count: number) {
   addedSinceSuggestions.value += count;
-  await Promise.all([fetchDossier(dossierId), loadDocumentSources()]);
+  await Promise.all([fetchDossier(dossierId), loadDocumentSources(), refreshChatReadiness()]);
 }
 
 async function onChangeDocumentSource(documentId: string, sourceId: string | null) {
@@ -173,6 +174,9 @@ async function onSuggestAnalyse() {
 
 // Source citée par l'assistant, ouverte dans une modale (page + passage surligné).
 const viewedSource = ref<ChatWindowSource | null>(null);
+
+// Le chat attend que les documents soient lus (OCR) puis indexés (embedding).
+const { blockedReason: chatBlockedReason, refresh: refreshChatReadiness } = useChatReadiness(computed(() => dossierId));
 
 // Un texte placé dans la zone de saisie du chat (la mention d'un agent, @Nom) : on la vide aussitôt pour que
 // choisir deux fois le même agent la replace.
@@ -729,6 +733,7 @@ async function onDeleteConversation() {
       :stream-text="chatStreamText"
       :is-running="isChatRunning"
       :prefill="chatPrefill"
+      :blocked-reason="chatBlockedReason"
       page-composer
       :show-file-attach="can('dossier.edit')"
       intro-title="Alimenter l'analyse"
