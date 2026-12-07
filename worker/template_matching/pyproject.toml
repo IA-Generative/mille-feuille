@@ -1,6 +1,6 @@
 [project]
 name = "mille-feuille-worker-template-matching"
-version = "0.97.1"
+version = "0.97.2"
 description = "Worker Celery : classification visuelle par les exemples des labels et report des zones (ONNX, CPU)"
 requires-python = ">=3.12"
 dependencies = [

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.97.2](https://github.com/IA-Generative/mille-feuille/compare/v0.97.1...v0.97.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **front:** nettoyer le HTML du rendu Markdown ([86bda24](https://github.com/IA-Generative/mille-feuille/commit/86bda24299125825414593b632c47a2cb9a2cd28))
+
 ## [0.97.1](https://github.com/IA-Generative/mille-feuille/compare/v0.97.0...v0.97.1) (2026-12-03)
 
 
