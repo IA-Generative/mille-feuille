@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.97.3](https://github.com/IA-Generative/mille-feuille/compare/v0.97.2...v0.97.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* **front:** announce when entities and labels are added or deleted ([b562598](https://github.com/IA-Generative/mille-feuille/commit/b56259869e7270e626d6fa0621db3e86e1d85136))
+
 ## [0.97.2](https://github.com/IA-Generative/mille-feuille/compare/v0.97.1...v0.97.2) (2026-12-07)
 
 
