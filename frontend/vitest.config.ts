@@ -19,9 +19,19 @@ export default mergeConfig(
         reporter: ["text", "lcov", "html"],
         include: ["src/**/*.{ts,vue}"], // sans ça, les fichiers jamais importés ne comptent pas
         exclude: ["src/test/**", "src/main.ts", "src/icons.ts", "src/**/*.d.ts", "src/**/*.test.ts"], // icons.ts : généré
-        // Plancher global : juste en dessous de la couverture mesurée (voir « Couverture » dans README.md).
+        // Planchers : juste en dessous de la couverture mesurée, arrondie vers le bas (voir « Couverture » dans README.md).
         // Mesure de départ : instructions 0,21 %, branches 0,04 %, fonctions 0,24 %, lignes 0,24 %.
-        thresholds: { statements: 0.2, branches: 0.03, functions: 0.2, lines: 0.2 },
+        // Mesure actuelle (global) : instructions 72,22 %, branches 64,30 %, fonctions 62,17 %, lignes 74,43 %.
+        thresholds: {
+          statements: 72,
+          branches: 64,
+          functions: 62,
+          lines: 74,
+          // Un seuil par dossier : une baisse dans utils/ ou composables/ ne peut plus se cacher derrière le global.
+          // Mesure actuelle : utils/ 96,59 / 95,07 / 94,37 / 98,26 ; composables/ 76,56 / 66,55 / 73,57 / 79,92.
+          "src/utils/**": { statements: 96, branches: 95, functions: 94, lines: 98 },
+          "src/composables/**": { statements: 76, branches: 66, functions: 73, lines: 79 },
+        },
       },
     },
   }),
