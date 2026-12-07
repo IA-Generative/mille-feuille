@@ -21,16 +21,16 @@ export default mergeConfig(
         exclude: ["src/test/**", "src/main.ts", "src/icons.ts", "src/**/*.d.ts", "src/**/*.test.ts"], // icons.ts : généré
         // Planchers : juste en dessous de la couverture mesurée, arrondie vers le bas (voir « Couverture » dans README.md).
         // Mesure de départ : instructions 0,21 %, branches 0,04 %, fonctions 0,24 %, lignes 0,24 %.
-        // Mesure actuelle (global) : instructions 74,10 %, branches 66,48 %, fonctions 64,33 %, lignes 75,82 %.
+        // Mesure actuelle (global) : instructions 75,45 %, branches 67,53 %, fonctions 65,65 %, lignes 77,32 %.
         thresholds: {
-          statements: 74,
-          branches: 66,
-          functions: 64,
-          lines: 75,
+          statements: 75,
+          branches: 67,
+          functions: 65,
+          lines: 77,
           // Un seuil par dossier : une baisse dans utils/ ou composables/ ne peut plus se cacher derrière le global.
-          // Mesure actuelle : utils/ 96,59 / 95,07 / 94,37 / 98,26 ; composables/ 81,81 / 75,36 / 78,88 / 83,40.
+          // Mesure actuelle : utils/ 96,59 / 95,07 / 94,37 / 98,26 ; composables/ 82,97 / 76,20 / 80,27 / 84,55.
           "src/utils/**": { statements: 96, branches: 95, functions: 94, lines: 98 },
-          "src/composables/**": { statements: 81, branches: 75, functions: 78, lines: 83 },
+          "src/composables/**": { statements: 82, branches: 76, functions: 80, lines: 84 },
         },
       },
     },
