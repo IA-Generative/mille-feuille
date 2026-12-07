@@ -105,11 +105,14 @@ function addEntity() {
   });
   editingId.value = draftEntities.value[draftEntities.value.length - 1].id;
   reveal(editingId.value);
+  announce("Entité ajoutée.");
 }
 
 function removeEntity(id: string) {
+  const name = draftEntities.value.find((entity) => entity.id === id)?.name || "sans nom";
   draftEntities.value = draftEntities.value.filter((entity) => entity.id !== id);
   if (editingId.value === id) editingId.value = null;
+  announce(`Entité « ${name} » supprimée.`);
 }
 
 async function applySuggestions(model: string | null) {
