@@ -219,8 +219,7 @@ describe("PromptEditor : contenus limites", () => {
     expect(screen.getByText("a < b & c > d")).toBeTruthy();
   });
 
-  // Défaut connu (sécurité) : le HTML du prompt est injecté tel quel dans l'aperçu (MarkdownText, v-html).
-  it.fails("n'injecte pas le HTML saisi dans la page", () => {
+    it("n'injecte pas le HTML saisi dans la page", () => {
     const { container } = setup({ prompt: 'Texte <img src="x" onerror="alert(1)">' });
     expect(container.querySelector("img[onerror]")).toBeNull();
   });
