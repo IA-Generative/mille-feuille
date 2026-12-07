@@ -277,7 +277,8 @@ la mesure : elle n'aide pas à comprendre un test qui échoue (la sortie de `pnp
   C'est pourquoi le chiffre de départ est très bas.
 - Sont exclus : `src/test/**` (les outils de test), les fichiers `*.test.ts`, `src/main.ts`, `src/icons.ts` (fichier généré,
   voir [Icônes](#icônes-hors-ligne)) et les `*.d.ts`.
-- Les seuils sont **globaux** (une valeur pour l'ensemble de `src/`), pas par fichier.
+- Les seuils sont **globaux** (une valeur pour l'ensemble de `src/`), plus un seuil propre à `src/utils/` et un autre à
+  `src/composables/`. Il n'y en a pas par fichier.
 
 #### Lire le résultat
 
@@ -299,15 +300,21 @@ supprimer sans conséquence.
 #### Seuils actuels
 
 `pnpm test:coverage` se termine en erreur (code 1) quand une valeur passe sous son seuil, avec un message de la forme
-`Coverage for lines (x%) does not meet global threshold (y%)`.
+`Coverage for lines (x%) does not meet global threshold (y%)` (ou `… does not meet "src/utils/**" threshold (y%)` quand
+c'est un dossier qui passe sous son seuil).
 
 | | Instructions | Branches | Fonctions | Lignes |
 |---|---|---|---|---|
-| Valeur de départ mesurée | 0,21 % | 0,04 % | 0,24 % | 0,24 % |
-| Seuil fixé (juste en dessous) | 0,2 % | 0,03 % | 0,2 % | 0,2 % |
+| Valeur de départ mesurée (global) | 0,21 % | 0,04 % | 0,24 % | 0,24 % |
+| Mesure actuelle (global) | 72,22 % | 64,30 % | 62,17 % | 74,43 % |
+| **Seuil global** (juste en dessous) | 72 % | 64 % | 62 % | 74 % |
+| Mesure actuelle, `src/utils/` | 96,59 % | 95,07 % | 94,37 % | 98,26 % |
+| **Seuil `src/utils/**`** | 96 % | 95 % | 94 % | 98 % |
+| Mesure actuelle, `src/composables/` | 76,56 % | 66,55 % | 73,57 % | 79,92 % |
+| **Seuil `src/composables/**`** | 76 % | 66 % | 73 % | 79 % |
 
-Ces valeurs sont basses, c'est normal : seuls les outils de test et deux composants témoins sont couverts. Elles
-montent au fil des sous-issues de tests unitaires.
+`apiFetch` (`utils/api.ts`) et les composables à état partagé `useAuth`, `useCgu` et `useModels` sont couverts à 100 %.
+Le seuil de `composables/` reste plus bas que celui de `utils/` : beaucoup de composables n'ont pas encore de test.
 
 **Règle de relèvement :** à chaque sous-issue de tests unitaires, lancer `pnpm test:coverage`, puis relever chaque seuil
 **au plus près du chiffre mesuré** (en arrondissant vers le bas). Exemple : si la mesure donne 12,7 % de lignes, le
