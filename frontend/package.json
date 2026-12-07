@@ -22,6 +22,7 @@
     "@sigma/layer-webgl": "^4.0.0",
     "@sigma/node-border": "^4.0.0",
     "@sigma/node-image": "^4.0.2",
+    "dompurify": "^3.5.1",
     "graphology": "^0.26.0",
     "graphology-layout-forceatlas2": "^0.10.1",
     "marked": "^18.4.0",

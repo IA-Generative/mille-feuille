@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import DOMPurify from "dompurify";
 import { marked } from "marked";
 
 const props = withDefaults(defineProps<{
@@ -10,10 +11,8 @@ const props = withDefaults(defineProps<{
   lines: 0,
 });
 
-// Configuration : pas de HTML autorisé dans le source (sécurité XSS), le
-// markdown seul est converti. marked.parse renvoie du HTML sûr tant que
-// l'option mangle/headerIds n'est pas activée (désactivées par défaut
-// depuis marked v5+).
+// marked laisse passer le HTML du texte source et les liens « javascript: » : sa sortie est toujours nettoyée par
+// DOMPurify avant d'arriver dans v-html (prompts, réponses du modèle, documents : contenus non fiables).
 marked.setOptions({
   breaks: true,
   gfm: true,
@@ -21,7 +20,9 @@ marked.setOptions({
 
 const html = computed(() => {
   if (!props.content) return "";
-  return marked.parse(props.content, { async: false }) as string;
+  const raw = marked.parse(props.content, { async: false }) as string;
+  // style et form : permettraient d'habiller la page ou d'imiter un formulaire de connexion.
+  return DOMPurify.sanitize(raw, { FORBID_TAGS: ["style", "form"], FORBID_ATTR: ["style"] });
 });
 
 const style = computed(() => {
