@@ -306,14 +306,15 @@ c'est un dossier qui passe sous son seuil).
 | | Instructions | Branches | Fonctions | Lignes |
 |---|---|---|---|---|
 | Valeur de départ mesurée (global) | 0,21 % | 0,04 % | 0,24 % | 0,24 % |
-| Mesure actuelle (global) | 72,22 % | 64,30 % | 62,17 % | 74,43 % |
-| **Seuil global** (juste en dessous) | 72 % | 64 % | 62 % | 74 % |
+| Mesure actuelle (global) | 74,10 % | 66,48 % | 64,33 % | 75,82 % |
+| **Seuil global** (juste en dessous) | 74 % | 66 % | 64 % | 75 % |
 | Mesure actuelle, `src/utils/` | 96,59 % | 95,07 % | 94,37 % | 98,26 % |
 | **Seuil `src/utils/**`** | 96 % | 95 % | 94 % | 98 % |
-| Mesure actuelle, `src/composables/` | 76,56 % | 66,55 % | 73,57 % | 79,92 % |
-| **Seuil `src/composables/**`** | 76 % | 66 % | 73 % | 79 % |
+| Mesure actuelle, `src/composables/` | 81,81 % | 75,36 % | 78,88 % | 83,40 % |
+| **Seuil `src/composables/**`** | 81 % | 75 % | 78 % | 83 % |
 
-`apiFetch` (`utils/api.ts`) et les composables à état partagé `useAuth`, `useCgu` et `useModels` sont couverts à 100 %.
+`apiFetch` (`utils/api.ts`), les composables à état partagé `useAuth`, `useCgu` et `useModels`, ainsi que `useListView`,
+`useLlmAssist` et `useLlmComplete` sont couverts à 100 %.
 Le seuil de `composables/` reste plus bas que celui de `utils/` : beaucoup de composables n'ont pas encore de test.
 
 **Règle de relèvement :** à chaque sous-issue de tests unitaires, lancer `pnpm test:coverage`, puis relever chaque seuil
