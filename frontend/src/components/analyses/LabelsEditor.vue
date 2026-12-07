@@ -61,11 +61,14 @@ function addLabel() {
   draftLabels.value.push({ id: `label-${Date.now()}`, name: "", definition: "" });
   editingId.value = draftLabels.value[draftLabels.value.length - 1].id;
   reveal(editingId.value);
+  announce("Label ajouté.");
 }
 
 function removeLabel(id: string) {
+  const name = draftLabels.value.find((label) => label.id === id)?.name || "sans nom";
   draftLabels.value = draftLabels.value.filter((label) => label.id !== id);
   if (editingId.value === id) editingId.value = null;
+  announce(`Label « ${name} » supprimé.`);
 }
 
 async function applySuggestions(model: string | null) {
