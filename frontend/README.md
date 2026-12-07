@@ -92,6 +92,7 @@ connexion et quel que soit `TZ`.
 | `clock.ts` | `freezeTime`, `advance`, `FROZEN_NOW` |
 | `timezones.ts` | `useTimezone`, `TIMEZONES`, `WEST_TIMEZONE` : lancer un test dans un fuseau donné |
 | `singletons.ts` | `freshImport` : réinitialise l'état d'un composable |
+| `listEditor.ts` | helpers des éditeurs de liste : noms des boutons, annonces, LLM simulé |
 
 ### Écrire un test
 
@@ -306,8 +307,8 @@ c'est un dossier qui passe sous son seuil).
 | | Instructions | Branches | Fonctions | Lignes |
 |---|---|---|---|---|
 | Valeur de départ mesurée (global) | 0,21 % | 0,04 % | 0,24 % | 0,24 % |
-| Mesure actuelle (global) | 75,45 % | 67,53 % | 65,65 % | 77,32 % |
-| **Seuil global** (juste en dessous) | 75 % | 67 % | 65 % | 77 % |
+| Mesure actuelle (global) | 76,31 % | 68,14 % | 66,14 % | 78,23 % |
+| **Seuil global** (juste en dessous) | 76 % | 68 % | 66 % | 78 % |
 | Mesure actuelle, `src/utils/` | 96,59 % | 95,07 % | 94,37 % | 98,26 % |
 | **Seuil `src/utils/**`** | 96 % | 95 % | 94 % | 98 % |
 | Mesure actuelle, `src/composables/` | 82,97 % | 76,20 % | 80,27 % | 84,55 % |
