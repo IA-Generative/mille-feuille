@@ -307,12 +307,14 @@ c'est un dossier qui passe sous son seuil).
 | | Instructions | Branches | Fonctions | Lignes |
 |---|---|---|---|---|
 | Valeur de départ mesurée (global) | 0,21 % | 0,04 % | 0,24 % | 0,24 % |
-| Mesure actuelle (global) | 76,31 % | 68,14 % | 66,14 % | 78,23 % |
-| **Seuil global** (juste en dessous) | 76 % | 68 % | 66 % | 78 % |
+| Mesure actuelle (global) | 77,12 % | 68,88 % | 66,93 % | 79,13 % |
+| **Seuil global** (juste en dessous) | 77 % | 68 % | 66 % | 79 % |
 | Mesure actuelle, `src/utils/` | 96,59 % | 95,07 % | 94,37 % | 98,26 % |
 | **Seuil `src/utils/**`** | 96 % | 95 % | 94 % | 98 % |
-| Mesure actuelle, `src/composables/` | 82,97 % | 76,20 % | 80,27 % | 84,55 % |
+| Mesure actuelle, `src/composables/` | 82,97 % | 76,31 % | 80,27 % | 84,55 % |
 | **Seuil `src/composables/**`** | 82 % | 76 % | 80 % | 84 % |
+
+**Prochain palier (global) :** instructions 80 %, branches 72 %, fonctions 70 %, lignes 82 %.
 
 `apiFetch` (`utils/api.ts`), les composables à état partagé `useAuth`, `useCgu` et `useModels`, ainsi que `useListView`,
 `useLlmAssist` et `useLlmComplete` sont couverts à 100 %.
