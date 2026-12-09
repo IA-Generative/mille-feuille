@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.97.4](https://github.com/IA-Generative/mille-feuille/compare/v0.97.3...v0.97.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ui:** delete hover effect on cards in welcome page ([fd8e78b](https://github.com/IA-Generative/mille-feuille/commit/fd8e78bf341f6fbb616f0b362bfaaefdf223984d))
+
 ## [0.97.3](https://github.com/IA-Generative/mille-feuille/compare/v0.97.2...v0.97.3) (2026-12-07)
 
 
