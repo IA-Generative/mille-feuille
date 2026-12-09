@@ -71,14 +71,15 @@ describe("LabelsEditor : suggestion", () => {
     await vi.waitFor(() => expect(textbox("Définition").value).toBe("Définition proposée"));
   });
 
-  it("en échec sur une définition : alerte, champ inchangé", async () => {
-    const alert = vi.fn();
-    vi.stubGlobal("alert", alert);
+  it("en échec sur une définition : alerte DSFR, champ inchangé", async () => {
+    const nativeAlert = vi.fn();
+    vi.stubGlobal("alert", nativeAlert);
     mockApi.fail("POST", "/api/llm/complete", 503, "hub non configuré");
     setup();
     await click("Modifier le label « Facture »");
     await click("Suggérer une définition");
-    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith("hub non configuré"));
+    expect((await screen.findByRole("alert")).textContent).toContain("hub non configuré");
+    expect(nativeAlert).not.toHaveBeenCalled();
     expect(textbox("Définition").value).toBe("Une facture");
   });
 });

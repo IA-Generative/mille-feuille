@@ -75,7 +75,7 @@ function removeLabel(id: string) {
 
 async function applySuggestions(model: string | null) {
   isSuggestingList.value = true;
-  const aiErrors = ref<string[]>([]);
+  aiErrors.value = []
   announce("Génération en cours…");
   try {
     const suggestions = await suggestLabels(model);
