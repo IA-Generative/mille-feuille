@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.97.5](https://github.com/IA-Generative/mille-feuille/compare/v0.97.4...v0.97.5) (2026-12-09)
+
+
+### Bug Fixes
+
+* **front:** correct LabelsEditor component and LabelsEditor test ([3a89f66](https://github.com/IA-Generative/mille-feuille/commit/3a89f663af8ee8813499104fc1a71bd2b5586b68))
+* **ui:** turn labels into DSFR format ([52f0596](https://github.com/IA-Generative/mille-feuille/commit/52f0596255f1855ae55453a84ac3e69f2a6ff996))
+
 ## [0.97.4](https://github.com/IA-Generative/mille-feuille/compare/v0.97.3...v0.97.4) (2026-12-09)
 
 
