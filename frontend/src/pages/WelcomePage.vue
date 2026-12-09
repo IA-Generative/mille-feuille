@@ -395,14 +395,6 @@ const footerLinks = [
   background: var(--background-default-grey);
   border: 1px solid var(--border-default-grey);
   border-radius: 0.5rem;
-  transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.welcome__feature-card:hover {
-  box-shadow: var(--overlap-shadow);
-  border-color: var(--border-action-high-blue-france);
 }
 
 .welcome__feature-icon-wrapper {
@@ -440,10 +432,6 @@ const footerLinks = [
 .welcome__feature-card:nth-child(even) {
   background: var(--background-alt-blue-france);
   border-color: var(--border-action-low-blue-france);
-}
-
-.welcome__feature-card:nth-child(even):hover {
-  border-color: var(--border-action-high-blue-france);
 }
 
 .welcome__feature-card:nth-child(even) .welcome__feature-icon-wrapper {
