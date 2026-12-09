@@ -136,7 +136,7 @@ function onDrop(event: DragEvent) {
 
 .label-examples__drop:hover,
 .label-examples__drop--active {
-  border-color: #6a5cff;
+  border-color: var(--border-action-high-blue-france);
   background: var(--background-alt-grey);
 }
 
