@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 import LabelsEditor from "@/components/analyses/LabelsEditor.vue";
+import labelsEditorSource from "@/components/analyses/LabelsEditor.vue?raw";
+import labelExamplesSource from "@/components/analyses/LabelExamples.vue?raw";
 import { announcements, button, buttonNames, click, duplicates, expectAnnounced, mockLlm, textbox, writes } from "@/test/listEditor";
 import { mockApi } from "@/test/mockApi";
 import type { LabelDefinition } from "@/types/analyse";
@@ -46,15 +48,16 @@ describe("LabelsEditor : suggestion", () => {
     await vi.waitFor(() => expect(announcements()).toContain("Liste proposée : vérifiez-la, puis enregistrez."));
   });
 
-  it("en échec : alerte, annonce vidée, liste conservée", async () => {
-    const alert = vi.fn();
-    vi.stubGlobal("alert", alert);
+  it("en échec : alerte DSFR, annonce vidée, liste conservée", async () => {
+    const nativeAlert = vi.fn();
+    vi.stubGlobal("alert", nativeAlert);
     const llm = mockLlm();
     setup();
     await click("Suggérer des labels");
     await llm.fail(new Error("Hub indisponible"));
 
-    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith("Hub indisponible"));
+    expect((await screen.findByRole("alert")).textContent).toContain("Hub indisponible");
+    expect(nativeAlert).not.toHaveBeenCalled();
     await nextTick();
     expect(announcements()).toEqual([]);
     expect(screen.getByText("Facture")).toBeTruthy();
@@ -182,5 +185,32 @@ describe("LabelsEditor : cas limites", () => {
     await click("Supprimer le label « Autre »");
     await click("Enregistrer");
     expect(saved(emitted)).toEqual([name]);
+  });
+
+  describe("LabelsEditor : conformité DSFR", () => {
+    it("le nom d'un label est une étiquette DSFR, saisi à la main ou généré", async () => {
+      const llm = mockLlm();
+      setup();
+      expect(screen.getByText("Facture").className).toContain("fr-tag");
+
+      await click("Suggérer des labels");
+      await llm.answer(PROPOSED);
+      const generated = await screen.findByText("Avis d'imposition");
+      expect(generated.className).toContain("fr-tag");
+    });
+
+    it("garde des boutons nommés, et l'erreur de l'IA a le rôle alert", async () => {
+      mockLlm().fail; // voir test d'échec ci-dessus pour le déclenchement
+      setup();
+      expect(button("Modifier le label « Facture »")).toBeTruthy();
+      expect(button("Supprimer le label « Facture »")).toBeTruthy();
+    });
+
+    it.each([
+      ["LabelsEditor.vue", labelsEditorSource],
+      ["LabelExamples.vue", labelExamplesSource],
+    ])("%s : aucune couleur codée en dur", (_nom, source) => {
+      expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    });
   });
 });

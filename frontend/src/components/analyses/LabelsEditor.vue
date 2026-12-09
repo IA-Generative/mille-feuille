@@ -7,6 +7,7 @@ import LlmAssistButton from "@/components/analyses/LlmAssistButton.vue";
 import PaginationBar from "@/components/PaginationBar.vue";
 import VersionHistory from "@/components/analyses/VersionHistory.vue";
 import EditorIntro from "@/components/analyses/EditorIntro.vue";
+import ErrorList from "@/components/ErrorList.vue";
 import { useListView } from "@/composables/useListView";
 import { useLabelExamples } from "@/composables/useLabelExamples";
 import { suggestLabelDefinition, suggestLabels } from "@/composables/useLlmAssist";
@@ -29,6 +30,7 @@ const isSuggestingList = ref(false);
 const suggestingDefinitionId = ref<string | null>(null);
 const { countOf } = useLabelExamples();
 const statusMessage = ref("");
+const aiErrors = ref<string[]>([]);
 
 // On vide puis on remplit au tick suivant : un message identique au précédent est ainsi annoncé de nouveau.
 function announce(message: string) {
@@ -73,6 +75,7 @@ function removeLabel(id: string) {
 
 async function applySuggestions(model: string | null) {
   isSuggestingList.value = true;
+  const aiErrors = ref<string[]>([]);
   announce("Génération en cours…");
   try {
     const suggestions = await suggestLabels(model);
@@ -81,7 +84,7 @@ async function applySuggestions(model: string | null) {
     announce("Liste proposée : vérifiez-la, puis enregistrez.");
   } catch (error) {
     statusMessage.value = "";
-    alert(error instanceof Error ? error.message : "Échec de l'aide IA.");
+    aiErrors.value = [error instanceof Error ? error.message : "Échec de l'aide IA."];
   } finally {
     isSuggestingList.value = false;
   }
@@ -89,10 +92,11 @@ async function applySuggestions(model: string | null) {
 
 async function applyDefinitionSuggestion(label: LabelDefinition, model: string | null) {
   suggestingDefinitionId.value = label.id;
+  aiErrors.value = [];
   try {
     label.definition = await suggestLabelDefinition(label.name, model);
   } catch (error) {
-    alert(error instanceof Error ? error.message : "Échec de l'aide IA.");
+    aiErrors.value = [error instanceof Error ? error.message : "Échec de l'aide IA."];
   } finally {
     suggestingDefinitionId.value = null;
   }
@@ -134,12 +138,12 @@ function formatVersionContent(labels: LabelDefinition[]) {
       >
         <div v-if="editingId !== item.id" class="labels-editor__summary">
           <div class="labels-editor__text">
-            <p class="labels-editor__name">
-              <span>{{ item.name || "(sans nom)" }}</span>
+            <div class="labels-editor__name">
+              <DsfrTag :label="item.name || '(sans nom)'" class="labels-editor__tag" />
               <span v-if="countOf(item.id) > 0" class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">
                 {{ countOf(item.id) }} exemple{{ countOf(item.id) > 1 ? "s" : "" }}
               </span>
-            </p>
+            </div>
             <CollapsibleText v-if="item.definition" :text="item.definition" />
           </div>
           <div v-if="!readonly" class="labels-editor__buttons">
@@ -178,6 +182,8 @@ function formatVersionContent(labels: LabelDefinition[]) {
 
     <PaginationBar v-model:page-index="pageIndex" v-model:page-size="pageSize" :total="filtered.length" label="Par page" />
 
+    <ErrorList :errors="aiErrors" />
+
     <div v-if="!readonly" class="labels-editor__actions">
       <DsfrButton label="Ajouter un label" tertiary icon="ri-add-line" size="sm" @click="addLabel" />
       <LlmAssistButton label="Suggérer des labels" :loading="isSuggestingList" @click="applySuggestions" />
@@ -215,13 +221,13 @@ function formatVersionContent(labels: LabelDefinition[]) {
 
 .labels-editor__item {
   border: 1px solid var(--border-default-grey);
-  border-left: 3px solid #6a5cff;
+  border-left: 3px solid var(--border-action-high-blue-france);
   border-radius: 0.5rem;
   background: var(--background-default-grey);
 }
 
 .labels-editor__item--editing {
-  border-color: #6a5cff;
+  border-color: var(--border-action-high-blue-france);
   box-shadow: var(--raised-shadow);
 }
 
@@ -240,9 +246,14 @@ function formatVersionContent(labels: LabelDefinition[]) {
 .labels-editor__name {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0;
-  font-weight: 600;
+}
+
+/* Le tag a son propre gabarit ; un nom très long doit pouvoir passer à la ligne. */
+.labels-editor__tag {
+  overflow-wrap: anywhere;
 }
 
 .labels-editor__buttons {
