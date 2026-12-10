@@ -890,7 +890,8 @@ async def delete_ephemeral_run_metrics(
     response_model=GlobalMetricsOut,
     summary="Métriques de tous vos runs : précision par méthode et par label/entité, confusions, accord",
     description="Agrège les verdicts et les condensés de l'appelant (une clé d'API ou un compte ne voit que les "
-    "siens). Filtres : `kind` (label/entity), `source` (textual/visual/rag, gliner pour les anciens résultats), `since` (date ISO).",
+    "siens). Filtres : `kind` (label/entity), `source` (textual/visual/rag, gliner pour les anciens résultats), "
+    "`since` (date ISO).",
 )
 async def get_ephemeral_metrics(
     db: Annotated[AsyncSession, Depends(get_db)],
