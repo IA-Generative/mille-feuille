@@ -12,16 +12,22 @@ Worker Celery **dédié à l'extraction des entités** d'un dossier. Code, image
     `RAG_ENABLED=false`. Le texte des pages est découpé en lots selon un budget de jetons (`EXTRACTION_*`),
     chaque lot est envoyé au LLM en structured output avec un groupe de définitions d'entités, puis les doublons
     entre lots sont fusionnés ;
-  - **extraction d'entités par un agent RAG** (`source=rag`), pour les définitions `entité` : par document, les pages
-    (dans la portée de l'entité) sont découpées en passages (`RAG_CHUNK_SIZE`, `RAG_CHUNK_OVERLAP`) et vectorisés par
-    le modèle d'embeddings du hub (`RAG_EMBEDDING_MODEL` ; vide ou en échec, la recherche est lexicale). La requête de
-    chaque entité est sa **définition**, ou son **nom + type** sans définition. L'agent part des `RAG_TOP_K` passages
-    les plus proches de chaque définition, peut relancer lui-même des recherches (`RAG_AGENT_MAX_STEPS` tours), puis
-    rend valeur, confiance et passages recopiés mot pour mot, retrouvés dans la page pour les offsets et les zones.
-    Les entités de type booléen restent à l'extraction sémantique. Un échec de l'agent n'interrompt pas l'extraction
-    LLM. `RAG_ENABLED=false` le désactive. Chaque étape est journalisée (logs du worker et journal de l'étape du
-    dossier) : index (passages, recherche dense ou lexicale), passages retenus par définition (`debug`), tours de
-    recherche de l'agent et leurs requêtes (`debug`), entités rendues, déposées ou ignorées, durée. Voir `app/rag.py` et `app/entity_agent.py`.
+  - **extraction d'entités par un agent RAG** (`source=rag`), pour les définitions `entité` : l'agent cherche dans
+    l'**index de recherche du dossier** (embeddings du modèle de l'analyse, recherche hybride dense et lexicale,
+    construit à l'ajout des documents) par l'API interne du backend ; le worker ne vectorise rien. La requête de
+    chaque entité est sa **définition**, ou son **nom + type** sans définition. L'index ne rend que des positions
+    (page, intervalle de caractères), limitées aux pages de la portée de l'entité ; le texte est lu dans la vue du
+    dossier, donc un passage masqué hors des zones disparaît et les offsets restent exacts. L'agent part des
+    `RAG_TOP_K` passages les plus proches de chaque définition, peut relancer lui-même des recherches
+    (`RAG_AGENT_MAX_STEPS` tours), puis rend valeur, confiance et passages recopiés mot pour mot, retrouvés dans la
+    page pour les offsets et les zones. La tâche attend que l'index contienne toutes les pages qui ont du texte
+    (relance toutes les 5 s, `RAG_INDEX_MAX_WAIT_RETRIES` au plus). Sans index (réglages de recherche de l'analyse
+    incomplets), index jamais prêt ou injoignable, et dans une mesure du jeu de référence, ces entités reviennent à
+    l'extraction par l'IA. Les entités de type booléen restent à l'extraction sémantique. Un échec de l'agent
+    n'interrompt pas l'extraction LLM. `RAG_ENABLED=false` le désactive. Voir `app/rag.py` et `app/entity_agent.py`.
+    Chaque étape est journalisée (logs du worker et journal de l'étape du dossier) : portée de la recherche, passages
+    retenus par définition (`debug`), tours de recherche de l'agent et leurs requêtes (`debug`), entités rendues,
+    déposées ou ignorées, durée.
 - **Où chercher** : une définition peut être limitée aux pages classées dans **un ou plusieurs labels** et,
   facultatif, à des **zones** de la page (`label_ids`, `zones`). Les définitions de même portée sont extraites ensemble, dans le dossier
   tel qu'elles le voient (`app/scope.py`) : seulement les pages de ces labels (valeur retenue de la classification, lue par
@@ -40,8 +46,7 @@ Worker Celery **dédié à l'extraction des entités** d'un dossier. Code, image
 
 Variables : `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` (ou `REDIS_URL`), `BACKEND_INTERNAL_URL`,
 `INTERNAL_WORKER_TOKEN`, `OPENAI_API_KEY`, `OPENAI_API_BASE_URL`, `LLM_MODEL`, `EXTRACTION_*`, `RAG_ENABLED`,
-`RAG_EMBEDDING_MODEL`, `RAG_EMBEDDING_BATCH_SIZE`, `RAG_CHUNK_SIZE`, `RAG_CHUNK_OVERLAP`, `RAG_TOP_K`,
-`RAG_MAX_CONTEXT_CHARS`, `RAG_AGENT_MAX_STEPS`, `ZONE_LOCATION_ENABLED`, `TEMPLATE_MATCHING_QUEUE`,
+`RAG_TOP_K`, `RAG_MAX_CONTEXT_CHARS`, `RAG_AGENT_MAX_STEPS`, `RAG_INDEX_MAX_WAIT_RETRIES`, `ZONE_LOCATION_ENABLED`, `TEMPLATE_MATCHING_QUEUE`,
 `ZONE_LOCATE_TIMEOUT_SECONDS`.
 
 Tests : `uv run pytest`.
