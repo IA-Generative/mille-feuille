@@ -3,7 +3,7 @@
 import pytest
 from test_tasks import _stub_extraction, _UnitBackend
 
-from app import entity_agent, fingerprint, nature, rag
+from app import api_client, entity_agent, fingerprint, nature, rag
 from app.config import settings
 from app.llm import EntityValue, ExtractionResult, Passage
 from app.tasks import extraction as extraction_mod
@@ -15,9 +15,13 @@ DEFS = [
     {"id": "entity-vide", "name": "ville", "definition": "  ", "type": "texte"},
 ]
 PAGES = [{"page_number": 1, "content": "Nom: Dupont"}, {"page_number": 2, "content": "Adresse"}]
+AGENT_PAGES = [
+    {"id": "p1", "page_number": 1, "content": "Nom: Dupont"},
+    {"id": "p2", "page_number": 2, "content": "Adresse"},
+]
 
 
-# --- Requête, découpage, recherche ---
+# --- Requête et index du dossier ---
 
 
 def test_the_query_is_the_definition_or_else_the_name_and_type() -> None:
@@ -26,42 +30,85 @@ def test_the_query_is_the_definition_or_else_the_name_and_type() -> None:
     assert rag.entity_query({"name": "x"}) == "x (texte)"
 
 
-def test_chunks_keep_their_exact_offsets_in_the_page() -> None:
-    text = "Premier paragraphe sur Dupont.\n\nSecond paragraphe sur Paris. " * 5
-    chunks = rag.chunk_page(3, text, size=80, overlap=20)
-    assert len(chunks) > 1
-    assert all(c.page_number == 3 and text[c.char_start : c.char_end] == c.text for c in chunks)
-    assert chunks[0].char_start == 0 and chunks[-1].char_end == len(text)
-    assert rag.chunk_page(1, "   ", 80, 10) == []
+def fake_index(monkeypatch, hits: list[dict], seen: list[dict] | None = None) -> None:
+    """L'index de recherche du dossier, simulé : renvoie `hits` (positions) et note les requêtes reçues."""
+
+    def search(client, dossier_id, query, page_ids, top_k):
+        if seen is not None:
+            seen.append({"dossier_id": dossier_id, "query": query, "page_ids": page_ids, "top_k": top_k})
+        return hits
+
+    monkeypatch.setattr(api_client, "search_passages", search)
 
 
-def test_lexical_search_returns_the_closest_passages_in_document_order(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "RAG_CHUNK_SIZE", 40)
-    monkeypatch.setattr(settings, "RAG_CHUNK_OVERLAP", 0)
-    pages = [
-        {"page_number": 1, "content": "Introduction générale du dossier."},
-        {"page_number": 2, "content": "Le requérant habite à Marseille."},
-        {"page_number": 3, "content": "Date de naissance du requérant : 1990."},
+VIEW = [
+    {"id": "page-1", "page_number": 1, "content": "Nom: Dupont\nPrénom: Jean"},
+    {"id": "page-2", "page_number": 2, "content": "Adresse: 123 rue de Paris"},
+]
+
+
+def test_the_index_returns_positions_and_the_text_is_read_in_the_view(monkeypatch) -> None:
+    seen: list[dict] = []
+    fake_index(
+        monkeypatch,
+        [
+            {"page_id": "page-2", "char_start": 0, "char_end": 7, "score": 0.5},
+            {"page_id": "page-1", "char_start": 0, "char_end": 11, "score": 0.9},
+            {"page_id": "autre-page", "char_start": 0, "char_end": 5, "score": 0.1},
+        ],
+        seen,
+    )
+    index = rag.DossierIndex(None, "dossier-1", VIEW)
+
+    found = index.search("nom (texte)", top_k=2)
+
+    # Dans l'ordre du document, texte lu dans la vue ; une page hors de la vue est écartée.
+    assert [(p.page_number, p.char_start, p.char_end, p.text) for p in found] == [
+        (1, 0, 11, "Nom: Dupont"),
+        (2, 0, 7, "Adresse"),
     ]
-    index = rag.PageIndex.build(pages)
-    hits = index.search("naissance du requérant", top_k=1)
-    assert [h.page_number for h in hits] == [3]
-    assert index.search("zzz") == []
-    assert index.search("   ") == []
+    # La recherche est limitée aux pages de la vue (la portée de l'entité).
+    assert seen == [{"dossier_id": "dossier-1", "query": "nom (texte)", "page_ids": ["page-1", "page-2"], "top_k": 2}]
+    assert index.page_count == 2
 
 
-def test_dense_search_uses_the_embeddings_and_falls_back_to_words_when_they_fail(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "RAG_EMBEDDING_MODEL", "embed")
-    vectors = {"Nom: Dupont": [1.0, 0.0], "Adresse": [0.0, 1.0], "adresse postale": [0.0, 1.0]}
-    monkeypatch.setattr(rag, "_embed", lambda texts: [vectors[t] for t in texts])
-    index = rag.PageIndex.build(PAGES)
-    assert [h.page_number for h in index.search("adresse postale", top_k=1)] == [2]
+def test_a_passage_masked_by_the_zones_is_dropped(monkeypatch) -> None:
+    # Hors des zones, le texte de la vue est remplacé par des espaces (même longueur).
+    masked = [{"id": "page-1", "page_number": 1, "content": "           \nPrénom: Jean"}]
+    fake_index(
+        monkeypatch,
+        [
+            {"page_id": "page-1", "char_start": 0, "char_end": 11, "score": 0.9},
+            {"page_id": "page-1", "char_start": 12, "char_end": 24, "score": 0.8},
+        ],
+    )
+    found = rag.DossierIndex(None, "d", masked).search("prénom")
+    assert [p.text for p in found] == ["Prénom: Jean"]
 
-    def broken(texts):
-        raise RuntimeError("hub indisponible")
 
-    monkeypatch.setattr(rag, "_embed", broken)
-    assert [h.page_number for h in rag.PageIndex.build(PAGES).search("Adresse", top_k=1)] == [2]
+def test_blank_query_or_empty_view_never_calls_the_index(monkeypatch) -> None:
+    def boom(*args):
+        raise AssertionError("aucun appel attendu")
+
+    monkeypatch.setattr(api_client, "search_passages", boom)
+    assert rag.DossierIndex(None, "d", VIEW).search("   ") == []
+    assert rag.DossierIndex(None, "d", []).search("nom") == []
+
+
+def lexical_index(monkeypatch, pages: list[dict]) -> rag.DossierIndex:
+    """Un index où chaque page est un passage, classé par mots communs avec la requête (les tests de l'agent)."""
+
+    def search(client, dossier_id, query, page_ids, top_k):
+        wanted = set(query.lower().split())
+        scored = [(len(wanted & set(p["content"].lower().replace(":", " ").split())), p) for p in pages]
+        return [
+            {"page_id": p["id"], "char_start": 0, "char_end": len(p["content"]), "score": float(score)}
+            for score, p in sorted(scored, key=lambda item: -item[0])[:top_k]
+            if score > 0
+        ]
+
+    monkeypatch.setattr(api_client, "search_passages", search)
+    return rag.DossierIndex(None, "d", pages)
 
 
 # --- Agent ---
@@ -109,7 +156,7 @@ def test_the_agent_starts_from_the_passages_close_to_the_definitions_and_can_sea
     result = ExtractionResult(entities=[EntityValue(entity_name="nom", value="Dupont", confidence=0.9)])
     fake = _FakeOpenAI(result)
     monkeypatch.setattr(entity_agent.llm, "_client", lambda: fake)
-    index = rag.PageIndex.build(PAGES)
+    index = lexical_index(monkeypatch, AGENT_PAGES)
 
     assert entity_agent.extract(index, [DEFS[0]], "prompt") is result
 
@@ -125,11 +172,17 @@ def test_a_document_without_any_close_passage_costs_no_llm_call(monkeypatch) -> 
         raise AssertionError("aucun appel LLM attendu")
 
     monkeypatch.setattr(entity_agent.llm, "_client", boom)
-    index = rag.PageIndex.build([{"page_number": 1, "content": "   "}])
+    index = lexical_index(monkeypatch, [{"id": "p1", "page_number": 1, "content": "   "}])
     assert entity_agent.extract(index, [DEFS[0]], "p").entities == []
 
 
 # --- Tâche ---
+
+
+def index_state(monkeypatch, **state) -> None:
+    """L'état de l'index de recherche du dossier, tel que le backend le rend (prêt par défaut)."""
+    body = {"available": True, "ready": True, "pending_pages": 0, "fingerprint": "idx"} | state
+    monkeypatch.setattr(extraction_mod.api_client, "get_search_readiness", lambda client, dossier_id: body)
 
 
 @pytest.fixture
@@ -139,7 +192,7 @@ def agent_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
     calls: list[dict] = []
 
     def extract(index, entity_definitions, prompt, source=None, log=None):
-        calls.append({"names": [e["name"] for e in entity_definitions], "pages": len(index.passages)})
+        calls.append({"names": [e["name"] for e in entity_definitions], "pages": index.page_count})
         return ExtractionResult(
             entities=[
                 EntityValue(
@@ -154,6 +207,7 @@ def agent_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
         )
 
     monkeypatch.setattr(extraction_mod.entity_agent, "extract", extract)
+    index_state(monkeypatch)
     monkeypatch.setattr(
         extraction_mod.api_client,
         "get_analyse_definitions",
@@ -272,7 +326,8 @@ def test_rag_fingerprint_depends_on_text_definitions_prompt_model_and_search_set
         fingerprint.rag_extraction_fingerprint(PAGES, DEFS, "autre"),
     }
     assert base not in variants and len(variants) == 3
-    for key, value in [("RAG_EMBEDDING_MODEL", "autre"), ("RAG_TOP_K", 9), ("LLM_MODEL", "autre")]:
+    assert fingerprint.rag_extraction_fingerprint(PAGES, DEFS, "p", index_fingerprint="autre-index") != base
+    for key, value in [("RAG_TOP_K", 9), ("LLM_MODEL", "autre")]:
         with monkeypatch.context() as patch:
             patch.setattr(fingerprint.settings, key, value)
             assert fingerprint.rag_extraction_fingerprint(PAGES, DEFS, "p") != base
@@ -291,12 +346,15 @@ def test_the_agent_logs_what_it_searches_at_info_and_debug(monkeypatch) -> None:
     lines: list[tuple[str, str]] = []
 
     entity_agent.extract(
-        rag.PageIndex.build(PAGES), [DEFS[0]], "p", log=lambda level, message: lines.append((level, message))
+        lexical_index(monkeypatch, AGENT_PAGES),
+        [DEFS[0]],
+        "p",
+        log=lambda level, message: lines.append((level, message)),
     )
 
     info = [m for level, m in lines if level == "info"]
     debug = [m for level, m in lines if level == "debug"]
-    assert any(m.startswith("Recherche initiale (lexical)") for m in info)
+    assert any(m.startswith("Recherche initiale (hybride, 2 page(s) dans la portée)") for m in info)
     assert any("Tour 1 : l'agent lance 1 recherche(s)" in m for m in info)
     assert any("Réponse de l'agent : 1 entité(s)" in m for m in info)
     assert any("recherche « adresse »" in m for m in debug)  # la requête de l'agent n'est qu'en debug
@@ -322,7 +380,10 @@ def test_the_task_sends_the_agent_logs_to_the_backend_journal(monkeypatch, agent
     extract_dossier_entities.run("dossier-1")
 
     assert ("debug", "Document doc-1 (recherche) : d") in journal
-    assert any(level == "info" and "passage(s) sur 2 page(s), recherche lexical" in m for level, m in journal)
+    assert any(
+        level == "info" and "Recherche hybride dans l'index du dossier, 2 page(s) dans la portée" in m
+        for level, m in journal
+    )
     assert any("0 entité(s) déposée(s)" in m for _, m in journal)
 
 
@@ -340,3 +401,109 @@ def test_the_journal_tells_the_progression_group_by_group_and_document_by_docume
     progress = [m for m in journal if m.startswith("Progression")]
     assert progress[0] == "Progression : groupe de définitions 1/1 (nom, resume)"
     assert progress[1].startswith("Progression : recherche dans le document 1/1 (doc-1, 2 page(s))")
+
+
+def test_the_index_fingerprint_reaches_the_unit_fingerprint(monkeypatch, agent_calls) -> None:
+    backend = _UnitBackend()
+    backend.install(monkeypatch)
+    _stub_extraction(monkeypatch, name="resume")
+    extract_dossier_entities.run("dossier-1")
+    unit = next(u for u in backend.declared if u["description"].get("source") == "rag")
+    pages = [
+        {"page_number": 1, "content": "Carte Nationale d'Identité\nNom: Dupont\nPrénom: Jean"},
+        {"page_number": 2, "content": "Adresse: 123 rue de Paris"},
+    ]
+    defs = [{"id": "entity-nom", "name": "nom", "definition": "Nom", "type": "texte", "nature": "entité"}]
+    assert unit["input_fingerprint"] == fingerprint.rag_extraction_fingerprint(pages, defs, "p", None, "idx")
+
+
+def test_without_an_index_the_llm_takes_over_the_named_entities(monkeypatch, agent_calls) -> None:
+    index_state(monkeypatch, available=False, ready=True)
+    backend = _UnitBackend()
+    backend.install(monkeypatch)
+    journal: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        extraction_mod.api_client,
+        "journal",
+        lambda client, step_id, message, level="info": journal.append((level, message)),
+    )
+    sent: list[list[str]] = []
+
+    def extract(**kwargs):
+        sent.append([e["name"] for e in kwargs["entity_definitions"]])
+        return ExtractionResult(entities=[])
+
+    monkeypatch.setattr(extraction_mod.llm, "extract_entities_batch", extract)
+
+    extract_dossier_entities.run("dossier-1")
+
+    assert agent_calls == []  # l'agent ne tourne pas
+    assert sent == [["nom", "resume"]]  # le LLM extrait aussi l'entité nommée
+    assert any(level == "warning" and "Pas d'index de recherche" in m for level, m in journal)
+
+
+def test_an_unreachable_index_state_falls_back_to_the_llm(monkeypatch, agent_calls) -> None:
+    def broken(client, dossier_id):
+        raise RuntimeError("backend injoignable")
+
+    monkeypatch.setattr(extraction_mod.api_client, "get_search_readiness", broken)
+    backend = _UnitBackend()
+    backend.install(monkeypatch)
+    _stub_extraction(monkeypatch, name="resume")
+
+    extract_dossier_entities.run("dossier-1")  # ne lève pas
+
+    assert agent_calls == []
+    assert {p["source"] for p in backend.predictions} == {"textual"}
+
+
+def test_the_task_waits_for_the_index_then_gives_up_after_the_limit(monkeypatch, agent_calls) -> None:
+    index_state(monkeypatch, ready=False, pending_pages=2)
+    backend = _UnitBackend()
+    backend.install(monkeypatch)
+    _stub_extraction(monkeypatch, name="resume")
+    retries = []
+
+    class Retry(Exception):
+        pass
+
+    def retry(**kwargs):
+        retries.append(kwargs)
+        return Retry()
+
+    monkeypatch.setattr(extract_dossier_entities, "retry", retry)
+    with pytest.raises(Retry):
+        extract_dossier_entities.run("dossier-1")
+    assert retries == [{"countdown": 5, "max_retries": None}]
+    assert backend.declared == []  # rien n'est calculé en attendant
+
+    # Au bout des relances autorisées, on extrait sans l'index : l'IA prend les entités nommées.
+    monkeypatch.setattr(extraction_mod.settings, "RAG_INDEX_MAX_WAIT_RETRIES", 0)
+    extract_dossier_entities.run("dossier-1")
+    assert agent_calls == []
+    assert {p["source"] for p in backend.predictions} == {"textual"}
+
+
+def test_nothing_waits_for_the_index_without_named_entities(monkeypatch, agent_calls) -> None:
+    def boom(client, dossier_id):
+        raise AssertionError("l'index n'est pas consulté")
+
+    monkeypatch.setattr(extraction_mod.api_client, "get_search_readiness", boom)
+    monkeypatch.setattr(
+        extraction_mod.api_client,
+        "get_analyse_definitions",
+        lambda client, analyse_id: {
+            "extraction": {
+                "prompt": "p",
+                "entities": [
+                    {"id": "e", "name": "resume", "definition": "R", "type": "texte", "nature": "sémantique"},
+                    {"id": "b", "name": "ok", "definition": "B", "type": "booléen", "nature": "entité"},
+                ],
+            }
+        },
+    )
+    backend = _UnitBackend()
+    backend.install(monkeypatch)
+    _stub_extraction(monkeypatch, name="resume")
+    extract_dossier_entities.run("dossier-1")
+    assert agent_calls == []
