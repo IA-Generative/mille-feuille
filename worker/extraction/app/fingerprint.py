@@ -45,10 +45,15 @@ def _definitions(definitions: list[dict]) -> list[dict]:
 
 
 def rag_extraction_fingerprint(
-    pages: list[dict], entity_definitions: list[dict], prompt: str, source: dict | None = None
+    pages: list[dict],
+    entity_definitions: list[dict],
+    prompt: str,
+    source: dict | None = None,
+    index_fingerprint: str | None = None,
 ) -> str:
     """Un document passé dans l'agent RAG : le texte de chaque page (dans l'ordre), les définitions, le prompt, la
-    source du document, le modèle et les réglages de la recherche (qui décident des passages vus par l'agent)."""
+    source du document, le modèle, les réglages de la recherche et ceux de l'index du dossier (modèle d'embeddings,
+    découpage : ils décident des passages vus par l'agent)."""
     payload = {
         "unit": "extraction_rag",
         "pipeline": PIPELINE_VERSION,
@@ -57,8 +62,7 @@ def rag_extraction_fingerprint(
         "prompt": prompt,
         "llm": settings.LLM_MODEL,
         "rag": {
-            "embedding": settings.RAG_EMBEDDING_MODEL,
-            "chunk": [settings.RAG_CHUNK_SIZE, settings.RAG_CHUNK_OVERLAP],
+            "index": index_fingerprint,
             "top_k": settings.RAG_TOP_K,
             "context": settings.RAG_MAX_CONTEXT_CHARS,
             "steps": settings.RAG_AGENT_MAX_STEPS,

@@ -498,12 +498,13 @@ def _extract_semantic(
     declared_groups: list[dict] | None = None,
     found: set[tuple[str, str]] | None = None,
     step_id: str | None = None,
+    rag_on: bool = False,
 ) -> int:
     """Extraction sémantique (LLM, source=textual) : les définitions de nature sémantique, et les entités que
     l'agent RAG
     ne traite pas (booléens, ou RAG désactivé). Les définitions d'un groupe sont extraites par objet. Renvoie le
     nombre de valeurs déposées."""
-    semantic_defs, grouped = groups.split(nature.semantic(entity_defs, settings.RAG_ENABLED), declared_groups or [])
+    semantic_defs, grouped = groups.split(nature.semantic(entity_defs, rag_on), declared_groups or [])
     found = set() if found is None else found
     total = sum(
         _extract_group(client, dossier_id, dossier, group, members, extraction_prompt, found, step_id)
@@ -520,6 +521,7 @@ def _extract_semantic(
 
 def _process_rag_document(
     client,
+    dossier_id: str,
     pages: list[dict],
     page_id_by_number: dict,
     entity_defs: list[dict],
@@ -539,12 +541,8 @@ def _process_rag_document(
         api_client.journal(client, step_id, f"{label} : {message}", level)
 
     started = time.monotonic()
-    index = rag.PageIndex.build(pages)
-    log(
-        "info",
-        f"{len(index.passages)} passage(s) sur {len(pages)} page(s), recherche {index.mode}"
-        + (f" ({settings.RAG_EMBEDDING_MODEL})" if index.mode == "dense" else ""),
-    )
+    index = rag.DossierIndex(client, dossier_id, pages)
+    log("info", f"Recherche {index.mode} dans l'index du dossier, {index.page_count} page(s) dans la portée")
     result = entity_agent.extract(index, entity_defs, extraction_prompt, source, log)
     by_name = {entity["name"]: entity for entity in entity_defs}
     entities = [e for e in result.entities if e.entity_name in by_name]
@@ -575,7 +573,13 @@ def _process_rag_document(
 
 
 def _extract_with_rag(
-    client, dossier_id: str, dossier: dict, entity_defs: list[dict], extraction_prompt: str, step_id: str | None = None
+    client,
+    dossier_id: str,
+    dossier: dict,
+    entity_defs: list[dict],
+    extraction_prompt: str,
+    step_id: str | None = None,
+    index_fingerprint: str | None = None,
 ) -> tuple[int, int]:
     """Extraction par l'agent RAG de chaque document, une unité de calcul par document (avec son empreinte). Un échec
     sur un document est journalisé et ne fait pas échouer l'étape. Renvoie (entités déposées, documents en échec)."""
@@ -600,10 +604,11 @@ def _extract_with_rag(
                 client,
                 dossier_id,
                 {"document_id": document["id"], "page_ids": [p["id"] for p in pages], "source": "rag"},
-                rag_extraction_fingerprint(pages, defs, extraction_prompt, source),
+                rag_extraction_fingerprint(pages, defs, extraction_prompt, source, index_fingerprint),
                 partial(
                     _process_rag_document,
                     client,
+                    dossier_id,
                     pages,
                     page_id_by_number,
                     defs,
@@ -661,6 +666,8 @@ def _extract_scoped(
     extraction_prompt: str,
     step_id: str | None = None,
     declared_groups: list[dict] | None = None,
+    rag_on: bool = False,
+    index_fingerprint: str | None = None,
 ) -> tuple[int, int, int, list[str]]:
     """Extrait chaque groupe de définitions de même portée (label, zones) dans le dossier tel que ce groupe le voit.
     Renvoie (entités du LLM, entités de l'agent RAG, pages lues, remarques pour le journal)."""
@@ -715,6 +722,7 @@ def _extract_scoped(
                     declared_groups,
                     found_groups,
                     step_id,
+                    rag_on,
                 )
                 llm_total += semantic
                 elsewhere += semantic if in_scope is False else 0
@@ -723,9 +731,11 @@ def _extract_scoped(
                     step_id,
                     f"{names}{where} : {semantic} entité(s) par l'IA en {time.monotonic() - started:.1f} s",
                 )
-                if settings.RAG_ENABLED:
+                if rag_on:
                     started = time.monotonic()
-                    found, failed = _extract_with_rag(client, dossier_id, view, defs, extraction_prompt, step_id)
+                    found, failed = _extract_with_rag(
+                        client, dossier_id, view, defs, extraction_prompt, step_id, index_fingerprint
+                    )
                     rag_total += found
                     elsewhere += found if in_scope is False else 0
                     api_client.journal(
@@ -743,6 +753,30 @@ def _extract_scoped(
     return llm_total, rag_total, pages_read, notes
 
 
+def _rag_state(task, client, dossier_id: str, analyse_id: str) -> tuple[bool, str | None, str | None]:
+    """L'extraction par recherche peut-elle tourner : (oui/non, empreinte des réglages de l'index, remarque pour le
+    journal). Elle lit l'index de recherche du dossier : on attend qu'il contienne toutes les pages (relance toutes les
+    5 s, `RAG_INDEX_MAX_WAIT_RETRIES` au plus). Sans index (réglages de recherche incomplets), index jamais prêt ou
+    backend injoignable, ces entités reviennent à l'extraction par l'IA : elles ne restent pas sans extraction."""
+    if not settings.RAG_ENABLED:
+        return False, None, None
+    entities = api_client.get_analyse_definitions(client, analyse_id)["extraction"]["entities"]
+    if not nature.supported(entities):
+        return False, None, None
+    try:
+        state = api_client.get_search_readiness(client, dossier_id)
+    except Exception:
+        logger.warning("État de l'index de recherche indisponible pour le dossier %s", dossier_id, exc_info=True)
+        return False, None, "Index de recherche injoignable : entités simples extraites par l'IA"
+    if not state["available"]:
+        return False, None, "Pas d'index de recherche (réglages de l'analyse incomplets) : entités simples par l'IA"
+    if state["ready"]:
+        return True, state.get("fingerprint"), None
+    if task.request.retries < settings.RAG_INDEX_MAX_WAIT_RETRIES:
+        raise task.retry(countdown=_PAGES_RETRY_DELAY_SECONDS, max_retries=None)
+    return False, None, f"Index de recherche pas prêt ({state['pending_pages']} page(s) en attente) : entités par l'IA"
+
+
 @celery_app.task(name="app.tasks.extract_dossier_entities", bind=True)
 def extract_dossier_entities(self, dossier_id: str) -> None:
     usage.bind("extract_dossier_entities", dossier_id=dossier_id)
@@ -755,6 +789,7 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
             api_client.get_analyse_definitions(client, analyse_id)["extraction"]["entities"]
         ):
             raise self.retry(countdown=_PAGES_RETRY_DELAY_SECONDS, max_retries=_CLASSIFICATION_MAX_RETRIES)
+        rag_on, index_fingerprint, rag_note = _rag_state(self, client, dossier_id, analyse_id)
 
         step_id = _find_step_id(dossier, "extraction")
         if step_id:
@@ -764,12 +799,14 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
             definitions = api_client.get_analyse_definitions(client, analyse_id)
             entity_defs = definitions["extraction"]["entities"]
             extraction_prompt = definitions["extraction"]["prompt"]
-            simple = ", et extraction par recherche" if settings.RAG_ENABLED else ""
+            simple = ", et extraction par recherche" if rag_on else ""
             api_client.journal(
                 client,
                 step_id,
                 f"{len(entity_defs)} entité(s) définie(s). Modèle : {settings.LLM_MODEL}{simple}",
             )
+            if rag_note:
+                api_client.journal(client, step_id, rag_note, "warning")
 
             if not entity_defs:
                 logger.warning(
@@ -808,12 +845,14 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
                 extraction_prompt,
                 step_id,
                 definitions["extraction"].get("groups", []),
+                rag_on,
+                index_fingerprint,
             )
             for note in notes:
                 api_client.journal(client, step_id, note, "warning")
 
             output = f"{llm_entities} entité(s) extraite(s) par l'IA sur {pages_read} page(s)"
-            if settings.RAG_ENABLED:
+            if rag_on:
                 output += f", {rag_entities} par l'extraction par recherche"
             if notes:
                 output += " — " + " ; ".join(notes)
@@ -861,6 +900,4 @@ def measure_extraction(measure_id: str) -> None:
         except Exception:
             measure.complete(client, "extraction", [], succeeded=False)
             raise
-        measure.complete(
-            client, "extraction", [settings.LLM_MODEL, settings.RAG_EMBEDDING_MODEL if settings.RAG_ENABLED else ""]
-        )
+        measure.complete(client, "extraction", [settings.LLM_MODEL])

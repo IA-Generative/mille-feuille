@@ -88,6 +88,26 @@ def get_page_classification(client: httpx.Client, dossier_id: str) -> tuple[dict
     return body["pages"], body.get("matches") or {}
 
 
+def get_search_readiness(client: httpx.Client, dossier_id: str) -> dict:
+    """État de l'index de recherche du dossier : `available` (un index existe ou peut être construit), `ready` (toutes
+    les pages qui ont du texte y sont), `pending_pages`, `fingerprint` (réglages de l'index)."""
+    response = client.get(f"/dossiers/{dossier_id}/search-readiness")
+    response.raise_for_status()
+    return response.json()
+
+
+def search_passages(
+    client: httpx.Client, dossier_id: str, query: str, page_ids: list[str] | None, top_k: int | None
+) -> list[dict]:
+    """Les passages du dossier les plus proches de `query`, dans `page_ids` : `page_id`, `page_number`, `document_id`,
+    `char_start`, `char_end`, `score` (positions seulement)."""
+    response = client.post(
+        f"/dossiers/{dossier_id}/search-passages", json={"query": query, "page_ids": page_ids, "top_k": top_k}
+    )
+    response.raise_for_status()
+    return response.json()["passages"]
+
+
 def replace_asked_zones(client: httpx.Client, dossier_id: str, zones: list[dict]) -> None:
     """Enregistre où les zones ont été demandées, page par page : la liseuse les montre à leur place réelle. Un
     complément : s'il ne passe pas, l'extraction continue."""

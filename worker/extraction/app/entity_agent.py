@@ -55,7 +55,7 @@ def _definitions_text(entity_definitions: list[dict]) -> str:
     )
 
 
-def initial_passages(index: rag.PageIndex, entity_definitions: list[dict], log: Log = _no_log) -> list[rag.Passage]:
+def initial_passages(index: rag.DossierIndex, entity_definitions: list[dict], log: Log = _no_log) -> list[rag.Passage]:
     """Les passages les plus proches de chaque définition, sans doublon, dans l'ordre du document, dans la limite du
     budget de contexte (`RAG_MAX_CONTEXT_CHARS`)."""
     found: dict[tuple[int, int], rag.Passage] = {}
@@ -90,7 +90,7 @@ def _system(entity_definitions: list[dict], extraction_prompt: str) -> str:
 
 
 def extract(
-    index: rag.PageIndex,
+    index: rag.DossierIndex,
     entity_definitions: list[dict],
     extraction_prompt: str,
     source: dict | None = None,
@@ -102,8 +102,8 @@ def extract(
     first = initial_passages(index, entity_definitions, log)
     log(
         "info",
-        f"Recherche initiale ({index.mode}) : {len(first)} passage(s) retenu(s) sur {len(index.passages)}, "
-        f"pages {_pages(first)}, pour {len(entity_definitions)} définition(s) : {names}",
+        f"Recherche initiale ({index.mode}, {index.page_count} page(s) dans la portée) : {len(first)} passage(s) "
+        f"retenu(s), pages {_pages(first)}, pour {len(entity_definitions)} définition(s) : {names}",
     )
     if not first:
         log("info", "Aucun passage proche : aucun appel au modèle")

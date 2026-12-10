@@ -26,18 +26,16 @@ class WorkerSettings(BaseSettings):
     ZONE_LOCATE_TIMEOUT_SECONDS: float = 60
 
     # Agent d'extraction par RAG (app/entity_agent.py) : pour les entités de nature « entité », il ne lit que les
-    # passages les plus proches de chaque définition (requête = définition, ou nom + type), et peut relancer des
-    # recherches. `RAG_EMBEDDING_MODEL` : modèle d'embeddings du hub (`/embeddings`) ; vide, la recherche est lexicale.
+    # passages les plus proches de chaque définition (requête = définition, ou nom + type) et peut relancer des
+    # recherches. Les passages viennent de l'index de recherche du dossier (embeddings du modèle de l'analyse) : le
+    # worker ne vectorise rien.
     RAG_ENABLED: bool = True
-    RAG_EMBEDDING_MODEL: str = ""
-    RAG_EMBEDDING_BATCH_SIZE: int = 32
-    # Passages : taille et chevauchement (en caractères), nombre rendu par requête, budget du contexte initial, et
-    # nombre de tours de recherche que l'agent peut ajouter.
-    RAG_CHUNK_SIZE: int = 800
-    RAG_CHUNK_OVERLAP: int = 120
+    # Passages rendus par requête, budget du contexte initial (caractères) et tours de recherche ajoutés par l'agent.
     RAG_TOP_K: int = 4
     RAG_MAX_CONTEXT_CHARS: int = 12000
     RAG_AGENT_MAX_STEPS: int = 3
+    # Attente de l'index (une relance toutes les 5 s) avant de laisser le LLM extraire ces entités.
+    RAG_INDEX_MAX_WAIT_RETRIES: int = 120
 
     # Taille de batch pour l'extraction d'entités : nombre de pages
     # envoyées en un seul appel LLM (compromis contexte/coût).
