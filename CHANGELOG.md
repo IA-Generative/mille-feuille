@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.98.0](https://github.com/IA-Generative/mille-feuille/compare/v0.97.5...v0.98.0) (2026-12-10)
+
+
+### Features
+
+* **backend:** ajouter la source de prédiction rag ([207e3ba](https://github.com/IA-Generative/mille-feuille/commit/207e3ba77bd7d4c6bcfce441ee840987d56a6d0f))
+* **backend:** exposer l'index de recherche du dossier au worker d'extraction ([fd27b81](https://github.com/IA-Generative/mille-feuille/commit/fd27b81bb0e6acff3f2d6dffeb9a97a6f35882e6))
+* **extraction:** journaliser la progression par groupe de définitions et par document ([0b212c8](https://github.com/IA-Generative/mille-feuille/commit/0b212c89816867d9cf829fd35c7e30fdefb01786))
+* **extraction:** remplacer gliner par un agent d'extraction avec rag ([5674fff](https://github.com/IA-Generative/mille-feuille/commit/5674fffa58303bf38516d4dd9eaa47c6648c75ad))
+* **frontend:** afficher la source rag des entités et mettre à jour les sdk ([db390fa](https://github.com/IA-Generative/mille-feuille/commit/db390faab55b8c699851ae867f8a8a6a491f8713))
+
+
+### Code Refactoring
+
+* **extraction:** chercher les entités dans l'index de recherche du dossier ([31e6287](https://github.com/IA-Generative/mille-feuille/commit/31e628787dc066704bc06d3921c21872ad4b9419))
+
 ## [0.97.5](https://github.com/IA-Generative/mille-feuille/compare/v0.97.4...v0.97.5) (2026-12-09)
 
 
