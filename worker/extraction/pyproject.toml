@@ -7,6 +7,9 @@ dependencies = [
     "celery>=5.6.3",
     "httpx>=0.29.0",
     "openai>=3.66.0",
+    # Importé par le transport Redis de kombu (extra `celery[redis]`, que `celery` seul ne déclare pas) : il arrivait
+    # avec torch avant le retrait de GLiNER.
+    "packaging>=26.3",
     "pydantic-settings>=2.16.4",
     "redis>=8.2.0",
 ]
