@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.98.2](https://github.com/IA-Generative/mille-feuille/compare/v0.98.1...v0.98.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **search:** journaliser les embeddings et l'indexation des documents ([7025125](https://github.com/IA-Generative/mille-feuille/commit/7025125f428c5fe2bb2fc0775a7b9c2aeaa5a210))
+
 ## [0.98.1](https://github.com/IA-Generative/mille-feuille/compare/v0.98.0...v0.98.1) (2026-12-10)
 
 
