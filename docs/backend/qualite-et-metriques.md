@@ -44,7 +44,7 @@ pages de toutes les versions.
 
 « Mesurer la version en cours » relance les modèles sur les pages d'une version du jeu, avec les définitions telles
 qu'au lancement. **Rien n'est écrit sur les pages ni dans les dossiers**, et leurs résultats existants ne sont pas
-mesurés. La classification (textuelle et visuelle) passe d'abord, puis l'extraction (LLM et GLiNER, à portée limitée
+mesurés. La classification (textuelle et visuelle) passe d'abord, puis l'extraction (LLM et agent RAG, à portée limitée
 d'après les classes trouvées par la mesure elle-même). Seules les pages du jeu sont lues : une valeur qui demande une
 page voisine, absente du jeu, ne sera pas trouvée.
 
