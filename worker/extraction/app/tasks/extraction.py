@@ -583,10 +583,17 @@ def _extract_with_rag(
     if not defs:
         return 0, 0
     total = failed = 0
-    for document in dossier["documents"]:
+    documents = [document for document in dossier["documents"] if document.get("pages")]
+    for position, document in enumerate(documents, start=1):
         pages, page_id_by_number = _page_dicts(document)
         if not pages:
             continue
+        api_client.journal(
+            client,
+            step_id,
+            f"Progression : recherche dans le document {position}/{len(documents)} "
+            f"({str(document['id'])[:8]}, {len(pages)} page(s))",
+        )
         source = document.get("source")
         try:
             total += _run_unit(
@@ -667,8 +674,12 @@ def _extract_scoped(
     # Les (groupe, document) déjà trouvés là où ils étaient attendus.
     found_groups: set[tuple[str, str]] = set()
     locate = zone_location.memoized(zone_location.locate_zones)
-    for key, defs in scope.partition(entity_defs):
+    partitions = list(scope.partition(entity_defs))
+    for position, (key, defs) in enumerate(partitions, start=1):
         names = ", ".join(d["name"] for d in defs)
+        api_client.journal(
+            client, step_id, f"Progression : groupe de définitions {position}/{len(partitions)} ({names})"
+        )
         # Une définition sans portée lit tout le dossier. Les autres le lisent en deux fois : là où la valeur est
         # attendue, puis tout le reste, pour dire où elle a été trouvée.
         passes: list[tuple[bool | None, dict]] = [(None, dossier)]
