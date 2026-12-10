@@ -28,7 +28,7 @@ export interface PageEntity {
   passages: NonNullable<PagePrediction["passages"]>;
 }
 
-const ORIGINS: Record<string, string> = { gliner: "extraction simple", textual: "IA" };
+const ORIGINS: Record<string, string> = { rag: "extraction par recherche", gliner: "extraction simple", textual: "IA" };
 
 const versionState = (version: any): PageEntity["state"] => {
   if (version?.validation_status === "rejeté") return "rejeté";

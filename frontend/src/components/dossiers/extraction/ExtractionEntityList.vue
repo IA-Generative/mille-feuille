@@ -4,7 +4,7 @@ import type { ExtractedEntity } from "@/types/dossierExtraction";
 defineProps<{ entities: ExtractedEntity[]; active: number | null; filtering: boolean }>();
 const emit = defineEmits<{ activate: [index: number | null] }>();
 
-const SOURCES: Record<string, string> = { textual: "Sémantique (IA)", visual: "Visuel", gliner: "Simple", manual: "Ajoutée à la main" };
+const SOURCES: Record<string, string> = { textual: "Sémantique (IA)", visual: "Visuel", gliner: "Simple (ancien)", rag: "Simple (recherche)", manual: "Ajoutée à la main" };
 const percent = (c?: number) => (c === undefined ? "" : `${Math.round(c * 100)} %`);
 </script>
 

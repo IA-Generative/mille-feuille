@@ -4,7 +4,7 @@ export type EntityType = "texte" | "date" | "nombre" | "booléen" | "identifiant
 
 /**
  * Quelle extraction traite la définition : « entité » (valeur littéralement présente dans le texte, extraite par
- * GLiNER) ou « sémantique » (valeur à comprendre ou à déduire, extraite par un LLM).
+ * agent de recherche RAG) ou « sémantique » (valeur à comprendre ou à déduire, extraite par un LLM).
  */
 export type EntityNature = "entité" | "sémantique";
 
@@ -87,7 +87,7 @@ export interface Classification {
 }
 
 /**
- * Extraction : entités nommées (GLiNER) et valeurs sémantiques (LLM), même principe que la classification,
+ * Extraction : entités nommées (agent RAG) et valeurs sémantiques (LLM), même principe que la classification,
  * un seul jeu d'entités à extraire par analyse.
  */
 export interface Extraction {

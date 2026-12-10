@@ -14846,7 +14846,8 @@
     "enum": [
      "textual",
      "visual",
-     "gliner"
+     "gliner",
+     "rag"
     ],
     "title": "PredictionSource",
     "type": "string"

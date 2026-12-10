@@ -26,7 +26,7 @@ class EphemeralExtractionsResource(OneShotResource[EphemeralExtraction]):
         ttl_hours: int | None = None,
     ) -> EphemeralExtraction:
         """Crée le run et le lance. `entities` : au moins une entité (`name`, `definition`, `type`). Chaque document
-        reçoit deux extractions : `textual` (LLM) et `gliner` (GLiNER2.5)."""
+        reçoit deux extractions : `textual` (LLM) et `rag` (agent de recherche)."""
         definitions = [EntityDefinitionIn.model_validate(entity) for entity in entities]
         if not definitions:
             raise ValueError("Au moins une entité est requise.")

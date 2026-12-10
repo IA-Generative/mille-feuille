@@ -60,7 +60,7 @@ const token = `curl -X POST "${base}/api/app-tokens" \\
     <h3 class="fr-h6">3. Extraire des informations</h3>
     <p>
       <code>type</code> : texte, date, nombre, booléen ou identifiant. Deux extractions : <code>textual</code> (IA) et
-      <code>gliner</code> (simple).
+      <code>rag</code> (simple, par recherche de passages).
     </p>
     <pre>{{ extraction }}</pre>
 
