@@ -41,6 +41,13 @@ Worker Celery **dédié à l'extraction des entités** d'un dossier. Code, image
   classification (nouvelle tentative toutes les 5 s, une heure au plus) ; une classification en échec n'est pas
   attendue. Aucune page dans ces labels : rien n'est extrait, et l'étape le dit. Une page sans texte positionné (OCR)
   est écartée quand une zone est demandée.
+- **Limite de l'extraction par recherche** : l'agent ne lit pas tout le document. Chaque document est cherché séparément,
+  dans toutes ses pages (de la portée de l'entité), mais seuls les `RAG_TOP_K` passages les plus proches de chaque
+  définition (`RAG_MAX_CONTEXT_CHARS` au plus), plus ceux des recherches que l'agent relance
+  (`RAG_AGENT_MAX_STEPS` tours), sont lus. Une valeur écrite dans un passage éloigné de la définition, ou une valeur qui
+  apparaît à beaucoup d'endroits (entité à plusieurs valeurs, nom répété sur de nombreuses pages), peut donc être
+  manquée ou incomplète. Pour exhaustivité, utiliser une entité de nature `sémantique` (le LLM lit toutes les pages) ou
+  augmenter `RAG_TOP_K`, `RAG_MAX_CONTEXT_CHARS` et `RAG_AGENT_MAX_STEPS` (plus de jetons par document).
 - Aucun modèle local : l'image ne contient ni torch ni poids, la mémoire reste faible.
 - Pas de S3 : seul le texte des pages est lu, via l'API interne du backend (`/api/internal/*`).
 
