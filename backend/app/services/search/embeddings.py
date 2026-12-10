@@ -8,7 +8,9 @@ la longueur). L'IDF, lui, est calculé par Qdrant à partir des statistiques de 
 Le même calcul sert à l'indexation et à la requête."""
 
 import hashlib
+import logging
 import re
+import time
 import unicodedata
 from collections import Counter
 
@@ -17,6 +19,7 @@ from py_rust_stemmers import SnowballStemmer
 from app.config import SearchSettings
 
 settings = SearchSettings()
+logger = logging.getLogger(__name__)
 
 _WORD_RE = re.compile(r"\w+", re.UNICODE)
 _STEMMER = SnowballStemmer("french")
@@ -69,8 +72,21 @@ async def embed_query(text: str, model: str) -> list[float]:
     """Le vecteur dense d'une requête : un seul appel au hub, sans attendre un lot."""
     from app.agent import llm
 
-    response = await llm.embed(model=model, input=[text])
-    return list(response.data[0].embedding)
+    started = time.monotonic()
+    try:
+        response = await llm.embed(model=model, input=[text])
+    except Exception:
+        logger.error("Embedding de la requête impossible (modèle %s)", model, exc_info=True)
+        raise
+    vector = list(response.data[0].embedding)
+    logger.debug(
+        "Embedding de la requête (%d caractères) : modèle %s, dimension %d, %.2f s",
+        len(text),
+        model,
+        len(vector),
+        time.monotonic() - started,
+    )
+    return vector
 
 
 def embed_dense(texts: list[str], model: str) -> list[list[float]]:
@@ -81,11 +97,42 @@ def embed_dense(texts: list[str], model: str) -> list[list[float]]:
     vectors: list[list[float]] = []
     client = llm.sync_client()
     size = max(1, settings.EMBEDDING_BATCH_SIZE)
-    for start in range(0, len(texts), size):
+    batches = -(-len(texts) // size)
+    started = time.monotonic()
+    logger.info("Embeddings : %d texte(s) en %d lot(s) de %d au plus, modèle %s", len(texts), batches, size, model)
+    for number, start in enumerate(range(0, len(texts), size), start=1):
         batch = texts[start : start + size]
-        response = client.embeddings.create(model=model, input=batch)
+        batch_started = time.monotonic()
+        try:
+            response = client.embeddings.create(model=model, input=batch)
+        except Exception:
+            logger.error(
+                "Embeddings impossibles : lot %d/%d (%d texte(s)), modèle %s. Ce modèle sait-il faire des embeddings ?",
+                number,
+                batches,
+                len(batch),
+                model,
+                exc_info=True,
+            )
+            raise
         ordered = sorted(response.data, key=lambda item: item.index)
         if len(ordered) != len(batch):
+            logger.error(
+                "Embeddings : %d vecteur(s) reçu(s) pour %d texte(s) (lot %d/%d, modèle %s)",
+                len(ordered),
+                len(batch),
+                number,
+                batches,
+                model,
+            )
             raise RuntimeError(f"Le modèle d'embeddings a renvoyé {len(ordered)} vecteurs pour {len(batch)} textes.")
         vectors.extend(list(item.embedding) for item in ordered)
+        logger.debug("Embeddings : lot %d/%d en %.2f s", number, batches, time.monotonic() - batch_started)
+    logger.info(
+        "Embeddings : %d vecteur(s) de dimension %d en %.2f s (modèle %s)",
+        len(vectors),
+        len(vectors[0]) if vectors else 0,
+        time.monotonic() - started,
+        model,
+    )
     return vectors

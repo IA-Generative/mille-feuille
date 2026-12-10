@@ -106,6 +106,14 @@ async def index_document(dossier_id: str, document_id: str) -> None:
     collection = await asyncio.to_thread(store.active_collection, qdrant, dossier_id) or store.collection_name(
         dossier_id, fingerprint
     )
+    logger.info(
+        "Indexation du document %s (dossier %s) : collection %s, modèle d'embeddings %s, découpage %s",
+        document_id,
+        dossier_id,
+        collection,
+        settings.get("embedding_model"),
+        settings.get("strategy"),
+    )
     await _report_index(
         dossier_id,
         SearchIndexReport(status=SearchIndexStatus.INDEXING, chunk_count=0, fingerprint=fingerprint, settings=settings),
@@ -123,6 +131,7 @@ async def index_document(dossier_id: str, document_id: str) -> None:
         await _finish_task(document_id, str(error)[:500])
         return
     total = await asyncio.to_thread(_count, qdrant, collection)
+    logger.info("Document %s indexé : %d passage(s) dans la collection %s", document_id, total, collection)
     await _report_index(dossier_id, SearchIndexReport(status=SearchIndexStatus.READY, chunk_count=total))
     await _finish_task(document_id)
 

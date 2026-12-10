@@ -95,3 +95,48 @@ def test_embed_dense_of_nothing_does_not_call_the_model(fake_client):
     fake = fake_client()
     assert embeddings.embed_dense([], "m") == []
     assert fake.calls == []
+
+
+def test_embedding_texts_logs_the_model_the_batches_and_the_duration(monkeypatch, caplog):
+    import logging
+    from types import SimpleNamespace
+
+    from app.agent import llm
+
+    class Client:
+        class embeddings:  # noqa: N801
+            @staticmethod
+            def create(model, input):
+                return SimpleNamespace(data=[SimpleNamespace(index=i, embedding=[1.0, 0.0]) for i in range(len(input))])
+
+    monkeypatch.setattr(llm, "sync_client", lambda: Client)
+    monkeypatch.setattr(embeddings.settings, "EMBEDDING_BATCH_SIZE", 2)
+    with caplog.at_level(logging.DEBUG, logger=embeddings.logger.name):
+        embeddings.embed_dense(["a", "b", "c"], "bge")
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert "Embeddings : 3 texte(s) en 2 lot(s) de 2 au plus, modèle bge" in messages
+    assert any(m.startswith("Embeddings : lot 2/2 en") for m in messages)
+    assert any(
+        m.startswith("Embeddings : 3 vecteur(s) de dimension 2 en") and m.endswith("(modèle bge)") for m in messages
+    )
+
+
+def test_a_failing_embedding_model_is_logged_with_its_name_and_the_error_is_kept(monkeypatch, caplog):
+    import logging
+
+    import pytest
+
+    from app.agent import llm
+
+    class Client:
+        class embeddings:  # noqa: N801
+            @staticmethod
+            def create(model, input):
+                raise RuntimeError("model does not support embeddings")
+
+    monkeypatch.setattr(llm, "sync_client", lambda: Client)
+    with caplog.at_level(logging.ERROR, logger=embeddings.logger.name), pytest.raises(RuntimeError):
+        embeddings.embed_dense(["a"], "un-modele-de-chat")
+
+    assert any("lot 1/1" in r.getMessage() and "un-modele-de-chat" in r.getMessage() for r in caplog.records)
