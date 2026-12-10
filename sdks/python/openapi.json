@@ -17561,6 +17561,133 @@
     "title": "SearchIndexStatus",
     "type": "string"
    },
+   "SearchPassageOut": {
+    "properties": {
+     "char_end": {
+      "title": "Char End",
+      "type": "integer"
+     },
+     "char_start": {
+      "title": "Char Start",
+      "type": "integer"
+     },
+     "document_id": {
+      "title": "Document Id",
+      "type": "string"
+     },
+     "page_id": {
+      "title": "Page Id",
+      "type": "string"
+     },
+     "page_number": {
+      "title": "Page Number",
+      "type": "integer"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     }
+    },
+    "required": [
+     "page_id",
+     "page_number",
+     "document_id",
+     "char_start",
+     "char_end",
+     "score"
+    ],
+    "title": "SearchPassageOut",
+    "type": "object"
+   },
+   "SearchPassagesIn": {
+    "properties": {
+     "page_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page Ids"
+     },
+     "query": {
+      "title": "Query",
+      "type": "string"
+     },
+     "top_k": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top K"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "title": "SearchPassagesIn",
+    "type": "object"
+   },
+   "SearchPassagesOut": {
+    "properties": {
+     "passages": {
+      "items": {
+       "$ref": "#/components/schemas/SearchPassageOut"
+      },
+      "title": "Passages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "passages"
+    ],
+    "title": "SearchPassagesOut",
+    "type": "object"
+   },
+   "SearchReadinessOut": {
+    "description": "Où en est l'index de recherche d'un dossier, pour le worker d'extraction qui s'en sert (RAG).",
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "fingerprint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fingerprint"
+     },
+     "pending_pages": {
+      "default": 0,
+      "title": "Pending Pages",
+      "type": "integer"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "available",
+     "ready"
+    ],
+    "title": "SearchReadinessOut",
+    "type": "object"
+   },
    "SearchSegmentOut": {
     "properties": {
      "highlighted": {
@@ -38950,6 +39077,122 @@
      }
     },
     "summary": "Get Internal Page Labels",
+    "tags": [
+     "Internal"
+    ]
+   }
+  },
+  "/api/internal/dossiers/{dossier_id}/search-passages": {
+   "post": {
+    "description": "Les passages du dossier les plus proches d'une requête (index de recherche, hybride), dans les pages demandées.\nRéponse : positions seulement (page et intervalle de caractères), le texte est lu par le worker dans sa vue.",
+    "operationId": "search_dossier_passages_api_internal_dossiers__dossier_id__search_passages_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-app-token",
+      "required": true,
+      "schema": {
+       "title": "X-App-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SearchPassagesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SearchPassagesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Search Dossier Passages",
+    "tags": [
+     "Internal"
+    ]
+   }
+  },
+  "/api/internal/dossiers/{dossier_id}/search-readiness": {
+   "get": {
+    "description": "Où en est l'index de recherche du dossier : existe-t-il, est-il à jour de toutes les pages qui ont du texte. Le\nworker d'extraction attend l'index avant de chercher les entités par RAG.",
+    "operationId": "get_search_readiness_api_internal_dossiers__dossier_id__search_readiness_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dossier_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Dossier Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-app-token",
+      "required": true,
+      "schema": {
+       "title": "X-App-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SearchReadinessOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Search Readiness",
     "tags": [
      "Internal"
     ]
