@@ -97,3 +97,36 @@ class AnalyseRebuildOut(BaseModel):
     started: int
     queued: int
     overview: AnalyseIndexOverview
+
+
+class SearchReadinessOut(BaseModel):
+    """Où en est l'index de recherche d'un dossier, pour le worker d'extraction qui s'en sert (RAG)."""
+
+    # Un index existe ou peut être construit (réglages de l'analyse complets). Faux : rien à attendre, rien à chercher.
+    available: bool
+    # Toutes les pages qui ont du texte sont dans l'index, à jour. Faux : l'indexation est en cours, il faut attendre.
+    ready: bool
+    pending_pages: int = 0
+    # Empreinte des réglages de l'index (modèle d'embeddings, découpage) : entre dans l'empreinte d'une unité de calcul.
+    fingerprint: str | None = None
+
+
+class SearchPassagesIn(BaseModel):
+    query: str
+    # Ne chercher que dans ces pages (la portée d'une entité : labels, zones). Vide ou absent : tout le dossier.
+    page_ids: list[str] | None = None
+    top_k: int | None = None
+
+
+class SearchPassageOut(BaseModel):
+    page_id: str
+    page_number: int
+    document_id: str
+    # Intervalle du passage dans le contenu de la page.
+    char_start: int
+    char_end: int
+    score: float
+
+
+class SearchPassagesOut(BaseModel):
+    passages: list[SearchPassageOut]
