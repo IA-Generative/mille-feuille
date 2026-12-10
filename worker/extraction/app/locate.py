@@ -1,7 +1,7 @@
 """Localisation d'une valeur extraite sur la page : de la valeur (ou de son span) aux rectangles à dessiner.
 
 Les `text_boxes` d'une page (voir backend `PageTextBox`) donnent, pour chaque ligne et chaque mot, sa bbox normalisée
-et son intervalle de caractères dans le contenu de la page. Une valeur dont on connaît le span (GLiNER) ou que l'on
+et son intervalle de caractères dans le contenu de la page. Une valeur dont on connaît le span (agent RAG) ou que l'on
 retrouve dans le contenu (LLM) se traduit donc en un rectangle par ligne qu'elle couvre, serré autour de ses mots.
 """
 

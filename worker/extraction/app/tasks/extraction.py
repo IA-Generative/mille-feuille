@@ -21,11 +21,11 @@ import logging
 import time
 from functools import partial
 
-from app import api_client, asked, gliner, groups, llm, measure, scope, usage, zone_location
+from app import api_client, asked, entity_agent, groups, llm, measure, nature, rag, scope, usage, zone_location
 from app.celery_app import celery_app
 from app.config import settings
 from app.extraction_planner import group_definitions, new_entities, normalize_value, plan_lots, text_budget
-from app.fingerprint import extraction_fingerprint, gliner_extraction_fingerprint, group_extraction_fingerprint
+from app.fingerprint import extraction_fingerprint, group_extraction_fingerprint, rag_extraction_fingerprint
 from app.locate import find_spans, rects_for_span
 
 logger = logging.getLogger(__name__)
@@ -123,6 +123,7 @@ def _deposit_entity(
     group_name: str | None = None,
     group_object: int | None = None,
     review_reason: str | None = None,
+    source: str = "textual",
 ) -> bool:
     """Dépose une entité extraite comme prédiction. Renvoie True si le dépôt
     a réussi, False si l'entité n'est pas dans les définitions."""
@@ -172,6 +173,7 @@ def _deposit_entity(
         group_name=group_name,
         group_object=group_object,
         review_reason=review_reason,
+        source=source,
     )
     logger.info(
         "Entity '%s' = '%s' (confidence=%.2f, pages=%s)",
@@ -497,10 +499,11 @@ def _extract_semantic(
     found: set[tuple[str, str]] | None = None,
     step_id: str | None = None,
 ) -> int:
-    """Extraction sémantique (LLM, source=textual) : les définitions de nature sémantique, et les entités que GLiNER
-    ne traite pas (booléens, ou GLiNER désactivé). Les définitions d'un groupe sont extraites par objet. Renvoie le
+    """Extraction sémantique (LLM, source=textual) : les définitions de nature sémantique, et les entités que
+    l'agent RAG
+    ne traite pas (booléens, ou RAG désactivé). Les définitions d'un groupe sont extraites par objet. Renvoie le
     nombre de valeurs déposées."""
-    semantic_defs, grouped = groups.split(gliner.semantic(entity_defs, settings.GLINER_ENABLED), declared_groups or [])
+    semantic_defs, grouped = groups.split(nature.semantic(entity_defs, settings.RAG_ENABLED), declared_groups or [])
     found = set() if found is None else found
     total = sum(
         _extract_group(client, dossier_id, dossier, group, members, extraction_prompt, found, step_id)
@@ -515,83 +518,68 @@ def _extract_semantic(
     return total + _extract_by_document(client, dossier_id, dossier, semantic_defs, extraction_prompt)
 
 
-def _gliner_entities(pages: list[dict], entity_defs: list[dict]) -> dict[tuple[str, str], dict]:
-    """Passe chaque page dans GLiNER et fusionne les doublons du document : une même valeur trouvée sur plusieurs
-    pages est une seule entité, qui couvre ces pages (comme une entité multi-pages du LLM). Clé : (définition, valeur
-    normalisée) ; valeur : valeur lue, meilleure confiance, numéros de page et, par numéro de page, les spans
-    (début, fin) de la valeur dans le texte de la page."""
-    merged: dict[tuple[str, str], dict] = {}
-    for page in pages:
-        for name, value, confidence, start, end in gliner.extract(page["content"], entity_defs):
-            entity = merged.setdefault(
-                (name, normalize_value(value)),
-                {"name": name, "value": value, "confidence": confidence, "pages": [], "spans": {}},
-            )
-            entity["confidence"] = max(entity["confidence"], confidence)
-            if page["page_number"] not in entity["pages"]:
-                entity["pages"].append(page["page_number"])
-            if start is not None and end is not None:
-                entity["spans"].setdefault(page["page_number"], []).append((start, end))
-    return merged
-
-
-def _process_gliner_document(
-    client, pages: list[dict], page_id_by_number: dict, entity_defs: list[dict], unit_id: str | None
+def _process_rag_document(
+    client,
+    pages: list[dict],
+    page_id_by_number: dict,
+    entity_defs: list[dict],
+    extraction_prompt: str,
+    source: dict | None,
+    step_id: str | None,
+    document_id: str,
+    unit_id: str | None,
 ) -> int:
-    """Extrait les entités d'un document avec GLiNER et les dépose (source=gliner), chacune sur la première page où
-    elle apparaît et en référençant toutes ses pages. Renvoie le nombre d'entités déposées."""
+    """Extrait les entités d'un document avec l'agent RAG et les dépose (source=rag), chacune sur la première page où
+    elle apparaît et en référençant toutes ses pages. Renvoie le nombre d'entités déposées. Chaque étape de l'agent est
+    journalisée (logs du worker et journal de l'étape : `info` et `debug`)."""
+    label = f"Document {str(document_id)[:8]} (recherche)"
+
+    def log(level: str, message: str) -> None:
+        logger.log(logging.DEBUG if level == "debug" else logging.INFO, "%s : %s", label, message)
+        api_client.journal(client, step_id, f"{label} : {message}", level)
+
+    started = time.monotonic()
+    index = rag.PageIndex.build(pages)
+    log(
+        "info",
+        f"{len(index.passages)} passage(s) sur {len(pages)} page(s), recherche {index.mode}"
+        + (f" ({settings.RAG_EMBEDDING_MODEL})" if index.mode == "dense" else ""),
+    )
+    result = entity_agent.extract(index, entity_defs, extraction_prompt, source, log)
     by_name = {entity["name"]: entity for entity in entity_defs}
-    text_boxes_by_page: dict[str, list[dict]] = {}
+    entities = [e for e in result.entities if e.entity_name in by_name]
+    # Une même valeur citée deux fois par l'agent n'est déposée qu'une fois.
+    entities = new_entities(entities, set())
+    page_numbers = {page["page_number"] for page in pages}
     content_by_number = {page["page_number"]: page["content"] for page in pages}
-    count = 0
-    for entity in _gliner_entities(pages, entity_defs).values():
-        numbers = sorted(entity["pages"])
-        bounding_box_ids = []
-        for page_number, spans in entity["spans"].items():
-            bounding_box_ids += _bounding_box_ids(client, page_id_by_number[page_number], spans, text_boxes_by_page)
-        # Le span de GLiNER est déjà exact : le passage est le texte de la page à cet endroit.
-        passages = [
-            {
-                "document_page_id": page_id_by_number[page_number],
-                "text": content_by_number[page_number][start:end],
-                "char_start": start,
-                "char_end": end,
-            }
-            for page_number, spans in sorted(entity["spans"].items())
-            for start, end in spans
-        ]
-        api_client.add_prediction(
+    text_boxes_by_page: dict[str, list[dict]] = {}
+    ignored = len(result.entities) - len(entities)
+    if ignored:
+        log("warning", f"{ignored} entité(s) ignorée(s) : nom absent des définitions")
+    deposited = sum(
+        _deposit_entity(
             client,
-            page_id_by_number[numbers[0]],
-            kind="entity",
-            name=entity["name"],
-            value=entity["value"],
-            confidence=entity["confidence"],
-            source="gliner",
-            entity_definition_id=by_name[entity["name"]]["id"],
-            page_ids=[page_id_by_number[n] for n in numbers],
-            bounding_box_ids=bounding_box_ids,
-            unit_id=unit_id,
-            passages=passages,
+            entity,
+            by_name,
+            page_id_by_number,
+            page_numbers,
+            unit_id,
+            content_by_number,
+            text_boxes_by_page,
+            source="rag",
         )
-        logger.info(
-            "GLiNER entity '%s' = '%s' (confidence=%.2f, pages=%s)",
-            entity["name"],
-            entity["value"],
-            entity["confidence"],
-            numbers,
-        )
-        count += 1
-    return count
+        for entity in entities
+    )
+    log("info", f"{deposited} entité(s) déposée(s) en {time.monotonic() - started:.1f} s")
+    return deposited
 
 
-def _extract_with_gliner(
-    client, dossier_id: str, dossier: dict, entity_defs: list[dict], step_id: str | None = None
+def _extract_with_rag(
+    client, dossier_id: str, dossier: dict, entity_defs: list[dict], extraction_prompt: str, step_id: str | None = None
 ) -> tuple[int, int]:
-    """Extraction GLiNER de chaque document, une unité de calcul par document (avec son empreinte). C'est un
-    complément du LLM : un échec sur un document est journalisé et ne fait pas échouer l'étape. Renvoie
-    (entités déposées, documents en échec)."""
-    defs = gliner.supported(entity_defs)
+    """Extraction par l'agent RAG de chaque document, une unité de calcul par document (avec son empreinte). Un échec
+    sur un document est journalisé et ne fait pas échouer l'étape. Renvoie (entités déposées, documents en échec)."""
+    defs = nature.supported(entity_defs)
     if not defs:
         return 0, 0
     total = failed = 0
@@ -599,22 +587,34 @@ def _extract_with_gliner(
         pages, page_id_by_number = _page_dicts(document)
         if not pages:
             continue
+        source = document.get("source")
         try:
             total += _run_unit(
                 client,
                 dossier_id,
-                {"document_id": document["id"], "page_ids": [p["id"] for p in pages], "source": "gliner"},
-                gliner_extraction_fingerprint(pages, defs),
-                partial(_process_gliner_document, client, pages, page_id_by_number, defs),
+                {"document_id": document["id"], "page_ids": [p["id"] for p in pages], "source": "rag"},
+                rag_extraction_fingerprint(pages, defs, extraction_prompt, source),
+                partial(
+                    _process_rag_document,
+                    client,
+                    pages,
+                    page_id_by_number,
+                    defs,
+                    extraction_prompt,
+                    source,
+                    step_id,
+                    document["id"],
+                ),
             )
         except Exception as error:
             if measure.current():
                 raise
-            logger.warning("GLiNER extraction failed for document %s", document["id"], exc_info=True)
+            logger.warning("RAG extraction failed for document %s", document["id"], exc_info=True)
             api_client.journal(
                 client,
                 step_id,
-                f"Document {str(document['id'])[:8]} : extraction simple en échec, {type(error).__name__} : {error}",
+                f"Document {str(document['id'])[:8]} : extraction par recherche en échec, "
+                f"{type(error).__name__} : {error}",
                 "warning",
             )
             failed += 1
@@ -656,12 +656,12 @@ def _extract_scoped(
     declared_groups: list[dict] | None = None,
 ) -> tuple[int, int, int, list[str]]:
     """Extrait chaque groupe de définitions de même portée (label, zones) dans le dossier tel que ce groupe le voit.
-    Renvoie (entités du LLM, entités de GLiNER, pages lues, remarques pour le journal)."""
+    Renvoie (entités du LLM, entités de l'agent RAG, pages lues, remarques pour le journal)."""
     page_labels: dict[str, list[str]] = {}
     matches: dict[str, dict] = {}
     if scope.has_label_scope(entity_defs) or scope.has_zone_scope(entity_defs):
         page_labels, matches = api_client.get_page_classification(client, dossier_id)
-    llm_total = gliner_total = pages_read = 0
+    llm_total = rag_total = pages_read = 0
     notes: list[str] = []
     asked_rows: list[dict] = []
     # Les (groupe, document) déjà trouvés là où ils étaient attendus.
@@ -712,24 +712,24 @@ def _extract_scoped(
                     step_id,
                     f"{names}{where} : {semantic} entité(s) par l'IA en {time.monotonic() - started:.1f} s",
                 )
-                if settings.GLINER_ENABLED:
+                if settings.RAG_ENABLED:
                     started = time.monotonic()
-                    found, failed = _extract_with_gliner(client, dossier_id, view, defs, step_id)
-                    gliner_total += found
+                    found, failed = _extract_with_rag(client, dossier_id, view, defs, extraction_prompt, step_id)
+                    rag_total += found
                     elsewhere += found if in_scope is False else 0
                     api_client.journal(
                         client,
                         step_id,
-                        f"{names}{where} : {found} entité(s) par l'extraction simple "
+                        f"{names}{where} : {found} entité(s) par l'extraction par recherche "
                         f"en {time.monotonic() - started:.1f} s",
                     )
                     if failed:
-                        notes.append(f"{names} : extraction simple en échec sur {failed} document(s)")
+                        notes.append(f"{names} : extraction par recherche en échec sur {failed} document(s)")
         pages_read = max(pages_read, len(group_pages))
         if elsewhere:
             notes.append(f"{names} : {elsewhere} valeur(s) trouvée(s) hors de l'endroit demandé")
     api_client.replace_asked_zones(client, dossier_id, asked_rows)
-    return llm_total, gliner_total, pages_read, notes
+    return llm_total, rag_total, pages_read, notes
 
 
 @celery_app.task(name="app.tasks.extract_dossier_entities", bind=True)
@@ -753,7 +753,7 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
             definitions = api_client.get_analyse_definitions(client, analyse_id)
             entity_defs = definitions["extraction"]["entities"]
             extraction_prompt = definitions["extraction"]["prompt"]
-            simple = ", et extraction simple" if settings.GLINER_ENABLED else ""
+            simple = ", et extraction par recherche" if settings.RAG_ENABLED else ""
             api_client.journal(
                 client,
                 step_id,
@@ -786,9 +786,10 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
                     )
                 return
 
-            # Deux extractions de même niveau : les entités nommées vont à GLiNER, le reste (sémantique) au LLM. Les
+            # Deux extractions de même niveau : les entités nommées vont à l'agent RAG, le reste (sémantique) au
+            # LLM. Les
             # définitions sont groupées par portée : tout le dossier, ou les pages d'un label (et leurs zones).
-            llm_entities, gliner_entities, pages_read, notes = _extract_scoped(
+            llm_entities, rag_entities, pages_read, notes = _extract_scoped(
                 client,
                 dossier_id,
                 dossier,
@@ -801,8 +802,8 @@ def extract_dossier_entities(self, dossier_id: str) -> None:
                 api_client.journal(client, step_id, note, "warning")
 
             output = f"{llm_entities} entité(s) extraite(s) par l'IA sur {pages_read} page(s)"
-            if settings.GLINER_ENABLED:
-                output += f", {gliner_entities} par l'extraction simple"
+            if settings.RAG_ENABLED:
+                output += f", {rag_entities} par l'extraction par recherche"
             if notes:
                 output += " — " + " ; ".join(notes)
             if step_id:
@@ -850,5 +851,5 @@ def measure_extraction(measure_id: str) -> None:
             measure.complete(client, "extraction", [], succeeded=False)
             raise
         measure.complete(
-            client, "extraction", [settings.LLM_MODEL, settings.GLINER_MODEL if settings.GLINER_ENABLED else ""]
+            client, "extraction", [settings.LLM_MODEL, settings.RAG_EMBEDDING_MODEL if settings.RAG_ENABLED else ""]
         )
