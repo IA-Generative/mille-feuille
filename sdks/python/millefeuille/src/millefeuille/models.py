@@ -95,7 +95,8 @@ class PredictionKind(StrEnum):
 
 class PredictionSource(StrEnum):
     """Méthode qui a produit la prédiction. Classification : `textual` (texte de la page : OCR, VLM, LLM) ou `visual`
-    (capture comparée aux pages d'exemple des labels qui en ont). Entités : `textual` (LLM) ou `rag` (agent de recherche ; `gliner` : ancienne méthode)."""
+    (capture comparée aux pages d'exemple des labels qui en ont). Entités : `textual` (LLM) ou `rag` (agent de
+    recherche ; `gliner` : ancienne méthode)."""
 
     TEXTUAL = "textual"
     VISUAL = "visual"
