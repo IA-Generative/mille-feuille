@@ -1,6 +1,6 @@
 [project]
 name = "mille-feuille-worker-extraction"
-version = "0.98.1"
+version = "0.98.2"
 description = "Worker Celery : extraction des entités d'un dossier (LLM, agent RAG)"
 requires-python = ">=3.12"
 dependencies = [
