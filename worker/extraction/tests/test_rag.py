@@ -324,3 +324,19 @@ def test_the_task_sends_the_agent_logs_to_the_backend_journal(monkeypatch, agent
     assert ("debug", "Document doc-1 (recherche) : d") in journal
     assert any(level == "info" and "passage(s) sur 2 page(s), recherche lexical" in m for level, m in journal)
     assert any("0 entité(s) déposée(s)" in m for _, m in journal)
+
+
+def test_the_journal_tells_the_progression_group_by_group_and_document_by_document(monkeypatch, agent_calls) -> None:
+    backend = _UnitBackend()
+    backend.install(monkeypatch)
+    _stub_extraction(monkeypatch, name="resume")
+    journal: list[str] = []
+    monkeypatch.setattr(
+        extraction_mod.api_client, "journal", lambda client, step_id, message, level="info": journal.append(message)
+    )
+
+    extract_dossier_entities.run("dossier-1")
+
+    progress = [m for m in journal if m.startswith("Progression")]
+    assert progress[0] == "Progression : groupe de définitions 1/1 (nom, resume)"
+    assert progress[1].startswith("Progression : recherche dans le document 1/1 (doc-1, 2 page(s))")
