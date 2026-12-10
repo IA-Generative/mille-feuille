@@ -154,8 +154,8 @@ class EphemeralEntityResult(_Out):
     name: str
     value: str
     confidence: float | None
-    # `textual` : extraite par le LLM ; `rag` : extraite par un agent de recherche (`gliner` : ancienne méthode). La même valeur peut apparaître avec chaque
-    # source.
+    # `textual` : extraite par le LLM ; `rag` : extraite par un agent de recherche (`gliner` : ancienne
+    # méthode). La même valeur peut apparaître avec chaque source.
     source: PredictionSource
     # Entité limitée à des labels ou des zones : trouvée là où demandé (True) ou ailleurs (False).
     in_scope: bool | None = None
