@@ -10,7 +10,7 @@ Fonctions pures, sauf `scoped_dossier` qui lit le texte positionné des pages (A
 - Une zone tracée sur une page d'exemple est **reportée** sur une page du dossier où la classification visuelle a
   reconnu cette page d'exemple (voir `zone_location`) ; sinon elle s'applique telle quelle.
 - Une zone se traduit en **masque** : le texte hors des zones devient des espaces, **sans changer sa longueur**.
-  Les intervalles de caractères (passages, bbox) restent donc ceux du texte de la page, et le LLM comme GLiNER ne
+  Les intervalles de caractères (passages, bbox) restent donc ceux du texte de la page, et le LLM comme l'agent RAG ne
   voient que le texte de la zone.
 """
 

@@ -4,7 +4,8 @@ from app.config import settings
 
 
 @pytest.fixture(autouse=True)
-def _gliner_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Les tests ne chargent jamais GLiNER (plusieurs secondes et ~1 Go) : ceux de l'extraction GLiNER l'activent
-    explicitement et remplacent `gliner.extract`."""
-    monkeypatch.setattr(settings, "GLINER_ENABLED", False)
+def _rag_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Les tests n'appellent jamais le hub d'embeddings ni l'agent : ceux de l'extraction par RAG l'activent
+    explicitement et remplacent `entity_agent.extract`."""
+    monkeypatch.setattr(settings, "RAG_ENABLED", False)
+    monkeypatch.setattr(settings, "RAG_EMBEDDING_MODEL", "")

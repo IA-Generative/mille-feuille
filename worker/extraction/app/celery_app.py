@@ -21,6 +21,6 @@ presence.register(
     package="mille-feuille-worker-extraction",
     description="Relève les entités dans les documents",
     capabilities=["entity_extraction"],
-    models=[settings.LLM_MODEL, settings.GLINER_MODEL if settings.GLINER_ENABLED else ""],
+    models=[settings.LLM_MODEL, settings.RAG_EMBEDDING_MODEL if settings.RAG_ENABLED else ""],
     redis_url=settings.REDIS_URL or settings.celery_broker_url,
 )

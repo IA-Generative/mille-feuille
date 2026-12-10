@@ -14,7 +14,7 @@ from app.config import settings
 
 # À incrémenter quand la logique d'une étape change de façon à modifier ses résultats : toutes les empreintes
 # changent, rien n'est repris à tort d'une exécution précédente.
-PIPELINE_VERSION = "pipeline-4"
+PIPELINE_VERSION = "pipeline-5"
 
 
 def text_hash(text: str | None) -> str:
@@ -44,19 +44,29 @@ def _definitions(definitions: list[dict]) -> list[dict]:
     ]
 
 
-def gliner_extraction_fingerprint(pages: list[dict], entity_definitions: list[dict]) -> str:
-    """Un document passé dans GLiNER : le texte de chaque page (dans l'ordre), les définitions et le modèle.
-    Ni prompt ni LLM : GLiNER ne les voit pas."""
-    return _digest(
-        {
-            "unit": "extraction_gliner",
-            "pipeline": PIPELINE_VERSION,
-            "pages": [{"number": p["page_number"], "text": text_hash(p.get("content"))} for p in pages],
-            "entities": _definitions(entity_definitions),
-            "gliner": settings.GLINER_MODEL,
-            "threshold": settings.GLINER_THRESHOLD,
-        }
-    )
+def rag_extraction_fingerprint(
+    pages: list[dict], entity_definitions: list[dict], prompt: str, source: dict | None = None
+) -> str:
+    """Un document passé dans l'agent RAG : le texte de chaque page (dans l'ordre), les définitions, le prompt, la
+    source du document, le modèle et les réglages de la recherche (qui décident des passages vus par l'agent)."""
+    payload = {
+        "unit": "extraction_rag",
+        "pipeline": PIPELINE_VERSION,
+        "pages": [{"number": p["page_number"], "text": text_hash(p.get("content"))} for p in pages],
+        "entities": _definitions(entity_definitions),
+        "prompt": prompt,
+        "llm": settings.LLM_MODEL,
+        "rag": {
+            "embedding": settings.RAG_EMBEDDING_MODEL,
+            "chunk": [settings.RAG_CHUNK_SIZE, settings.RAG_CHUNK_OVERLAP],
+            "top_k": settings.RAG_TOP_K,
+            "context": settings.RAG_MAX_CONTEXT_CHARS,
+            "steps": settings.RAG_AGENT_MAX_STEPS,
+        },
+    }
+    if source:
+        payload["source"] = {"name": source.get("name"), "description": source.get("description")}
+    return _digest(payload)
 
 
 def extraction_fingerprint(

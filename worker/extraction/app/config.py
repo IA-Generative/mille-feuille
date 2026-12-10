@@ -19,20 +19,26 @@ class WorkerSettings(BaseSettings):
     # Modèle texte pour l'extraction d'entités.
     LLM_MODEL: str = "llama-3.3-70b-instruct"
 
-    # Extraction GLiNER2.5 (CPU) : en plus du LLM, chaque document est passé dans GLiNER, qui reçoit les définitions des
-    # entités comme descriptions. `GLINER_MODEL` est un modèle Hugging Face embarqué dans l'image (voir Dockerfile) :
-    # le worker ne télécharge rien au démarrage. `multi` pour du texte français ; `base` est anglais seulement.
     # Report des zones d'une entité sur une page reconnue visuellement (worker `template_matching`, voir
     # app/zone_location.py) : sa file, et combien de temps on attend sa réponse pour une page.
     ZONE_LOCATION_ENABLED: bool = True
     TEMPLATE_MATCHING_QUEUE: str = "template_matching"
     ZONE_LOCATE_TIMEOUT_SECONDS: float = 60
 
-    GLINER_ENABLED: bool = True
-    GLINER_MODEL: str = "fastino/gliner2.5-multi-v1"
-    GLINER_NUM_THREADS: int = 2
-    # Confiance minimale (0 à 1) d'une entité GLiNER pour être retenue.
-    GLINER_THRESHOLD: float = 0.5
+    # Agent d'extraction par RAG (app/entity_agent.py) : pour les entités de nature « entité », il ne lit que les
+    # passages les plus proches de chaque définition (requête = définition, ou nom + type), et peut relancer des
+    # recherches. `RAG_EMBEDDING_MODEL` : modèle d'embeddings du hub (`/embeddings`) ; vide, la recherche est lexicale.
+    RAG_ENABLED: bool = True
+    RAG_EMBEDDING_MODEL: str = ""
+    RAG_EMBEDDING_BATCH_SIZE: int = 32
+    # Passages : taille et chevauchement (en caractères), nombre rendu par requête, budget du contexte initial, et
+    # nombre de tours de recherche que l'agent peut ajouter.
+    RAG_CHUNK_SIZE: int = 800
+    RAG_CHUNK_OVERLAP: int = 120
+    RAG_TOP_K: int = 4
+    RAG_MAX_CONTEXT_CHARS: int = 12000
+    RAG_AGENT_MAX_STEPS: int = 3
+
     # Taille de batch pour l'extraction d'entités : nombre de pages
     # envoyées en un seul appel LLM (compromis contexte/coût).
     # (Mode « legacy » uniquement, voir EXTRACTION_MODE.)
