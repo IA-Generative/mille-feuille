@@ -8,6 +8,7 @@ correcte même si le dossier change pendant qu'elle tourne."""
 
 import hashlib
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -51,6 +52,14 @@ def index_page(
     effacés avant l'écriture : une page rechoupée en moins de passages ne laisse rien derrière elle."""
     content = page.get("content") or ""
     chunks = split_page(content, chunking_settings(settings))
+    logger.debug(
+        "Page %s (document %s) : %d caractère(s) découpés en %d passage(s), stratégie %s",
+        page["id"],
+        document["id"],
+        len(content),
+        len(chunks),
+        settings.get("strategy"),
+    )
     if client.collection_exists(collection):
         store.delete_page(client, collection, page["id"])
     if not chunks:
@@ -109,6 +118,7 @@ def reconcile(
     passages des pages qui n'existent plus (sauf si `prune` est faux : on n'a regardé qu'une partie du dossier).
     `on_page` reçoit le nombre de passages après chaque page écrite."""
     result = Reconciliation()
+    started = time.monotonic()
     indexed: dict[str, tuple[str, str]] = {}
     if client.collection_exists(collection):
         for point in store.scroll(client, collection):
@@ -141,4 +151,17 @@ def reconcile(
         result.chunks_written += written
         if on_page:
             on_page(written)
+    logger.info(
+        "Indexation de %s (dossier %s) : %d page(s) à indexer, %d écrite(s) pour %d passage(s), %d déjà à jour, "
+        "%d retirée(s), modèle d'embeddings %s, %.1f s",
+        collection,
+        dossier.get("id"),
+        len(wanted),
+        result.pages_written,
+        result.chunks_written,
+        len(wanted) - result.pages_written,
+        result.points_removed,
+        settings.get("embedding_model"),
+        time.monotonic() - started,
+    )
     return result
