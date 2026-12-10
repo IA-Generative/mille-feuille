@@ -133,8 +133,8 @@ class EphemeralEntityResult(BaseModel):
     value: str
     confidence: float | None
     source: PredictionSource = Field(
-        description="`textual` : extraite par le LLM. `gliner` : extraite par GLiNER2.5 (modèle d'extraction sur le "
-        "texte de la page). Chaque page reçoit les deux : une même entité peut apparaître avec chaque source."
+        description="`textual` : extraite par le LLM. `rag` : extraite par un agent qui cherche les passages proches "
+        "de la définition. `gliner` : ancienne méthode (GLiNER2.5), présente dans les anciens résultats. Chaque page reçoit les deux : une même entité peut apparaître avec chaque source."
     )
     in_scope: bool | None = Field(
         default=None,

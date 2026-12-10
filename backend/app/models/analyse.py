@@ -24,7 +24,7 @@ class EntityType(enum.StrEnum):
 
 class EntityNature(enum.StrEnum):
     """Quelle extraction traite la définition. ``ENTITE`` : entité nommée, valeur littéralement présente dans le
-    texte, extraite par GLiNER. ``SEMANTIQUE`` : valeur qui demande de comprendre le texte (déduite, reformulée,
+    texte, extraite par l'agent RAG. ``SEMANTIQUE`` : valeur qui demande de comprendre le texte (déduite, reformulée,
     booléenne...), extraite par un LLM."""
 
     ENTITE = "entité"
