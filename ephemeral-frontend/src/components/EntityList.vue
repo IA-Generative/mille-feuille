@@ -5,7 +5,7 @@ import type { EntityResult } from "@/types";
 defineProps<{ entities: EntityResult[]; active: number | null; filtering: boolean }>();
 const emit = defineEmits<{ activate: [index: number | null]; open: [index: number] }>();
 
-const SOURCES: Record<string, string> = { textual: "Texte", visual: "Visuel", gliner: "Simple" };
+const SOURCES: Record<string, string> = { textual: "Texte", visual: "Visuel", rag: "Simple", gliner: "Simple" };
 const percent = (c: number | null) => (c == null ? "" : `${Math.round(c * 100)} %`);
 </script>
 

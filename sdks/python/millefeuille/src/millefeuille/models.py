@@ -95,11 +95,12 @@ class PredictionKind(StrEnum):
 
 class PredictionSource(StrEnum):
     """Méthode qui a produit la prédiction. Classification : `textual` (texte de la page : OCR, VLM, LLM) ou `visual`
-    (capture comparée aux pages d'exemple des labels qui en ont). Entités : `textual` (LLM) ou `gliner` (GLiNER2.5)."""
+    (capture comparée aux pages d'exemple des labels qui en ont). Entités : `textual` (LLM) ou `rag` (agent de recherche ; `gliner` : ancienne méthode)."""
 
     TEXTUAL = "textual"
     VISUAL = "visual"
     GLINER = "gliner"
+    RAG = "rag"
 
 
 class PredictionValidationStatus(StrEnum):
@@ -117,7 +118,7 @@ class EntityType(StrEnum):
 
 
 class EntityNature(StrEnum):
-    """Quelle extraction traite la définition : `entité` (valeur présente telle quelle, GLiNER) ou `sémantique`
+    """Quelle extraction traite la définition : `entité` (valeur présente telle quelle, agent RAG) ou `sémantique`
     (valeur à comprendre ou à déduire, LLM)."""
 
     ENTITE = "entité"

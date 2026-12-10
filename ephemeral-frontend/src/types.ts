@@ -35,7 +35,7 @@ export interface EntityResult {
   name: string;
   value: string;
   confidence: number | null;
-  source: "textual" | "gliner";
+  source: "textual" | "rag" | "gliner";
   pages: number[];
   /** Où la valeur se trouve sur cette page ; vide si elle n'a pas pu être localisée. */
   boxes: Box[];

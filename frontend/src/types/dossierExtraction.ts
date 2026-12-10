@@ -18,7 +18,7 @@ export interface ExtractedEntity {
   name: string;
   value: string;
   confidence?: number;
-  /** `textual` (LLM) ou `gliner`. */
+  /** `textual` (LLM), `rag` (agent de recherche) ou `gliner` (ancienne méthode). */
   source: string;
   /** Trouvée là où la définition le demande (`true`) ou ailleurs (`false`) ; absent : rien de demandé. */
   inScope?: boolean;
