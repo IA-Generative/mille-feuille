@@ -23,14 +23,14 @@ Dans la page d'un dossier, les cartes **Classification** et **Entités** ne donn
 Le détail des entités n'est pas une liste mais une vue **page par page** :
 
 - **À gauche, la page** du fichier, avec un rectangle numéroté autour de chaque valeur localisée.
-- **À droite, les entités de cette page**, numérotées comme les rectangles : nom, valeur, confiance et méthode (Texte ou GLiNER). Survoler ou sélectionner au clavier une entité met son rectangle en avant ; une valeur qui n'a pas pu être localisée est signalée « non localisée ».
+- **À droite, les entités de cette page**, numérotées comme les rectangles : nom, valeur, confiance et méthode (Texte ou Simple). Survoler ou sélectionner au clavier une entité met son rectangle en avant ; une valeur qui n'a pas pu être localisée est signalée « non localisée ».
 - **Au-dessus**, une **recherche** sur les noms d'entités et les valeurs (sans tenir compte des accents ni de la casse), des **filtres par entité** (avec leur nombre de valeurs) et la **pagination** « Page précédente / Page suivante ».
 - Quand une recherche ou un filtre est actif, les **pages concernées** sont proposées avec leur nombre de résultats : un clic y mène, et on arrive directement sur la première page qui correspond.
 - Pour un dossier de plusieurs fichiers, un sélecteur de **document** choisit celui que l'on parcourt.
 
 ![Filtre par entité et saut de page](04-detail-entites-filtre.png)
 
-Les rectangles viennent de l'extraction : le span de GLiNER, ou la valeur retrouvée dans le texte de la page pour le LLM, relié aux mots positionnés par `document_process`. Un dossier traité avant cette fonctionnalité n'a pas de rectangles : relancer l'analyse les ajoute.
+Les rectangles viennent de l'extraction : la valeur retrouvée dans le texte de la page (passage cité par le LLM ou l'agent de recherche), relié aux mots positionnés par `document_process`. Un dossier traité avant cette fonctionnalité n'a pas de rectangles : relancer l'analyse les ajoute.
 
 ## Voir la page source
 

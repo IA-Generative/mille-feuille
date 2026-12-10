@@ -6,7 +6,7 @@ Ce guide montre comment classer les pages d'un document et en extraire les entit
 | Route | Source `textual` | Autre source |
 |---|---|---|
 | Classification | texte de la page : OCR + description VLM + LLM | `visual` : la capture comparée aux **pages d'exemple** des labels (SigLIP2 en ONNX, CPU) ; seulement pour les labels qui ont des exemples |
-| Extraction | LLM, sur le texte des pages | `gliner` : **GLiNER2.5** (CPU), qui reçoit vos définitions comme descriptions |
+| Extraction | LLM, sur le texte des pages | `rag` : un **agent** qui cherche les passages proches de vos définitions (RAG) puis en extrait les valeurs |
 
 Le principe général de l'API éphémère (TTL, purge, `persist`) est décrit dans [ephemeral-api.md](ephemeral-api.md).
 
@@ -197,8 +197,8 @@ curl -sS -X POST "$BASE/api/ephemeral/extractions" \
 | `persist`, `?ttl_hours=` | non | Comme pour la classification. |
 
 `type` : `texte`, `date`, `nombre`, `booléen` ou `identifiant`. **La `definition` est importante** : c'est elle que
-GLiNER reçoit comme description de l'entité (le LLM aussi). Les entités de type `booléen` ne sont extraites que par
-le LLM : GLiNER extrait du texte présent dans le document, pas des oui/non.
+L'agent RAG cherche avec la définition de l'entité, ou son nom et son type sans définition. Les entités de type
+`booléen` ne sont extraites que par le LLM : l'agent extrait du texte présent dans le document, pas des oui/non.
 
 Réponse `201` : `{ "run_id": "…" }`.
 
@@ -222,15 +222,15 @@ curl -sS "$BASE/api/ephemeral/extractions/$RUN" -H "X-App-Token: $KEY" | jq
           "page_number": 1,
           "entities": [
             { "prediction_id": "11aa…", "name": "nom", "value": "Dupont", "confidence": 0.9, "source": "textual", "pages": [1, 2] },
-            { "prediction_id": "22bb…", "name": "nom", "value": "Dupont", "confidence": 0.97, "source": "gliner", "pages": [1, 2] },
-            { "prediction_id": "33cc…", "name": "date_naissance", "value": "12 mars 1985", "confidence": 0.99, "source": "gliner", "pages": [1] }
+            { "prediction_id": "22bb…", "name": "nom", "value": "Dupont", "confidence": 0.97, "source": "rag", "pages": [1, 2] },
+            { "prediction_id": "33cc…", "name": "date_naissance", "value": "12 mars 1985", "confidence": 0.99, "source": "rag", "pages": [1] }
           ]
         },
         {
           "page_number": 2,
           "entities": [
             { "prediction_id": "11aa…", "name": "nom", "value": "Dupont", "confidence": 0.9, "source": "textual", "pages": [1, 2] },
-            { "prediction_id": "22bb…", "name": "nom", "value": "Dupont", "confidence": 0.97, "source": "gliner", "pages": [1, 2] }
+            { "prediction_id": "22bb…", "name": "nom", "value": "Dupont", "confidence": 0.97, "source": "rag", "pages": [1, 2] }
           ]
         }
       ]
@@ -243,11 +243,11 @@ Comment le lire :
 
 - Les entités sont **rangées par page**. Une entité trouvée sur plusieurs pages apparaît sur **chacune d'elles**, et
   `pages` donne **toutes** ses pages (ici `[1, 2]`).
-- Les entités `textual` (LLM) viennent d'abord, puis les `gliner`. La même valeur peut apparaître avec les deux
+- Les entités `textual` (LLM) viennent d'abord, puis les `rag`. La même valeur peut apparaître avec les deux
   sources : c'est un signal de fiabilité.
-- GLiNER ne renvoie que ce qui est **littéralement dans le texte** de la page, au-dessus d'une confiance de 0,5 ; le LLM
-  peut reformuler ou normaliser la valeur.
-- Côté GLiNER, une même valeur trouvée sur plusieurs pages (casse ignorée) est fusionnée en une seule entité, avec la
+- L'agent RAG ne lit que les passages proches de la définition et cite le texte **mot pour mot** ; le LLM lit les pages
+  entières et peut reformuler ou normaliser la valeur.
+- Côté agent RAG, une même valeur trouvée sur plusieurs pages (casse ignorée) est fusionnée en une seule entité, avec la
   meilleure confiance.
 
 Valeurs de chaque entité, toutes sources confondues :
@@ -289,7 +289,7 @@ curl -sS -X POST "$BASE/api/ephemeral/runs/$RUN/feedback" \
 # D'un run
 curl -sS "$BASE/api/ephemeral/runs/$RUN/metrics" -H "X-App-Token: $KEY" | jq
 
-# De tous vos runs (filtres : kind=label|entity, source=textual|visual|gliner, since=date ISO)
+# De tous vos runs (filtres : kind=label|entity, source=textual|visual|rag (gliner : anciens résultats), since=date ISO)
 curl -sS "$BASE/api/ephemeral/metrics?source=visual" -H "X-App-Token: $KEY" | jq
 ```
 
@@ -395,7 +395,7 @@ Le même script fonctionne pour l'extraction en remplaçant `classifications` pa
 ## Pour les exploitants
 
 Les deux sources supplémentaires tournent **sur CPU**, dans les workers dédiés `worker/template_matching` (SigLIP2 en
-ONNX, vecteurs des exemples dans Qdrant, appelé par `worker/classification`) et `worker/extraction` (GLiNER2.5), qui
-embarquent leur modèle dans l'image (rien n'est téléchargé au démarrage) ; prévoir ~1 Go et ~1,5 Go de mémoire. Elles
+ONNX, vecteurs des exemples dans Qdrant, appelé par `worker/classification`) et `worker/extraction` (agent RAG, sans modèle local : embeddings par le hub), dont le premier embarque son
+modèle dans l'image (rien n'est téléchargé au démarrage) ; prévoir ~1 Go de mémoire pour lui. Elles
 se désactivent sans toucher au code avec `VISUAL_CLASSIFICATION_ENABLED=false` (worker de classification) et
-`GLINER_ENABLED=false` : l'API répond alors avec la seule source `textual`. Détails dans les README des workers.
+`RAG_ENABLED=false` : l'API répond alors avec la seule source `textual`. Détails dans les README des workers.

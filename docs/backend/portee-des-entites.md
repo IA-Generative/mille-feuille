@@ -36,7 +36,7 @@ Le worker `extraction` applique la portée (`worker/extraction/app/scope.py`) :
 
 1. Une entité avec des labels attend la fin de la classification du dossier (nouvelle tentative toutes les 5 s, une heure au plus) ; une classification en échec n'est pas attendue.
 2. `GET /api/internal/dossiers/{id}/page-labels` donne les labels de chaque page selon la **valeur retenue** de l'analyse courante : la correction d'un instructeur prime, un label rejeté ne compte pas. Une page est lue si elle est classée dans **l'un** des labels de l'entité.
-3. Les définitions de **même portée** (mêmes labels, mêmes zones) sont extraites ensemble. Avec des zones, le texte de la page est **masqué hors des zones**, sans changer sa longueur : GLiNER et le LLM ne lisent que la zone, passages et bbox restent exacts.
+3. Les définitions de **même portée** (mêmes labels, mêmes zones) sont extraites ensemble. Avec des zones, le texte de la page est **masqué hors des zones**, sans changer sa longueur : l'agent RAG et le LLM ne lisent que la zone, passages et bbox restent exacts.
 4. **Puis tout le reste** : les pages hors des labels et, sur celles des labels, le texte hors des zones. Les deux passes ne se recouvrent pas : chaque texte est lu une fois. Chaque prédiction porte `in_scope` (`true` : là où c'était attendu ; `false` : ailleurs ; vide : rien d'attendu). Une valeur trouvée ailleurs est marquée « à vérifier » dans l'analyse et signalée à l'écran. Aucune page dans les labels, ou page sans texte positionné quand une zone est demandée : le texte est lu comme « ailleurs », et l'étape le dit.
 5. Sans redressement de la page, la zone s'applique telle quelle : elle suppose des documents de même gabarit.
 

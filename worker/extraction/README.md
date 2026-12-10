@@ -8,15 +8,20 @@ Worker Celery **dédié à l'extraction des entités** d'un dossier. Code, image
 - Deux extractions de même niveau par document, déposées avec un champ `source` et chacune dans sa propre unité de
   calcul. Chaque définition d'entité a une **nature** (`entité` ou `sémantique`) qui décide de l'extraction :
   - **extraction sémantique par LLM** (`source=textual`), pour les définitions `sémantique` (valeur à comprendre ou à
-    déduire). Elle reprend aussi les entités que GLiNER ne peut pas extraire (booléens) et toutes les entités quand
-    `GLINER_ENABLED=false`. Le texte des pages est découpé en lots selon un budget de jetons (`EXTRACTION_*`),
+    déduire). Elle reprend aussi les entités que l'agent RAG ne peut pas extraire (booléens) et toutes les entités quand
+    `RAG_ENABLED=false`. Le texte des pages est découpé en lots selon un budget de jetons (`EXTRACTION_*`),
     chaque lot est envoyé au LLM en structured output avec un groupe de définitions d'entités, puis les doublons
     entre lots sont fusionnés ;
-  - **extraction d'entités par GLiNER2.5** (`source=gliner`), pour les définitions `entité` : un modèle d'extraction (CPU, torch) reçoit les définitions comme descriptions
-    (`nom -> définition`) et extrait des valeurs littéralement présentes dans chaque page, au-dessus de
-    `GLINER_THRESHOLD`. Une même valeur trouvée sur plusieurs pages est une seule entité qui couvre ces pages. Les
-    entités de type booléen sont ignorées (ce ne sont pas des empans de texte). Voir `app/gliner.py`. Un échec
-    GLiNER n'interrompt pas l'extraction LLM. `GLINER_ENABLED=false` le désactive.
+  - **extraction d'entités par un agent RAG** (`source=rag`), pour les définitions `entité` : par document, les pages
+    (dans la portée de l'entité) sont découpées en passages (`RAG_CHUNK_SIZE`, `RAG_CHUNK_OVERLAP`) et vectorisés par
+    le modèle d'embeddings du hub (`RAG_EMBEDDING_MODEL` ; vide ou en échec, la recherche est lexicale). La requête de
+    chaque entité est sa **définition**, ou son **nom + type** sans définition. L'agent part des `RAG_TOP_K` passages
+    les plus proches de chaque définition, peut relancer lui-même des recherches (`RAG_AGENT_MAX_STEPS` tours), puis
+    rend valeur, confiance et passages recopiés mot pour mot, retrouvés dans la page pour les offsets et les zones.
+    Les entités de type booléen restent à l'extraction sémantique. Un échec de l'agent n'interrompt pas l'extraction
+    LLM. `RAG_ENABLED=false` le désactive. Chaque étape est journalisée (logs du worker et journal de l'étape du
+    dossier) : index (passages, recherche dense ou lexicale), passages retenus par définition (`debug`), tours de
+    recherche de l'agent et leurs requêtes (`debug`), entités rendues, déposées ou ignorées, durée. Voir `app/rag.py` et `app/entity_agent.py`.
 - **Où chercher** : une définition peut être limitée aux pages classées dans **un ou plusieurs labels** et,
   facultatif, à des **zones** de la page (`label_ids`, `zones`). Les définitions de même portée sont extraites ensemble, dans le dossier
   tel qu'elles le voient (`app/scope.py`) : seulement les pages de ces labels (valeur retenue de la classification, lue par
@@ -30,13 +35,13 @@ Worker Celery **dédié à l'extraction des entités** d'un dossier. Code, image
   classification (nouvelle tentative toutes les 5 s, une heure au plus) ; une classification en échec n'est pas
   attendue. Aucune page dans ces labels : rien n'est extrait, et l'étape le dit. Une page sans texte positionné (OCR)
   est écartée quand une zone est demandée.
-- Le modèle (`GLINER_MODEL`, `fastino/gliner2.5-multi-v1` par défaut, multilingue) est embarqué dans l'image au
-  build : le worker ne télécharge rien au démarrage. Prévoir ~1,5 Go de mémoire.
+- Aucun modèle local : l'image ne contient ni torch ni poids, la mémoire reste faible.
 - Pas de S3 : seul le texte des pages est lu, via l'API interne du backend (`/api/internal/*`).
 
 Variables : `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` (ou `REDIS_URL`), `BACKEND_INTERNAL_URL`,
-`INTERNAL_WORKER_TOKEN`, `OPENAI_API_KEY`, `OPENAI_API_BASE_URL`, `LLM_MODEL`, `EXTRACTION_*`, `GLINER_ENABLED`,
-`GLINER_MODEL`, `GLINER_NUM_THREADS`, `GLINER_THRESHOLD`, `ZONE_LOCATION_ENABLED`, `TEMPLATE_MATCHING_QUEUE`,
+`INTERNAL_WORKER_TOKEN`, `OPENAI_API_KEY`, `OPENAI_API_BASE_URL`, `LLM_MODEL`, `EXTRACTION_*`, `RAG_ENABLED`,
+`RAG_EMBEDDING_MODEL`, `RAG_EMBEDDING_BATCH_SIZE`, `RAG_CHUNK_SIZE`, `RAG_CHUNK_OVERLAP`, `RAG_TOP_K`,
+`RAG_MAX_CONTEXT_CHARS`, `RAG_AGENT_MAX_STEPS`, `ZONE_LOCATION_ENABLED`, `TEMPLATE_MATCHING_QUEUE`,
 `ZONE_LOCATE_TIMEOUT_SECONDS`.
 
 Tests : `uv run pytest`.
