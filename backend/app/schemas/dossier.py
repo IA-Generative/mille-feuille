@@ -202,7 +202,8 @@ class DocumentPredictionSummaryOut(BaseModel):
     name: str
     value: str
     confidence: float | None
-    # Méthode : textuelle (LLM) ou visuelle (CLIP) pour une classification ; textuelle (LLM) ou rag (agent RAG) pour une entité.
+    # Méthode : textuelle (LLM) ou visuelle (CLIP) pour une classification ; textuelle (LLM) ou rag (agent RAG) pour
+    # une entité.
     source: PredictionSource
     in_scope: bool | None = None
     # Champ d'un groupe d'extraction : le groupe et le numéro de l'objet dans le document.
