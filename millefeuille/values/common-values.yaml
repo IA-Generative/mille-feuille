@@ -310,14 +310,14 @@ worker_extraction:
     startupProbe: null
     readinessProbe: null
     livenessProbe: null
-  # GLiNER (entity extraction, CPU) is loaded in memory by each Celery process: torch + the model weigh ~1.5 Gi.
+  # Entity extraction runs an LLM agent with RAG (embeddings via the hub, vectors kept in memory): no local model.
   resources:
     requests:
-      memory: "1536Mi"
-      cpu: "500m"
+      memory: "256Mi"
+      cpu: "100m"
     limits:
-      memory: "3Gi"
-      cpu: "2"
+      memory: "1Gi"
+      cpu: "1"
   envFrom:
   - secretRef:
       name: "millefeuille-openai"
