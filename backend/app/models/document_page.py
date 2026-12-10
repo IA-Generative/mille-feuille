@@ -24,12 +24,14 @@ class PredictionKind(enum.StrEnum):
 
 class PredictionSource(enum.StrEnum):
     """Quelle méthode a produit la prédiction. Classification : `textual` (texte de la page : OCR + description VLM +
-    LLM) ou `visual` (apparence de la capture, CLIP). Entités : `textual` (LLM) ou `gliner` (GLiNER2.5 sur le texte
-    de la page, avec les définitions). Les méthodes tournent toutes sur chaque page."""
+    LLM) ou `visual` (apparence de la capture, CLIP). Entités : `textual` (LLM) ou `rag` (agent qui cherche, par
+    RAG, les passages proches de la définition). `gliner` : ancienne méthode (GLiNER2.5), conservée pour les résultats
+    déjà produits. Les méthodes tournent toutes sur chaque page."""
 
     TEXTUAL = "textual"
     VISUAL = "visual"
     GLINER = "gliner"
+    RAG = "rag"
 
 
 class PredictionValidationStatus(enum.StrEnum):

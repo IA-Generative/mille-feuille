@@ -60,7 +60,7 @@ async def create_ephemeral_analysis(
     run l'ayant utilisée, jamais à la création). persist=true : conservée indéfiniment.
     labels: [{"name": str, "definition": str}]. entities: [{"name": str, "definition": str,
     "type": "texte"|"date"|"nombre"|"booléen"|"identifiant",
-    "nature": "sémantique" (LLM, défaut) | "entité" (GLiNER)}]. agents: [{"name": str, "prompt": str,
+    "nature": "sémantique" (LLM, défaut) | "entité" (agent RAG)}]. agents: [{"name": str, "prompt": str,
     "tools": [str], "output": bool, "model": str|null}].
 
     Renvoie {"analyse_id": "<uuid>"} - à réutiliser avec run_ephemeral_analysis.
