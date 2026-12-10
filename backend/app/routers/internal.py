@@ -53,12 +53,14 @@ from app.schemas.reference_set import (
     InternalMeasureStageIn,
     InternalMeasureStopOut,
 )
+from app.schemas.search_index import SearchPassagesIn, SearchPassagesOut, SearchReadinessOut
 from app.schemas.user_task import UserTaskOut, UserTaskUpdateIn
 from app.services import analysis_builder, analysis_carryover
 from app.services.execution_steps import complete_step
 from app.services.internal_analyse import build_internal_analyse
 from app.services.label_example_pages import ensure_pages
 from app.services.page_labels import page_label_ids, visual_matches
+from app.services.search import passages as search_passages
 from app.services.user_task_service import finish_document_task, start_document_task, update_task
 
 # Routes appelées par les workers Celery (pas par le navigateur) : le worker
@@ -364,6 +366,27 @@ async def get_internal_page_labels(dossier_id: uuid.UUID, db: Annotated[AsyncSes
         pages={page_id: sorted(ids) for page_id, ids in pages.items()},
         matches=await visual_matches(db, dossier_id),
     )
+
+
+@router.get("/dossiers/{dossier_id}/search-readiness", response_model=SearchReadinessOut)
+async def get_search_readiness(dossier_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)]):
+    """Où en est l'index de recherche du dossier : existe-t-il, est-il à jour de toutes les pages qui ont du texte. Le
+    worker d'extraction attend l'index avant de chercher les entités par RAG."""
+    if await DossierRepository(db).get(dossier_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dossier introuvable")
+    return await search_passages.readiness(dossier_id)
+
+
+@router.post("/dossiers/{dossier_id}/search-passages", response_model=SearchPassagesOut)
+async def search_dossier_passages(
+    dossier_id: uuid.UUID, body: SearchPassagesIn, db: Annotated[AsyncSession, Depends(get_db)]
+):
+    """Les passages du dossier les plus proches d'une requête (index de recherche, hybride), dans les pages demandées.
+    Réponse : positions seulement (page et intervalle de caractères), le texte est lu par le worker dans sa vue."""
+    if await DossierRepository(db).get(dossier_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dossier introuvable")
+    found = await search_passages.search_passages(dossier_id, body.query, body.page_ids, body.top_k)
+    return SearchPassagesOut(passages=found)
 
 
 @router.get("/analyses/{analyse_id}", response_model=InternalAnalyseOut)
