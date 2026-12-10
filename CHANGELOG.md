@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.98.1](https://github.com/IA-Generative/mille-feuille/compare/v0.98.0...v0.98.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **extraction:** déclarer packaging, requis par le transport redis de kombu ([f9ccbb2](https://github.com/IA-Generative/mille-feuille/commit/f9ccbb231fb85640111b6c38bc8a6512b599d033))
+
 ## [0.98.0](https://github.com/IA-Generative/mille-feuille/compare/v0.97.5...v0.98.0) (2026-12-10)
 
 
